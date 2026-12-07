@@ -26,6 +26,28 @@
     $nowUser = now()->setTimezone($userTimezone);
 @endphp
 
+@php
+    $predictiveQuestions = $matchQuestions->where('type', 'predictive');
+    $predictiveCount = $predictiveQuestions->count();
+    $hasEnoughMembers = $group->users->count() >= 2;
+    $themeColorsData = compact('isDark', 'bgPrimary', 'bgSecondary', 'bgTertiary', 'textPrimary', 'textSecondary', 'borderColor', 'accentColor', 'accentDark', 'componentsBackground', 'buttonBgHover');
+    // Diapositiva extra: pregunta social (grupo privado con >= 2 miembros) o invitacion a sumar miembros
+    $hasSocialSlide = $hasEnoughMembers && !$group->isPublic() && ($socialQuestion ?? false);
+    $hasInviteSlide = !$hasEnoughMembers && !$group->isPublic();
+    $hasExtraSlide = $hasSocialSlide || $hasInviteSlide;
+    // Con 0 preguntas el aviso vacio cuenta como una diapositiva solo si hay otra al lado
+    $slideCount = $predictiveCount + ($hasExtraSlide ? 1 : 0) + ($predictiveCount === 0 && $hasExtraSlide ? 1 : 0);
+@endphp
+
+@if($predictiveCount === 0 && !$hasExtraSlide)
+    {{-- Estado vacio compacto: sin carrusel, flechas ni indicadores --}}
+    <div class="mt-1">
+        <div class="questions-empty {{ $isDark ? 'questions-empty--dark' : '' }}">
+            <span class="questions-empty__icon" aria-hidden="true"><i class="fas fa-inbox"></i></span>
+            <p class="questions-empty__text">{{ __('views.groups.no_available_questions') }}</p>
+        </div>
+    </div>
+@else
 <div class="mt-1">
     <!-- Título de Preguntas -->
     {{-- <div class="flex items-center gap-2 mb-6 px-4">
@@ -37,7 +59,7 @@
     <div class="relative flex items-center">
         <!-- Carrusel -->
         <div class="overflow-x-auto hide-scrollbar snap-x snap-mandatory flex space-x-4 flex-1 px-1 pb-4" id="predictiveQuestionsCarousel">
-            @forelse($matchQuestions->where('type', 'predictive') as $question)
+            @forelse($predictiveQuestions as $question)
                 @php
                     $questionExpired = $question->available_until->setTimezone($userTimezone)->addHours(4) < $nowUser;
                     $shouldDim = $question->is_disabled || $questionExpired;
@@ -282,17 +304,16 @@
                 </div>
             </div>
         @empty
-            <div class="text-center py-12 px-4" style="color: {{ $textSecondary }};">
-                <i class="fas fa-inbox text-4xl mb-3" style="color: {{ $borderColor }};"></i>
-                <p class="text-sm">{{ __('views.groups.no_available_questions') }}</p>
+            {{-- 0 preguntas pero hay otra diapositiva (social / invitacion): aviso compacto como diapositiva --}}
+            <div class="snap-center flex-none w-full" style="min-width: 300px;">
+                <div class="questions-empty {{ $isDark ? 'questions-empty--dark' : '' }}" style="margin: 0;">
+                    <span class="questions-empty__icon" aria-hidden="true"><i class="fas fa-inbox"></i></span>
+                    <p class="questions-empty__text">{{ __('views.groups.no_available_questions') }}</p>
+                </div>
             </div>
         @endforelse
 
             <!-- Pregunta Social o Invitación de Miembros -->
-            @php
-                $hasEnoughMembers = $group->users->count() >= 2;
-                $themeColorsData = compact('isDark', 'bgPrimary', 'bgSecondary', 'bgTertiary', 'textPrimary', 'textSecondary', 'borderColor', 'accentColor', 'accentDark', 'componentsBackground', 'buttonBgHover');
-            @endphp
             @if($hasEnoughMembers && !$group->isPublic())
                 @if($socialQuestion ?? false)
                     <div class="snap-center flex-none w-full" style="min-width: 300px;">
@@ -337,6 +358,7 @@
             @endif
         </div>
 
+        @if($slideCount > 1)
         <!-- Flecha Izquierda -->
         <button class="absolute left-0 z-10 rounded-full p-2 shadow-md hover:shadow-lg transition-all" style="background: {{ $bgTertiary }}; color: {{ $accentColor }}; top: 50%; transform: translateY(-50%);" onclick="document.getElementById('predictiveQuestionsCarousel').scrollBy({left: -300, behavior: 'smooth'})">
             <i class="fas fa-chevron-left text-lg"></i>
@@ -346,161 +368,19 @@
         <button class="absolute right-0 z-10 rounded-full p-2 shadow-md hover:shadow-lg transition-all" style="background: {{ $bgTertiary }}; color: {{ $accentColor }}; top: 50%; transform: translateY(-50%);" onclick="document.getElementById('predictiveQuestionsCarousel').scrollBy({left: 300, behavior: 'smooth'})">
             <i class="fas fa-chevron-right text-lg"></i>
         </button>
+        @endif
     </div>
 
-        <!-- Indicadores de navegación -->
+        <!-- Indicadores de navegación (uno por diapositiva, solo si hay mas de una) -->
+        @if($slideCount > 1)
         <div class="flex justify-center gap-1">
-            @foreach($matchQuestions as $index => $question)
-                <button class="w-2 h-2 rounded-full question-indicator transition-all" style="background: {{ $borderColor }};" data-index="{{ $index }}"></button>
-            @endforeach
-            <!-- Indicador para la pregunta social -->
-            <button class="w-2 h-2 rounded-full question-indicator transition-all" style="background: {{ $borderColor }};" data-index="{{ $matchQuestions->count() }}"></button>
+            @for($index = 0; $index < $slideCount; $index++)
+                <button type="button" class="w-2 h-2 rounded-full question-indicator transition-all" style="background: {{ $borderColor }};" data-index="{{ $index }}" aria-label="{{ $index + 1 }} / {{ $slideCount }}"></button>
+            @endfor
         </div>
+        @endif
     </div>
 </div>
+@endif
 
-@once
-<!-- Invite Modal (shared with index) -->
-<div id="inviteModal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
-    <div style="background: {{ $shareModalBg }}; border: 1px solid {{ $shareModalBorder }}; border-radius: 16px; width: 100%; max-width: 420px; padding: 28px 24px; box-shadow: {{ $shareModalShadow }}; color: {{ $shareModalText }};">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;">
-            <h2 style="font-size: 24px; font-weight: 700; color: {{ $shareModalText }}; margin: 0;">{{ __('views.groups.share_group') }}</h2>
-            <button onclick="document.getElementById('inviteModal').style.display = 'none'" style="background: none; border: none; font-size: 24px; color: {{ $shareCloseColor }}; cursor: pointer; padding: 0; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 16px;">
-            <div>
-                <label for="inviteMessage" style="display: block; font-size: 14px; font-weight: 600; color: {{ $shareModalText }}; margin-bottom: 8px;">{{ __('views.groups.invitation_message') }}</label>
-                <textarea id="inviteMessage" rows="4" readonly
-                          style="width: 100%; background: {{ $shareTextareaBg }}; border: 1px solid {{ $shareModalBorder }}; border-radius: 8px; padding: 12px 16px; color: {{ $shareModalText }}; font-size: 14px; font-family: 'Courier New', monospace; resize: none; box-sizing: border-box;"></textarea>
-            </div>
-
-            <div style="display: flex; gap: 12px; margin-top: 8px;">
-                <button type="button" onclick="copyInviteText(this)"
-                        style="flex: 1; padding: 12px 16px; background: #17b796; border: none; border-radius: 8px; color: white; font-weight: 600; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px;"
-                        onmouseover="this.style.background='#00deb0'"
-                        onmouseout="this.style.background='#17b796'">
-                    <i class="fas fa-copy"></i>
-                    <span>{{ __('views.groups.copy') }}</span>
-                </button>
-                <button type="button" onclick="shareOnWhatsApp()"
-                        style="flex: 1; padding: 12px 16px; background: #25D366; border: none; border-radius: 8px; color: white; font-weight: 600; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px;"
-                        onmouseover="this.style.background='#20ba5a'"
-                        onmouseout="this.style.background='#25D366'">
-                    <i class="fab fa-whatsapp"></i>
-                    <span>{{ __('views.groups.whatsapp') }}</span>
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-    (function() {
-        if (window.__groupShareModalFromQuestionsInit) {
-            return;
-        }
-        window.__groupShareModalFromQuestionsInit = true;
-
-        function getInviteModal() {
-            return document.getElementById('inviteModal');
-        }
-
-        function getInviteMessageField() {
-            return document.getElementById('inviteMessage');
-        }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            const modal = getInviteModal();
-            if (!modal) {
-                return;
-            }
-            modal.addEventListener('click', function(e) {
-                if (e.target === modal) {
-                    modal.style.display = 'none';
-                }
-            });
-        });
-
-        window.showInviteModal = function(groupName, inviteUrl) {
-            const modal = getInviteModal();
-            const messageArea = getInviteMessageField();
-            if (!modal || !messageArea) {
-                return;
-            }
-            const message = `¡Únete al grupo "${groupName}" en Offside Club!\n\n${inviteUrl}\n\n¡Ven a competir con nosotros!`;
-            messageArea.value = message;
-            modal.style.display = 'flex';
-        };
-
-        window.copyInviteText = function(button) {
-            const messageArea = getInviteMessageField();
-            if (!messageArea) {
-                return;
-            }
-            const text = messageArea.value;
-
-            const onSuccess = () => showCopyFeedback(button);
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
-                    if (copyToClipboardFallback(text)) {
-                        onSuccess();
-                    }
-                });
-            } else {
-                if (copyToClipboardFallback(text)) {
-                    onSuccess();
-                }
-            }
-        };
-
-        window.shareOnWhatsApp = function() {
-            const messageArea = getInviteMessageField();
-            if (!messageArea) {
-                return;
-            }
-            const text = messageArea.value;
-            const encodedMessage = encodeURIComponent(text);
-            const whatsappUrl = `https://wa.me/?text=${encodedMessage}`;
-            window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-        };
-
-        function copyToClipboardFallback(text) {
-            try {
-                const textarea = document.createElement('textarea');
-                textarea.value = text;
-                textarea.style.position = 'fixed';
-                textarea.style.opacity = '0';
-                document.body.appendChild(textarea);
-                textarea.select();
-                document.execCommand('copy');
-                document.body.removeChild(textarea);
-                return true;
-            } catch (err) {
-                console.error('Error al copiar:', err);
-                return false;
-            }
-        }
-
-        function showCopyFeedback(button) {
-            if (!button) {
-                return;
-            }
-            const originalHtml = button.innerHTML;
-            const originalBg = button.style.background;
-            button.innerHTML = '<i class="fas fa-check"></i><span> ¡Copiado!</span>';
-            button.style.background = '#00c800';
-            button.disabled = true;
-
-            setTimeout(() => {
-                button.innerHTML = originalHtml;
-                button.style.background = originalBg || '#17b796';
-                button.disabled = false;
-            }, 2000);
-        }
-    })();
-</script>
-@endonce
+{{-- El modal de invitacion (#inviteModal / #inviteMessage / showInviteModal) vive solo en groups/show. --}}

@@ -106,48 +106,8 @@
         </form>
     </div>
 </div>
-<!-- Botón de Premio/Penitencia (solo para creador) -->
-{{-- @if ($group->created_by === auth()->id())
-    <div style="margin-top: 32px; display: flex; justify-content: center;">
-        <button id="openRewardPenaltyBtn" class="btn btn-primary" style="background-color: {{ $accentColor }};"
-            onclick="document.getElementById('rewardPenaltyModal').classList.remove('hidden')">
-            <i class="fas fa-plus"></i>
-            <span>Agregar recompensa/penitencia</span>
-        </button>
-    </div>
-@endif --}}
 </div>
-@if ($group->created_by === auth()->id())
-    <div class="flex justify-center mt-8">
-        @if ($group->reward_or_penalty)
-            <div class="flex justify-center mt-2 mb-2">
-                <div class="px-4 py-1 text-white rounded-lg text-center accentColor" style="background-color: {{ $accentColor }};">
-                    <span class="font-bold">{{ __('views.groups.reward_punishment_label') }}:</span><br>
-                    <span class="reward-or-penalty-text" style="font-style: italic">{{ $group->reward_or_penalty }}</span> <button
-                        id="openRewardPenaltyModal"
-                        class=" text-white rounded-lg hover:bg-offside-secondary transition-colors focus:outline-none">
-                        <i class="fa-solid fa-edit ml-2"></i>
-                    </button>
-                    </span>
-                </div>
-            </div>
-        @else
-            <button id="openRewardPenaltyModal"
-                class="flex items-center px-4 py-2  rounded-lg  mt-4" style="background-color: {{ $accentColor }};">
-                <i class="fa-solid fa-plus"></i>
-                {{ __('views.groups.add_reward_punishment') }}
-            </button>
-        @endif
-    </div>
-@elseif($group->reward_or_penalty)
-    <div style="margin-top: 32px; margin-bottom: 20px; display: flex; justify-content: center;">
-        <button id="openRewardPenaltyBtn" class="btn btn-primary" style="background-color: {{ $accentColor }};"
-            onclick="document.getElementById('rewardPenaltyModal').classList.remove('hidden')">
-            <i class="fas fa-plus"></i>
-            <span>{{ __('views.groups.add_reward_punishment') }}</span>
-        </button>
-    </div>
-@endif
+{{-- Premio/penitencia: la tarjeta y los botones viven en groups/show (bajo el hero). Aqui solo queda el modal de edicion. --}}
 
 <!-- Modal Premio/Penitencia -->
 @if ($group->created_by === auth()->id())
@@ -323,7 +283,7 @@
 </script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        const openModalBtn = document.getElementById('openRewardPenaltyModal');
+        const openModalButtons = document.querySelectorAll('[data-open-reward-penalty]');
         const closeModalBtn = document.getElementById('closeRewardPenaltyModal');
         const cancelBtn = document.getElementById('cancelRewardPenalty');
         const modal = document.getElementById('rewardPenaltyModal');
@@ -331,9 +291,9 @@
 
         if (!modal) return;
 
-        if (openModalBtn) {
-            openModalBtn.addEventListener('click', () => modal.classList.remove('hidden'));
-        }
+        openModalButtons.forEach((button) => {
+            button.addEventListener('click', () => modal.classList.remove('hidden'));
+        });
         if (closeModalBtn) {
             closeModalBtn.addEventListener('click', () => modal.classList.add('hidden'));
         }
@@ -370,11 +330,16 @@
                             setTimeout(() => {
                                 successMsg.classList.add('hidden');
                                 modal.classList.add('hidden');
+                                const savedText = (result.reward_or_penalty || textarea.value || '').trim();
                                 document.querySelectorAll('.reward-or-penalty-text')
                                     .forEach(el => {
-                                        el.textContent = result.reward_or_penalty ||
-                                            textarea.value;
+                                        el.textContent = savedText;
                                     });
+                                // Mostrar la tarjeta y ocultar "Añadir..." (o al reves si se vacio)
+                                document.querySelectorAll('[data-reward-chip]')
+                                    .forEach(el => { el.hidden = savedText === ''; });
+                                document.querySelectorAll('[data-reward-add]')
+                                    .forEach(el => { el.hidden = savedText !== ''; });
                             }, 1200);
                         }
                     } else {

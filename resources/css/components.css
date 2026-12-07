@@ -741,6 +741,507 @@
     }
 }
 
+/* Acciones dentro del hero (groups/show) */
+.group-detail-hero__content {
+    width: 100%;
+}
+
+.group-detail-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.group-hero-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 8px 14px;
+    color: #fff;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    text-shadow: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.group-hero-btn:hover {
+    transform: translateY(-1px);
+}
+
+.group-hero-btn:focus-visible {
+    outline: 3px solid #00deb0;
+    outline-offset: 2px;
+}
+
+.group-hero-btn--primary {
+    color: #003b2f;
+    background: linear-gradient(105deg, #17b796, #00deb0);
+    box-shadow: 0 6px 16px rgb(0 222 176 / 30%);
+}
+
+.group-hero-btn--primary:hover {
+    background: linear-gradient(105deg, #12a984, #00cfa5);
+}
+
+.group-hero-btn--glass {
+    background: rgb(255 255 255 / 16%);
+    border-color: rgb(255 255 255 / 30%);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.group-hero-btn--glass:hover {
+    background: rgb(255 255 255 / 24%);
+}
+
+.group-hero-btn--icon {
+    width: 40px;
+    padding: 0;
+}
+
+.group-hero-btn__fire {
+    color: #ff8a65;
+}
+
+/* En pantallas muy estrechas los secundarios quedan solo con icono (tienen aria-label) */
+@media (max-width: 345px) {
+    .group-hero-btn__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    .group-hero-btn--glass {
+        width: 40px;
+        padding: 0;
+    }
+}
+
+/* Premio / penitencia bajo el hero (groups/show) */
+.group-reward {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: -6px 4px 16px;
+}
+
+.group-reward [hidden] {
+    display: none;
+}
+
+.group-reward__chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    color: #173a30;
+    background: #fff8ec;
+    border: 1px solid #ffd9a0;
+    border-radius: 14px;
+}
+
+.group-reward--dark .group-reward__chip {
+    color: #fff3df;
+    background: rgb(255 176 32 / 10%);
+    border-color: rgb(255 176 32 / 35%);
+}
+
+.group-reward__icon {
+    flex: 0 0 auto;
+    color: #f59e0b;
+    font-size: 17px;
+}
+
+.group-reward__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.group-reward__edit {
+    display: grid;
+    flex: 0 0 36px;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: inherit;
+    background: rgb(0 0 0 / 5%);
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.group-reward--dark .group-reward__edit {
+    background: rgb(255 255 255 / 10%);
+}
+
+.group-reward__add {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 14px;
+    color: #087c61;
+    background: transparent;
+    border: 1.5px dashed rgb(0 222 176 / 70%);
+    border-radius: 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.group-reward--dark .group-reward__add {
+    color: #c9ffed;
+}
+
+.group-reward__edit:focus-visible,
+.group-reward__add:focus-visible {
+    outline: 3px solid #00deb0;
+    outline-offset: 2px;
+}
+
+/* Boton circular del header (estadisticas), mismo aro que el avatar */
+.header-circle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    color: #087c61;
+    background: #fff;
+    border: 2px solid rgb(0 222 176 / 45%);
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgb(0 59 47 / 15%);
+    font-size: 15px;
+    text-decoration: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.header-circle-btn:hover {
+    border-color: #00deb0;
+    box-shadow: 0 2px 10px rgb(0 222 176 / 30%);
+}
+
+.header-circle-btn:focus-visible {
+    outline: 3px solid #00deb0;
+    outline-offset: 2px;
+}
+
+.dark-theme .header-circle-btn,
+.mobile-dark-theme .header-circle-btn {
+    color: #00deb0;
+    background: #0d2f2a;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .group-hero-btn,
+    .header-circle-btn {
+        transition: none;
+    }
+
+    .group-hero-btn:hover {
+        transform: none;
+    }
+}
+
+/* Ranking compacto en slider (groups/show, contrato C3) */
+.group-rank {
+    box-sizing: border-box;
+    margin: 0 4px 16px;
+    padding: 8px 0;
+    color: #173a30;
+    background: #fff;
+    border: 1px solid #dce9e3;
+    border-radius: 16px;
+    box-shadow: 0 2px 6px rgb(0 59 47 / 6%);
+}
+
+.group-rank--dark {
+    color: #f1fff8;
+    background: #10342c;
+    border-color: #285247;
+    box-shadow: none;
+}
+
+.group-rank__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 0 12px;
+}
+
+.group-rank__title {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 750;
+}
+
+.group-rank__title i {
+    color: #f5b700;
+}
+
+.group-rank__me {
+    overflow: hidden;
+    min-width: 0;
+    padding: 3px 9px;
+    color: #075b45;
+    background: rgb(0 222 176 / 14%);
+    border: 1px solid rgb(0 222 176 / 40%);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-rank--dark .group-rank__me {
+    color: #c9ffed;
+}
+
+.group-rank__more {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 5px 10px;
+    color: #087c61;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.group-rank--dark .group-rank__more {
+    color: #00deb0;
+}
+
+.group-rank__more:hover {
+    background: rgb(0 222 176 / 12%);
+}
+
+.group-rank__more:focus-visible {
+    outline: 3px solid #00deb0;
+    outline-offset: 2px;
+}
+
+/* ~3,5 chips visibles para insinuar el scroll */
+.group-rank__slider {
+    display: flex;
+    gap: 8px;
+    margin: 6px 0 0;
+    padding: 0 12px 2px;
+    list-style: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 12px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.group-rank__slider::-webkit-scrollbar {
+    display: none;
+}
+
+.group-rank__chip {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 calc((100% - 3 * 8px) / 3.5);
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 84px;
+    padding: 6px 6px 5px;
+    background: #f5faf8;
+    border: 1.5px solid transparent;
+    border-radius: 12px;
+    scroll-snap-align: start;
+    text-align: center;
+}
+
+.group-rank--dark .group-rank__chip {
+    background: rgb(255 255 255 / 6%);
+}
+
+.group-rank__chip.is-me {
+    background: rgb(0 222 176 / 10%);
+    border-color: #00deb0;
+}
+
+.group-rank__avatar {
+    position: relative;
+    display: block;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 2px;
+}
+
+.group-rank__avatar img {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.group-rank__pos {
+    position: absolute;
+    right: -10px;
+    bottom: -4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    color: #173a30;
+    background: #fff;
+    border: 1px solid #dce9e3;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.group-rank--dark .group-rank__pos {
+    color: #f1fff8;
+    background: #0a2e2c;
+    border-color: #285247;
+}
+
+.group-rank__pos i {
+    font-size: 9px;
+}
+
+.group-rank__pos--gold {
+    color: #5c4300;
+    background: #ffe27a;
+    border-color: #f5c400;
+}
+
+.group-rank__pos--silver {
+    color: #3d4650;
+    background: #e3e8ee;
+    border-color: #b8c2cc;
+}
+
+.group-rank__pos--bronze {
+    color: #5a2f12;
+    background: #f1c29b;
+    border-color: #d08a52;
+}
+
+.group-rank--dark .group-rank__pos--gold,
+.group-rank--dark .group-rank__pos--silver,
+.group-rank--dark .group-rank__pos--bronze {
+    border-color: transparent;
+}
+
+.group-rank--dark .group-rank__pos--gold { color: #5c4300; background: #ffe27a; }
+.group-rank--dark .group-rank__pos--silver { color: #3d4650; background: #e3e8ee; }
+.group-rank--dark .group-rank__pos--bronze { color: #5a2f12; background: #f1c29b; }
+
+.group-rank__name {
+    overflow: hidden;
+    width: 100%;
+    font-size: 12px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-rank__points {
+    color: #087c61;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.group-rank--dark .group-rank__points {
+    color: #00deb0;
+}
+
+.group-rank__empty {
+    margin: 8px 12px 2px;
+    color: #5f7a70;
+    font-size: 13px;
+}
+
+.group-rank--dark .group-rank__empty {
+    color: #a8cfc3;
+}
+
+/* Estado vacio de preguntas (group-match-questions) */
+.questions-empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 4px 16px;
+    padding: 14px 16px;
+    color: #315a4b;
+    background: #fff;
+    border: 1px solid #dce9e3;
+    border-radius: 14px;
+}
+
+.questions-empty--dark {
+    color: #c1e6d9;
+    background: #10342c;
+    border-color: #285247;
+}
+
+.questions-empty__icon {
+    display: grid;
+    flex: 0 0 40px;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    color: #087c61;
+    background: rgb(0 222 176 / 14%);
+    border-radius: 12px;
+    font-size: 17px;
+}
+
+.questions-empty--dark .questions-empty__icon {
+    color: #00deb0;
+}
+
+.questions-empty__text {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
 /* ==================== Invite Confirm (groups/invite-confirm) ==================== */
 .invite-confirm {
     box-sizing: border-box;

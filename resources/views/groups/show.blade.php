@@ -3,15 +3,15 @@
     alt-text="Offside Club"
 >
     {{-- setear en el navigation el yield navigation-title: --}}
-    @section('navigation-title', $group->name)
+    {{-- El nombre del grupo ya esta en el hero: en el header solo un titulo corto --}}
+    @section('navigation-title', __('views.groups.detail_title'))
     @section('navigation-actions')
         @if (auth()->user()->id === $group->created_by || auth()->user()->is_admin)
             <a href="{{ route('groups.summary', $group) }}"
-               title="Ver resumen del grupo"
-               style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: rgba(0, 222, 176, 0.15); color: #00deb0; cursor: pointer; border: 1px solid rgba(0, 222, 176, 0.3); transition: all 0.2s ease; text-decoration: none;"
-               onmouseover="this.style.background='rgba(0, 222, 176, 0.25)'; this.style.borderColor='#00deb0';"
-               onmouseout="this.style.background='rgba(0, 222, 176, 0.15)'; this.style.borderColor='rgba(0, 222, 176, 0.3)';">
-                <i class="fas fa-chart-line"></i>
+               class="header-circle-btn"
+               title="{{ __('views.groups.group_summary') }}"
+               aria-label="{{ __('views.groups.group_summary') }}">
+                <i class="fas fa-chart-line" aria-hidden="true"></i>
             </a>
         @endif
     @endsection
@@ -106,115 +106,124 @@
                         <span><i class="fas fa-trophy" aria-hidden="true"></i> UEFA Champions League</span>
                     @endif
                 </div>
+
+                @php $isGroupCreator = auth()->id() === $group->created_by; @endphp
+                <div class="group-detail-hero__actions">
+                    <button type="button"
+                            class="group-hero-btn group-hero-btn--primary"
+                            title="{{ __('views.groups.invite_friends_title') }}"
+                            onclick="showInviteModal(@js($group->name), @js(route('groups.invite', $group->code)))">
+                        <i class="fas fa-share-alt" aria-hidden="true"></i>
+                        <span>{{ __('views.groups.invite_action') }}</span>
+                    </button>
+
+                    @if ($isGroupCreator)
+                        <button type="button"
+                                class="group-hero-btn group-hero-btn--glass pre-match-btn"
+                                title="{{ __('views.groups.pre_match_create') }}"
+                                aria-label="{{ __('views.groups.pre_match_create') }}"
+                                onclick="openPreMatchActionModal(@js($group->id))">
+                            <i class="fas fa-fire group-hero-btn__fire" aria-hidden="true"></i>
+                            <span class="group-hero-btn__label">{{ __('views.groups.pre_match') }}</span>
+                        </button>
+                    @else
+                        <a href="{{ url('/groups', $group->id) }}/pre-matches"
+                           class="group-hero-btn group-hero-btn--glass"
+                           title="{{ __('views.groups.pre_match_view') }}"
+                           aria-label="{{ __('views.groups.pre_match_view') }}">
+                            <i class="fas fa-fire group-hero-btn__fire" aria-hidden="true"></i>
+                            <span class="group-hero-btn__label">{{ __('views.groups.pre_match') }}</span>
+                        </a>
+                    @endif
+
+                    @if ($isGroupCreator)
+                        <a href="{{ route('groups.edit', $group) }}"
+                           class="group-hero-btn group-hero-btn--glass group-hero-btn--icon"
+                           title="{{ __('views.groups.edit') }}"
+                           aria-label="{{ __('views.groups.edit') }}">
+                            <i class="fas fa-pen" aria-hidden="true"></i>
+                        </a>
+                    @endif
+                </div>
             </div>
         </section>
 
-        <!-- Ranking Section -->
-        <div class="ml-1 mr-1" style="background: {{ $bgTertiary }}; padding: 5px; border-radius: 16px; border: 1px solid {{ $borderColor }}; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 16px;">
-            <div style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-bottom: 2px; font-size: 16px; font-weight: 600; color: {{ $textPrimary }}; padding: 8px;">
-                {{ __('views.rankings.title') }} <i class="fas fa-trophy" style="color: {{ $accentColor }};"></i>
-
-                <!-- Action Buttons Container (Aligned to right) -->
-                <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
-                    <!-- See More Button -->
-                    <a href="{{ url('/groups', $group->id) }}/ranking" style="font-size: 12px; color: {{ $textSecondary }}; cursor: pointer; padding: 6px 8px; border-radius: 12px; background: {{ $bgSecondary }}; border: 1px solid {{ $borderColor }}; transition: all 0.2s ease; text-decoration: none;"
-                        onmouseover="this.style.background='{{ $isDark ? '#2a4a47' : '#f0f0f0' }}'; this.style.color='{{ $textPrimary }}';"
-                        onmouseout="this.style.background='{{ $bgSecondary }}'; this.style.color='{{ $textSecondary }}';">
-                        {{ __('messages.more') }}
-                    </a>
-
-                    <!-- Create Pre Match Button -->
-                    @if (auth()->user()->id === $group->created_by)
-                    <button type="button"
-                            title="Crear desafío Pre Match"
-                            onclick="openPreMatchActionModal(@js($group->id))"
-                            class="pre-match-btn"
-                            style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; border-radius: 999px; background: linear-gradient(135deg, #ff6b6b, #ff8787); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 10px 20px rgba(255, 107, 107, 0.25); transition: transform 0.2s ease; text-decoration: none;"
-                            onmouseover="this.style.transform='translateY(-2px)'"
-                            onmouseout="this.style.transform='translateY(0)';">
-                        <i class="fas fa-fire"></i>
-                        <span class="pre-match-text">Pre Match</span>
-                    </button>
-                    @else
-                    <a href="{{ url('/groups', $group->id) }}/pre-matches"
-                       title="Ver desafíos Pre Match"
-                       style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; border-radius: 999px; background: linear-gradient(135deg, #ff6b6b, #ff8787); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 10px 20px rgba(255, 107, 107, 0.25); transition: transform 0.2s ease; text-decoration: none;"
-                       onmouseover="this.style.transform='translateY(-2px)'"
-                       onmouseout="this.style.transform='translateY(0)';">
-                        <i class="fas fa-fire"></i>
-                        <span class="pre-match-text">Pre Match</span>
-                    </a>
+        {{-- Premio / penitencia: lectura para todos, edicion solo para el creador (modal en group-chat) --}}
+        @if ($group->reward_or_penalty || $isGroupCreator)
+            <div class="group-reward {{ $isDark ? 'group-reward--dark' : '' }}">
+                <div class="group-reward__chip" data-reward-chip @unless($group->reward_or_penalty) hidden @endunless>
+                    <i class="fas fa-gift group-reward__icon" aria-hidden="true"></i>
+                    <p class="group-reward__text">
+                        <strong>{{ __('views.groups.reward_punishment_chip') }}:</strong>
+                        <span class="reward-or-penalty-text">{{ $group->reward_or_penalty }}</span>
+                    </p>
+                    @if ($isGroupCreator)
+                        <button type="button" class="group-reward__edit" data-open-reward-penalty
+                                title="{{ __('views.groups.edit_reward_punishment') }}"
+                                aria-label="{{ __('views.groups.edit_reward_punishment') }}">
+                            <i class="fas fa-pen" aria-hidden="true"></i>
+                        </button>
                     @endif
-
-                    <!-- Edit Group Button (Only for Creator) -->
-                    @if (auth()->user()->id === $group->created_by)
-                    <a href="{{ route('groups.edit', $group) }}"
-                       title="Editar grupo"
-                       style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; border-radius: 999px; background: {{ $isDark ? '#1a524e' : '#e5f3f0' }}; color: {{ $accentColor }}; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid {{ $accentColor }}; transition: all 0.2s ease; text-decoration: none;"
-                       onmouseover="this.style.background='{{ $accentColor }}'; this.style.color='#003b2f';"
-                       onmouseout="this.style.background='{{ $isDark ? '#1a524e' : '#e5f3f0' }}'; this.style.color='{{ $accentColor }}';">
-                        <i class="fas fa-edit"></i>
-                    </a>
-                    @endif
-
-                    <!-- Share Group Button -->
-                    <button type="button"
-                            title="Invitar amigos al grupo"
-                            onclick="showInviteModal(@js($group->name), @js(route('groups.invite', $group->code)))"
-                            style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; border-radius: 999px; background: linear-gradient(135deg, #17b796, #00deb0); color: #003b2f; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 10px 20px rgba(0, 222, 176, 0.25); transition: transform 0.2s ease; text-decoration: none;"
-                            onmouseover="this.style.transform='translateY(-2px)'"
-                            onmouseout="this.style.transform='translateY(0)';">
-                        <i class="fas fa-share-alt"></i>
-                    </button>
                 </div>
+
+                @if ($isGroupCreator)
+                    <button type="button" class="group-reward__add" data-open-reward-penalty data-reward-add @if($group->reward_or_penalty) hidden @endif>
+                        <i class="fas fa-gift" aria-hidden="true"></i>
+                        {{ __('views.groups.add_reward_punishment') }}
+                    </button>
+                @endif
+            </div>
+        @endif
+
+        <!-- Ranking compacto (contrato C3) -->
+        @php
+            $rankingPreview = $rankingPreview ?? [];
+            $myRank = $myRank ?? null;
+            $medalClasses = [1 => 'gold', 2 => 'silver', 3 => 'bronze'];
+        @endphp
+        <section class="group-rank {{ $isDark ? 'group-rank--dark' : '' }}" aria-labelledby="groupRankTitle">
+            <div class="group-rank__header">
+                <h2 id="groupRankTitle" class="group-rank__title">
+                    <i class="fas fa-trophy" aria-hidden="true"></i>
+                    {{ __('views.rankings.title') }}
+                </h2>
+                @if($myRank)
+                    <span class="group-rank__me">
+                        {{ __('views.rankings.your_position') }}: #{{ $myRank['position'] }} · {{ number_format((int) $myRank['points'], 0, ',', '.') }} {{ __('views.rankings.points_short') }}
+                    </span>
+                @endif
+                <a class="group-rank__more" href="{{ url('/groups', $group->id) }}/ranking">{{ __('messages.more') }}</a>
             </div>
 
-            @if($topUsers->count() >= 1)
-            <div class="podium-container">
-              @if($topUsers->count() >= 2)
-              <!-- Second Place -->
-              <div class="podium-position second">
-                <div class="avatar-section">
-                  <div class="avatar-container">
-                    <img src="{{ $topUsers[1]->getAvatarUrl('medium') }}" alt="{{ $topUsers[1]->name }}" class="podium-avatar" width="50" height="50" loading="eager">
-                  </div>
-                  <div class="podium-points">{{ number_format($topUsers[1]->total_points ?? 0, 0, ',', '.') }} pts.</div>
-                </div>
-                <div class="podium-step">
-                </div>
-              </div>
-              @endif
-              <!-- First Place -->
-              <div class="podium-position first">
-                <div class="avatar-section">
-                  <div class="avatar-container">
-                    <img src="{{ $topUsers[0]->getAvatarUrl('medium') }}" alt="{{ $topUsers[0]->name }}" class="podium-avatar" width="50" height="50" loading="eager">
-                  </div>
-                  <div class="podium-points">{{ number_format($topUsers[0]->total_points ?? 0, 0, ',', '.') }} pts.</div>
-                </div>
-                <div class="podium-step highest">
-                </div>
-              </div>
-              @if($topUsers->count() >= 3)
-              <!-- Third Place -->
-              <div class="podium-position third">
-                <div class="avatar-section">
-                  <div class="avatar-container">
-                    <img src="{{ $topUsers[2]->getAvatarUrl('medium') }}" alt="{{ $topUsers[2]->name }}" class="podium-avatar" width="50" height="50" loading="eager">
-                  </div>
-                  <div class="podium-points">{{ number_format($topUsers[2]->total_points ?? 0, 0, ',', '.') }} pts.</div>
-                </div>
-                <div class="podium-step">
-                </div>
-              </div>
-              @endif
-            </div>
+            @if(count($rankingPreview) > 0)
+                <ol class="group-rank__slider" aria-label="{{ __('views.rankings.title') }}">
+                    @foreach($rankingPreview as $row)
+                        @php
+                            $rowPosition = (int) $row['position'];
+                            $rowName = (string) ($row['name'] ?? '');
+                            $rowInitial = mb_strtoupper(mb_substr(trim($rowName), 0, 1, 'UTF-8'), 'UTF-8') ?: '?';
+                            $medal = $medalClasses[$rowPosition] ?? null;
+                        @endphp
+                        <li class="group-rank__chip {{ !empty($row['is_me']) ? 'is-me' : '' }}" @if(!empty($row['is_me'])) aria-current="true" @endif>
+                            <span class="group-rank__avatar">
+                                @if(!empty($row['avatar_url']))
+                                    <img src="{{ $row['avatar_url'] }}" alt="" width="32" height="32" loading="lazy">
+                                @else
+                                    <span class="avatar-initials" style="--avatar-size: 32px;" aria-hidden="true">{{ $rowInitial }}</span>
+                                @endif
+                                <span class="group-rank__pos {{ $medal ? 'group-rank__pos--' . $medal : '' }}" aria-label="{{ __('views.rankings.position') }} {{ $rowPosition }}">
+                                    @if($medal)<i class="fas fa-medal" aria-hidden="true"></i>@endif{{ $rowPosition }}
+                                </span>
+                            </span>
+                            <span class="group-rank__name" title="{{ $rowName }}">{{ $rowName }}</span>
+                            <span class="group-rank__points">{{ number_format((int) $row['points'], 0, ',', '.') }} {{ __('views.rankings.points_short') }}</span>
+                        </li>
+                    @endforeach
+                </ol>
             @else
-            <div style="color: {{ $textSecondary }}; font-size: 14px; text-align: center; width: 100%; padding: 20px;">
-              {{ __('views.rankings.no_players') }}
-            </div>
+                <p class="group-rank__empty">{{ __('views.rankings.no_players_yet') }}</p>
             @endif
-        </div>
+        </section>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div>
@@ -763,195 +772,18 @@
     .question-indicator.active {
         background-color: theme('colors.offside-secondary');
     }
-
-    /* Pre Match Button - Hide text on mobile */
-    @media (max-width: 768px) {
-        .pre-match-text {
-            display: none;
-        }
-        .pre-match-btn {
-            padding: 8px !important;
-        }
-    }
-
-    .podium-container {
-      display: flex;
-      justify-content: center;
-      align-items: end;
-      gap: 16px;
-      padding: 20px 16px;
-      min-height: 200px;
-    }
-
-    .podium-position {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      position: relative;
-    }
-
-    .podium-step {
-      background: {{ $bgSecondary }};
-      border: 2px solid {{ $accentColor }};
-      border-radius: 16px 16px 0 0;
-      padding: 16px 12px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      min-width: 80px;
-      position: relative;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-      transition: all 0.3s ease;
-    }
-
-    .podium-step:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
-    }
-
-    .podium-step.highest {
-      height: 160px;
-      background: linear-gradient(135deg, {{ $accentColor }}, {{ $accentDark }});
-      color: white;
-    }
-
-    .second .podium-step {
-      height: 120px;
-      background: {{ $bgSecondary }};
-    }
-
-    .third .podium-step {
-      height: 120px;
-      background: {{ $bgSecondary }};
-    }
-
-    .avatar-container {
-      width: 50px;
-      height: 50px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      overflow: hidden;
-    }
-
-    .podium-avatar, .podium-avatar-placeholder {
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      border: 3px solid {{ $accentColor }};
-      object-fit: cover;
-      display: block;
-    }
-
-    .podium-avatar-placeholder {
-      background: linear-gradient(135deg, {{ $accentDark }}, {{ $accentColor }});
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: white;
-      font-weight: bold;
-      font-size: 18px;
-    }
-
-    .podium-name {
-      font-weight: 600;
-      font-size: 12px;
-      color: {{ $textPrimary }};
-      text-align: center;
-      max-width: 80px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .podium-points {
-      font-weight: bold;
-      font-size: 14px;
-      color: {{ $accentColor }};
-    }
-
-    .position-badge {
-      position: absolute;
-      top: -10px;
-      background: {{ $accentColor }};
-      color: white;
-      border-radius: 50%;
-      width: 24px;
-      height: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: bold;
-      font-size: 12px;
-      border: 2px solid {{ $bgTertiary }};
-    }
-
-    .position-badge.gold {
-      background: #FFD700;
-      color: #333;
-    }
-
-    .star-icon {
-      position: absolute;
-      top: -20px;
-      color: #FFD700;
-      font-size: 20px;
-      animation: sparkle 2s infinite;
-    }
-
-    @keyframes sparkle {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.2); }
-    }
-
-    /* Mobile responsive */
-    @media (max-width: 600px) {
-      .podium-container {
-        gap: 8px;
-        padding: 16px 8px;
-        min-height: 120px;
-      }
-      .podium-position {
-        flex: 1;
-      }
-      .podium-step {
-        padding: 10px 52px;
-        min-width: unset;
-      }
-      .podium-step.highest {
-        height: 35px;
-      }
-      .second .podium-step, .third .podium-step {
-        height: 20px;
-      }
-      .podium-avatar, .podium-avatar-placeholder {
-        width: 40px;
-        height: 40px;
-      }
-      .podium-name {
-        font-size: 10px;
-      }
-      .podium-points {
-        font-size: 12px;
-      }
-      .position-badge {
-        width: 20px;
-        height: 20px;
-        font-size: 10px;
-      }
-      .star-icon {
-        font-size: 16px;
-      }
-    }
 </style>
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        const container = document.querySelector('.overflow-x-auto');
+        const container = document.getElementById('predictiveQuestionsCarousel');
         const indicators = document.querySelectorAll('.question-indicator');
         let currentIndex = 0;
+
+        // Sin carrusel (0 preguntas) o sin indicadores no hay nada que sincronizar
+        if (!container || indicators.length === 0) {
+            return;
+        }
 
         // Actualizar indicadores al hacer scroll
         container.addEventListener('scroll', () => {
