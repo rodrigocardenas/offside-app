@@ -2,19 +2,7 @@
     :logo-url="asset('images/logo_alone.png')"
     alt-text="Offside Club"
 >
-    {{-- setear en el navigation el yield navigation-title: --}}
-    {{-- El nombre del grupo ya esta en el hero: en el header solo un titulo corto --}}
-    @section('navigation-title', __('views.groups.detail_title'))
-    @section('navigation-actions')
-        @if (auth()->user()->id === $group->created_by || auth()->user()->is_admin)
-            <a href="{{ route('groups.summary', $group) }}"
-               class="header-circle-btn"
-               title="{{ __('views.groups.group_summary') }}"
-               aria-label="{{ __('views.groups.group_summary') }}">
-                <i class="fas fa-chart-line" aria-hidden="true"></i>
-            </a>
-        @endif
-    @endsection
+    {{-- Sin navigation-title ni navigation-actions: el header queda con logo y avatar. El nombre y las acciones van en el hero. --}}
 
     @php
         $themeMode = auth()->user()->theme_mode ?? 'light';
@@ -107,8 +95,13 @@
                     @endif
                 </div>
 
-                @php $isGroupCreator = auth()->id() === $group->created_by; @endphp
-                <div class="group-detail-hero__actions">
+                @php
+                    $isGroupCreator = auth()->id() === $group->created_by;
+                    $canSeeSummary = $isGroupCreator || auth()->user()->is_admin;
+                    // Con 4 botones (creador) Pre Match pasa a solo icono en pantallas estrechas
+                    $heroActionsFull = $canSeeSummary && $isGroupCreator;
+                @endphp
+                <div class="group-detail-hero__actions {{ $heroActionsFull ? 'group-detail-hero__actions--full' : '' }}">
                     <button type="button"
                             class="group-hero-btn group-hero-btn--primary"
                             title="{{ __('views.groups.invite_friends_title') }}"
@@ -136,6 +129,15 @@
                         </a>
                     @endif
 
+                    @if ($canSeeSummary)
+                        <a href="{{ route('groups.summary', $group) }}"
+                           class="group-hero-btn group-hero-btn--glass group-hero-btn--icon"
+                           title="{{ __('views.groups.group_summary') }}"
+                           aria-label="{{ __('views.groups.group_summary') }}">
+                            <i class="fas fa-chart-line" aria-hidden="true"></i>
+                        </a>
+                    @endif
+
                     @if ($isGroupCreator)
                         <a href="{{ route('groups.edit', $group) }}"
                            class="group-hero-btn group-hero-btn--glass group-hero-btn--icon"
@@ -147,33 +149,6 @@
                 </div>
             </div>
         </section>
-
-        {{-- Premio / penitencia: lectura para todos, edicion solo para el creador (modal en group-chat) --}}
-        @if ($group->reward_or_penalty || $isGroupCreator)
-            <div class="group-reward {{ $isDark ? 'group-reward--dark' : '' }}">
-                <div class="group-reward__chip" data-reward-chip @unless($group->reward_or_penalty) hidden @endunless>
-                    <i class="fas fa-gift group-reward__icon" aria-hidden="true"></i>
-                    <p class="group-reward__text">
-                        <strong>{{ __('views.groups.reward_punishment_chip') }}:</strong>
-                        <span class="reward-or-penalty-text">{{ $group->reward_or_penalty }}</span>
-                    </p>
-                    @if ($isGroupCreator)
-                        <button type="button" class="group-reward__edit" data-open-reward-penalty
-                                title="{{ __('views.groups.edit_reward_punishment') }}"
-                                aria-label="{{ __('views.groups.edit_reward_punishment') }}">
-                            <i class="fas fa-pen" aria-hidden="true"></i>
-                        </button>
-                    @endif
-                </div>
-
-                @if ($isGroupCreator)
-                    <button type="button" class="group-reward__add" data-open-reward-penalty data-reward-add @if($group->reward_or_penalty) hidden @endif>
-                        <i class="fas fa-gift" aria-hidden="true"></i>
-                        {{ __('views.groups.add_reward_punishment') }}
-                    </button>
-                @endif
-            </div>
-        @endif
 
         <!-- Ranking compacto (contrato C3) -->
         @php
@@ -246,6 +221,33 @@
                     @else
                         <x-groups.group-social-invite :group="$group" :theme-colors="compact('isDark', 'bgPrimary', 'bgSecondary', 'bgTertiary', 'textPrimary', 'textSecondary', 'borderColor', 'accentColor', 'accentDark', 'componentsBackground', 'buttonBgHover')" />
                     @endif --}}
+
+                    {{-- Premio / penitencia: lectura para todos, edicion solo para el creador (modal en group-chat) --}}
+                    @if ($group->reward_or_penalty || $isGroupCreator)
+                        <div class="group-reward {{ $isDark ? 'group-reward--dark' : '' }}">
+                            <div class="group-reward__chip" data-reward-chip @unless($group->reward_or_penalty) hidden @endunless>
+                                <i class="fas fa-gift group-reward__icon" aria-hidden="true"></i>
+                                <p class="group-reward__text">
+                                    <strong>{{ __('views.groups.reward_punishment_chip') }}:</strong>
+                                    <span class="reward-or-penalty-text">{{ $group->reward_or_penalty }}</span>
+                                </p>
+                                @if ($isGroupCreator)
+                                    <button type="button" class="group-reward__edit" data-open-reward-penalty
+                                            title="{{ __('views.groups.edit_reward_punishment') }}"
+                                            aria-label="{{ __('views.groups.edit_reward_punishment') }}">
+                                        <i class="fas fa-pen" aria-hidden="true"></i>
+                                    </button>
+                                @endif
+                            </div>
+
+                            @if ($isGroupCreator)
+                                <button type="button" class="group-reward__add" data-open-reward-penalty data-reward-add @if($group->reward_or_penalty) hidden @endif>
+                                    <i class="fas fa-gift" aria-hidden="true"></i>
+                                    {{ __('views.groups.add_reward_punishment') }}
+                                </button>
+                            @endif
+                        </div>
+                    @endif
                 </div>
 
                 <!-- Chat del Grupo -->
