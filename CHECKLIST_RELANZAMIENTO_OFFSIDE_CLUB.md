@@ -19,6 +19,7 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [x] Elegido mantener la web Laravel por URL remota durante la migración; `CAPACITOR_SERVER_URL` será override local. Para Android Emulator: `http://10.0.2.2:8000` con Laravel escuchando en `127.0.0.1:8000`; dispositivo físico requiere IP LAN y exposición temporal controlada.
 - [x] La consulta del grupo destacado prioriza grupos públicos activos asociados a Champions y conserva un grupo público genérico como fallback.
 - [x] La tarjeta Vue usa el POST autenticado existente para unirse; el formulario admin permite asociar opcionalmente una competición al crear un grupo público.
+- [x] Tarjeta Champions con margen superior, paleta teal original y fondo `public/images/championsleague_portada.avif` bajo overlay teal para mantener contraste.
 - [x] Creado `ChampionsLeaguePublicGroupSeeder`, opt-in e idempotente; requiere un admin preexistente y no se añadió al `DatabaseSeeder` global.
 - [x] Ejecutado solo `CompetitionSeeder` en la BD local verificada (`APP_ENV=local`, MySQL `127.0.0.1`, base `offside_25_02_2026`): Champions quedó creada; no se ejecutaron migraciones.
 - [x] Ejecutado el `RoleSeeder` existente en local, tras autorización, para crear el admin de desarrollo requerido.
@@ -29,6 +30,8 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [x] Wizard de tres pasos basado en acciones, con Champions dinámica, contador de grupos explícito y estado de paso por usuario.
 - [x] POST de unión conserva la continuación y reabre el wizard en creación; el grupo amateur se preselecciona y la vista del grupo abre el modal de invitación al crearlo desde onboarding.
 - [x] Smoke tests HTTP: primer usuario sin grupos, reanudación tras join, formulario amateur y auto-open del modal de invitación por el flujo de grupo existente.
+- [x] Wizard rediseñado como experiencia fullscreen con transiciones laterales, textura de cancha y soporte de `prefers-reduced-motion`.
+- [x] Protegida la vista del grupo cuando no hay plantillas sociales disponibles; HTTP de grupo existente vuelve a 200 y conserva auto-open de invitación/completado.
 - [x] `.env.local` ignorado por Git configura `CAPACITOR_SERVER_URL=http://10.0.2.2:8000`; se verificó en la configuración Capacitor generada sin modificar `.env`.
 - [x] `npx cap sync android` y `cd android && ./gradlew assembleDebug` pasan; Android ya no referencia el plugin HTTP retirado.
 - [ ] Inspección visual pendiente: Playwright no se expuso como herramienta y `adb devices` no encontró un emulador conectado.
@@ -70,9 +73,9 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 **Aceptación:** una pantalla Vue mínima funciona en web local y, si Android está disponible, en el wrapper; la navegación de vuelta no deja al usuario atrapado.
 
 ### Entrega 1.2: Piloto visual de Champions
-- [ ] Definir un pequeño conjunto de tokens visuales reutilizables con una identidad de fútbol europeo nocturno: base sobria, azul profundo, plata y acento cian; usar marca/logos oficiales solo si los assets están autorizados.
-- [ ] Aplicar los primeros ajustes sutiles de diseño en el piloto: jerarquía, espaciado, estados vacíos/carga/error y feedback.
-- [ ] Añadir una o dos animaciones breves relacionadas con el torneo, sin interferir con lectura o interacción; respetar `prefers-reduced-motion`.
+- [x] Mantener la paleta teal ya usada por la app y usar el asset local de Champions con overlay para integrarlo sin perder contraste.
+- [x] Aplicar ajustes visuales sutiles en tarjeta y wizard: jerarquía, espaciado, feedback, estados de acción y tratamiento fullscreen.
+- [x] Añadir animaciones breves de entrada/transición y brillo, respetando `prefers-reduced-motion`.
 - [ ] Comprobar contraste, tamaños móviles, dark mode si aplica y que las animaciones no desplacen contenido.
 
 **Aceptación:** identidad Champions reconocible sin rediseñar toda la app; la vista es usable con movimiento reducido y en viewport móvil.
