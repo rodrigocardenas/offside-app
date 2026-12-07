@@ -520,6 +520,12 @@
         'accentDark' => $accentDark,
     ])
 
+    @if(session('onboarding_completed'))
+        <script>
+            localStorage.setItem('offsideclub_onboarding_v1_{{ auth()->id() }}', 'complete');
+            localStorage.removeItem('offsideclub_onboarding_v1_{{ auth()->id() }}:step');
+        </script>
+    @endif
     @if(session('open_invite_modal'))
         <script>
             document.addEventListener('DOMContentLoaded', function() {

@@ -168,7 +168,8 @@ class GroupController extends Controller
         if ($recentGroup) {
             return redirect()->route('groups.show', $recentGroup)
                 ->with('success', __('controllers.groups.created_successfully'))
-                ->with('open_invite_modal', $onboardingInvite);
+                ->with('open_invite_modal', $onboardingInvite)
+                ->with('onboarding_completed', $onboardingInvite);
         }
 
         $request->validate([
@@ -200,7 +201,8 @@ class GroupController extends Controller
             if ($existingGroup) {
                 return redirect()->route('groups.show', $existingGroup)
                     ->with('success', __('controllers.groups.created_successfully'))
-                    ->with('open_invite_modal', $onboardingInvite);
+                    ->with('open_invite_modal', $onboardingInvite)
+                    ->with('onboarding_completed', $onboardingInvite);
             }
 
             // Generar un código único
@@ -228,7 +230,8 @@ class GroupController extends Controller
 
             return redirect()->route('groups.show', $group)
                 ->with('success', __('controllers.groups.created_successfully'))
-                ->with('open_invite_modal', $onboardingInvite);
+                ->with('open_invite_modal', $onboardingInvite)
+                ->with('onboarding_completed', $onboardingInvite);
         });
     }
 
@@ -998,6 +1001,14 @@ class GroupController extends Controller
             })
             ->inRandomOrder()
             ->first();
+
+            if (!$socialQuestion) {
+                Log::warning('No hay plantillas sociales disponibles para crear una pregunta', [
+                    'group_id' => $group->id,
+                ]);
+
+                return null;
+            }
 
             // crear la pregunta
             $question = Question::create([
