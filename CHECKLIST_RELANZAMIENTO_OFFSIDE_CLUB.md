@@ -26,6 +26,9 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [x] Reejecutado `ChampionsLeaguePublicGroupSeeder`: detecta el grupo activo existente y no duplica.
 - [x] Laravel local disponible en `http://127.0.0.1:8000`; `/login` responde 200.
 - [x] Smoke test HTTP autenticado: login por nickname, portada 200, tarjeta del grupo renderizada, modo Champions activo y estado de miembro correcto.
+- [x] Wizard de tres pasos basado en acciones, con Champions dinámica, contador de grupos explícito y estado de paso por usuario.
+- [x] POST de unión conserva la continuación y reabre el wizard en creación; el grupo amateur se preselecciona y la vista del grupo abre el modal de invitación al crearlo desde onboarding.
+- [x] Smoke tests HTTP: primer usuario sin grupos, reanudación tras join, formulario amateur y auto-open del modal de invitación por el flujo de grupo existente.
 - [x] `.env.local` ignorado por Git configura `CAPACITOR_SERVER_URL=http://10.0.2.2:8000`; se verificó en la configuración Capacitor generada sin modificar `.env`.
 - [x] `npx cap sync android` y `cd android && ./gradlew assembleDebug` pasan; Android ya no referencia el plugin HTTP retirado.
 - [ ] Inspección visual pendiente: Playwright no se expuso como herramienta y `adb devices` no encontró un emulador conectado.
@@ -102,16 +105,17 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 ## Fase 3 — Onboarding orientado a activar grupos
 
 ### Entrega 3.1: Flujo y persistencia del wizard
-- [ ] Definir los pasos mínimos; priorizar acciones, no una secuencia de pantallas con imágenes.
-- [ ] Recordar el paso completado sin perderlo ante login, cierre/reapertura o navegación desde una invitación.
-- [ ] Permitir omitir pasos secundarios y retomar el flujo; no pedir preferencias que no se usen todavía.
+- [x] Definir tres pasos accionables sin depender de imágenes: bienvenida, grupo público y creación/invitación.
+- [x] Guardar paso por usuario en `localStorage` y reanudar en creación al volver del POST de unión.
+- [x] Permitir omitir la unión, navegar entre pasos y volver desde el formulario de creación sin descartar el progreso.
 
 **Aceptación:** usuarios nuevos e invitados pueden continuar desde el punto correcto sin crear membresías duplicadas.
 
 ### Entrega 3.2: Unirse, crear e invitar
-- [ ] Guiar al usuario a unirse al grupo público oficial de Champions (o preservar el destino si llegó por invitación directa).
-- [ ] Guiar la creación de su propio grupo privado/amateur; distinguirlo claramente del grupo oficial público administrado por el sistema.
-- [ ] Facilitar compartir enlace/código e invitar al menos a una amistad; validar expiración, autenticación intermedia y enlace ya usado.
+- [x] Guiar al usuario a unirse al grupo público destacado de Champions; si ya llegó con una invitación y tiene grupo, no vuelve a mostrar el onboarding inicial.
+- [x] Guiar la creación de un grupo `amateur` propio, separado del grupo público oficial.
+- [x] Abrir el modal existente para compartir enlace/código después de crear el grupo desde el wizard.
+- [ ] Revisar expiración de invitaciones, login intermedio y reuso del enlace al profundizar el flujo de deep links.
 - [ ] Guiar a la primera predicción dentro de un grupo con partidos/preguntas disponibles; dar una alternativa clara si no hay contenido disponible.
 
 **Aceptación:** recorrido probado desde registro hasta grupo público, grupo propio con invitación y primera predicción, incluyendo abandono y retorno.
