@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="mobile-dark-theme">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,10 +17,7 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
-    <!-- Component Styles -->
-    <link rel="stylesheet" href="{{ asset('css/components.css') }}">
-
-    @vite(['resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     @stack('styles')
 
@@ -129,27 +126,8 @@
             color: var(--dark-text-primary);
         }
 
-        .group-card {
-            background: var(--dark-bg-secondary);
-            border-color: var(--dark-border);
-        }
-
-        .group-card:hover {
-            border-color: var(--dark-accent);
-            box-shadow: 0 4px 8px rgba(0, 222, 176, 0.15);
-        }
-
-        .group-avatar {
-            background: var(--dark-accent);
-        }
-
-        .group-info h3 {
-            color: var(--dark-text-primary);
-        }
-
-        .group-stats {
-            color: #00deb0;
-        }
+        /* .group-card, .group-avatar, .group-info h3 y .group-stats tienen el mismo
+           look en claro y oscuro: sus estilos viven en resources/css/components.css */
 
         .bottom-menu {
             background: var(--dark-bg-secondary);

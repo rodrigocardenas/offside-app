@@ -122,6 +122,7 @@ if (featuredPublicGroupMounts.length > 0) {
                 membersLabel: data.membersLabel,
                 joinLabel: data.joinLabel,
                 alreadyMemberLabel: data.alreadyMemberLabel,
+                enterLabel: data.enterLabel || '',
                 expirationLabel: data.expirationLabel || ''
             }).mount(element);
         });

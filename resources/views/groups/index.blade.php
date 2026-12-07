@@ -18,7 +18,7 @@
 
     @section('navigation-title', 'Offside Club')
 
-    <div class="main-container">
+    <div class="main-container groups-index-main">
         {{-- 1. HEADER CON LOGO --}}
         <x-layout.header-profile
             :logo-url="asset('images/logo_alone.png')"
@@ -97,28 +97,15 @@
             $accentDark = '#17b796';
         @endphp
 
-        <div style="margin-top: 32px; margin-left:15px; margin-right:15px; margin-bottom: 15px; padding: 20px; background: {{ $bgColor }}; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
+        <div class="groups-actions {{ $isDarkMode ? 'groups-actions--dark' : '' }}">
             {{-- Botón Crear Grupo --}}
-            <a href="{{ route('groups.create') }}"
-               style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px 20px; background: linear-gradient(135deg, {{ $accentDark }}, {{ $accentColor }}); border: none; border-radius: 8px; color: white; font-weight: 600; text-decoration: none; cursor: pointer; transition: all 0.3s ease; font-size: 15px;"
-               onmouseover="this.style.opacity='0.9'; this.style.transform='scale(1.02)'"
-               onmouseout="this.style.opacity='1'; this.style.transform='scale(1)'">
+            <a class="groups-action-button groups-action-button--primary" href="{{ route('groups.create') }}">
                 <i class="fas fa-plus"></i>
                 {{ __('views.groups.create') }}
             </a>
 
-            {{-- Divider --}}
-            <div style="display: flex; align-items: center; gap: 10px; margin: 4px 0;">
-                <div style="flex: 1; height: 1px; background: {{ $isDarkMode ? 'rgba(255,255,255,0.1)' : '#e0e0e0' }};"></div>
-                <span style="color: {{ $secondaryTextColor }}; font-size: 12px; font-weight: 500;">O</span>
-                <div style="flex: 1; height: 1px; background: {{ $isDarkMode ? 'rgba(255,255,255,0.1)' : '#e0e0e0' }};"></div>
-            </div>
-
             {{-- Botón Unirse a Grupo --}}
-            <button onclick="document.getElementById('joinGroupModal').style.display = 'flex'"
-                    style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px 20px; background: transparent; border: 2px solid {{ $accentColor }}; border-radius: 8px; color: {{ $accentColor }}; font-weight: 600; cursor: pointer; transition: all 0.3s ease; font-size: 15px;"
-                    onmouseover="this.style.background='{{ $isDarkMode ? 'rgba(0, 222, 176, 0.1)' : 'rgba(0, 222, 176, 0.05)' }}';"
-                    onmouseout="this.style.background='transparent';">
+            <button class="groups-action-button groups-action-button--secondary" type="button" onclick="document.getElementById('joinGroupModal').style.display = 'flex'">
                 <i class="fas fa-sign-in-alt"></i>
                 {{ __('views.groups.join_group') }}
             </button>

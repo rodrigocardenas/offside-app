@@ -610,7 +610,7 @@ class GroupController extends Controller
 
         $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'cover_image' => 'nullable|image|mimes:jpeg,png,webp,gif|max:5120',
+            'cover_image' => 'nullable|image|mimes:jpeg,png,webp,gif,avif|max:5120',
         ]);
 
         $data = $request->only(['name']);

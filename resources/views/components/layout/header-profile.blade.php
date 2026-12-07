@@ -37,7 +37,7 @@
     <!-- Profile Button Right -->
     <div class="header-profile-btn">
         <button
-            class="profile-btn"
+            class="profile-btn {{ $isDarkHeader ? 'profile-btn--dark' : '' }}"
             title="{{ __('views.profile.title') }}"
             id="user-menu"
             onclick="document.querySelector('.profile-dropdown').classList.toggle('hidden')"

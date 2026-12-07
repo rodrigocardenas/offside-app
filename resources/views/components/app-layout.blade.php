@@ -16,6 +16,7 @@
 
     <!-- Scripts and Styles -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 
     <style>
         /* Estilos para el tema claro */
@@ -216,15 +217,18 @@
             align-items: center !important;
             justify-content: center !important;
             overflow: hidden !important;
-            border: 2px solid #e0e0e0 !important;
-            background: #f5f5f5 !important;
+            padding: 2px !important;
+            border: 2px solid rgb(0 222 176 / 45%) !important;
+            background: #fff !important;
+            box-shadow: 0 2px 8px rgb(0 59 47 / 15%);
             cursor: pointer;
             transition: all 0.3s ease;
         }
 
         .dark-theme .profile-btn {
-            border-color: #2a4a47 !important;
-            background: #1a524e !important;
+            border-color: rgb(0 222 176 / 45%) !important;
+            background: #0d2f2a !important;
+            box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
         }
 
         .profile-avatar {
@@ -232,6 +236,19 @@
             height: 100% !important;
             object-fit: cover !important;
             border-radius: 50% !important;
+        }
+
+        /* Fallback de iniciales igual que en el home (ver .avatar-initials en resources/css/components.css) */
+        .profile-btn .avatar-initials {
+            width: 36px !important;
+            height: 36px !important;
+            border-radius: 50% !important;
+            background: linear-gradient(135deg, #0b5c4a 0%, #17b796 70%, #00deb0 100%) !important;
+            color: #fff !important;
+            font-size: 15px !important;
+            font-weight: 700 !important;
+            text-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+            box-shadow: inset 0 0 0 1px rgb(255 255 255 / 25%);
         }
 
         .profile-avatar-placeholder {

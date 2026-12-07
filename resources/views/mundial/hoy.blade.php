@@ -6,13 +6,13 @@
     <title>Partidos de hoy · Offside Club</title>
     <meta property="og:title" content="Predice partidos en Offside Club">
     <meta property="og:description" content="Todos los partidos de hoy y mañana. Predice los resultados en Offside Club.">
-    <meta property="og:image" content="{{ asset('images/estadio.avif') }}">
+    <meta property="og:image" content="{{ asset('images/estadio-og.jpg') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
         *{box-sizing:border-box;margin:0;padding:0}
         :root{--gold:#00deb0;--gold-dk:#17b796;--navy:#0a2e2c;--navy-mid:#0f3d3a;--navy-light:#1a524e;--white:#fff;--muted:#b0b0b0;--border:rgba(0,222,176,.2)}
         html,body{min-height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--navy);color:var(--white);overflow-x:hidden}
-        .bg-stadium{position:fixed;inset:0;background:linear-gradient(to bottom,rgba(10,46,44,.80) 0%,rgba(10,46,44,.12) 50%,rgba(10,46,44,1) 100%),url('{{ asset("images/estadio.avif") }}') center/cover no-repeat;z-index:0}
+        .bg-stadium{position:fixed;inset:0;background:linear-gradient(to bottom,rgba(10,46,44,.80) 0%,rgba(10,46,44,.12) 50%,rgba(10,46,44,1) 100%),url('{{ asset("images/estadio.webp") }}') center/cover no-repeat;z-index:0}
         .page{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
         .corner{position:fixed;z-index:20;opacity:.90}
         .corner.tl{top:14px;left:14px;animation:float 4s ease-in-out infinite}
