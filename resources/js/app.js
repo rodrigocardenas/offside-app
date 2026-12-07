@@ -97,3 +97,35 @@ function preventDuplicateSubmissions() {
 document.addEventListener('DOMContentLoaded', function() {
     preventDuplicateSubmissions();
 });
+
+const featuredPublicGroupMounts = document.querySelectorAll('[data-featured-public-group]');
+
+if (featuredPublicGroupMounts.length > 0) {
+    Promise.all([
+        import('vue'),
+        import('./components/FeaturedPublicGroup.vue')
+    ]).then(([{ createApp }, { default: FeaturedPublicGroup }]) => {
+        featuredPublicGroupMounts.forEach((element) => {
+            const data = element.dataset;
+
+            createApp(FeaturedPublicGroup, {
+                groupName: data.groupName,
+                groupCode: data.groupCode,
+                membersCount: Number(data.membersCount || 0),
+                groupUrl: data.groupUrl,
+                joinUrl: data.joinUrl,
+                csrfToken: data.csrfToken,
+                isMember: data.isMember === 'true',
+                isChampions: data.isChampions === 'true',
+                isDark: data.isDark === 'true',
+                publicLabel: data.publicLabel,
+                membersLabel: data.membersLabel,
+                joinLabel: data.joinLabel,
+                alreadyMemberLabel: data.alreadyMemberLabel,
+                expirationLabel: data.expirationLabel || ''
+            }).mount(element);
+        });
+    }).catch((error) => {
+        console.error('No se pudo cargar el grupo destacado:', error);
+    });
+}

@@ -100,23 +100,25 @@
                     </div>
                     @endif
 
-                    {{-- <div>
+                    @if($isAdmin)
+                    <div id="competitionField" style="display: none;">
                         <label for="competition_id" style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 8px;">{{ __('views.groups.competition_label') }}</label>
-                        <select id="competition_id" name="competition_id" required
+                        <select id="competition_id" name="competition_id"
                             style="width: 100%; background: {{ $inputBg }}; border: 1px solid {{ $borderColor }}; border-radius: 8px; padding: 12px 16px; color: {{ $textPrimary }}; font-size: 14px; transition: all 0.3s ease; cursor: pointer;"
                             onfocus="this.style.borderColor='{{ $accentColor }}'; this.style.boxShadow='0 0 0 3px rgba(0, 222, 176, 0.1)'"
                             onblur="this.style.borderColor='{{ $borderColor }}'; this.style.boxShadow='none'">
                             <option value="">{{ __('views.groups.select_competition') }}</option>
                             @foreach($competitions as $competition)
                                 <option value="{{ $competition->id }}" {{ old('competition_id') == $competition->id ? 'selected' : '' }}>
-                                    {{ $competition->name }} ({{ $competition->type }})
+                                    {{ $competition->name }}
                                 </option>
                             @endforeach
                         </select>
                         @error('competition_id')
                             <p style="margin-top: 6px; font-size: 13px; color: #ef4444;">{{ $message }}</p>
                         @enderror
-                    </div> --}}
+                    </div>
+                    @endif
                     {{-- recompensa o penalización --}}
                     <div>
                         <label for="reward_or_penalty" style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 8px;">{{ __('views.groups.reward_penalty_label') }}</label>
@@ -172,8 +174,13 @@
                         const categorySelect = document.getElementById('category');
                         const expirationField = document.getElementById('expirationField');
                         const expiresAtInput = document.getElementById('expires_at');
+                        const competitionField = document.getElementById('competitionField');
 
                         function toggleExpirationField() {
+                            if (competitionField) {
+                                competitionField.style.display = categorySelect.value === 'public' ? 'block' : 'none';
+                            }
+
                             // Mostrar expiración para public Y quiz
                             if (categorySelect.value === 'public' || categorySelect.value === 'quiz') {
                                 if (expirationField) {

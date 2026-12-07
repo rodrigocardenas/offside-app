@@ -1437,11 +1437,19 @@ class GroupController extends Controller
      */
     protected function getFeaturedPublicGroup()
     {
-        return Group::public()
+        $query = Group::public()
             ->active()
-            ->with('creator', 'users')
-            ->orderBy('created_at', 'desc')
+            ->with(['creator', 'competition'])
+            ->withCount('users');
+
+        $championsGroup = (clone $query)
+            ->whereHas('competition', function ($competitionQuery) {
+                $competitionQuery->where('type', 'champions');
+            })
+            ->latest()
             ->first();
+
+        return $championsGroup ?? $query->latest()->first();
     }
 
     /**

@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
+import vue from '@vitejs/plugin-vue';
 
 export default defineConfig(({ mode }) => {
     // Cargar variables de entorno basadas en el modo
@@ -7,6 +8,7 @@ export default defineConfig(({ mode }) => {
 
     return {
         plugins: [
+            vue(),
             laravel({
                 input: [
                     'resources/css/app.css',

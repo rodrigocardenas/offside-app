@@ -34,54 +34,25 @@
         <div class="featured-carousel-wrapper" id="featuredGroupsCarousel">
             {{-- Card de Grupo Público --}}
             @if($group)
-                <div class="featured-carousel-card" style="background: {{ $componentsBg }}; border-color: {{ $borderColor }}; min-width: 310px; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='{{ route('groups.show', $group->id) }}'" onmouseover="this.style.boxShadow='{{ $shadowDark }}'; this.style.transform='translateY(-4px)'" onmouseout="this.style.boxShadow='{{ $shadowLight }}'; this.style.transform='translateY(0)'">
-
-                    {{-- Badge de categoría --}}
-                    <div style="text-align: center; margin-bottom: 16px;">
-                        <div style="display: inline-block; padding: 6px 16px; border-radius: 20px; font-size: 11px; font-weight: 700; background: {{ $badgeBg }}; color: #000; text-transform: uppercase; letter-spacing: 0.5px;">
-                            <i class="fas fa-globe"></i> {{ __('views.groups.public') }}
-                        </div>
-                    </div>
-
-                    {{-- Nombre del grupo --}}
-                    <h3 style="font-size: 16px; font-weight: 700; text-align: center; margin: 0 0 16px 0; color: {{ $textColor }}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        {{ $group->name }}
-                    </h3>
-
-                    {{-- Información --}}
-                    <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px;">
-                            <i class="fas fa-users" style="color: {{ $accentColor }};"></i>
-                            <span style="color: {{ $secondaryText }};">
-                                <strong style="color: {{ $textColor }};">{{ $group->users()->count() }}</strong> {{ __('views.groups.members') }}
-                            </span>
-                        </div>
-
-                        @if($group->expires_at)
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: {{ $group->isExpired() ? '#ff5252' : '#ff9800' }};">
-                                <i class="fas fa-clock"></i>
-                                <span>
-                                    @if($group->isExpired())
-                                        {{ __('views.groups.expired') }}
-                                    @else
-                                        {{ __('views.groups.expires_in') }}: <strong>{{ $group->expires_at->diffForHumans() }}</strong>
-                                    @endif
-                                </span>
-                            </div>
-                        @endif
-                    </div>
-
-                    {{-- Botón de acción --}}
-                    <button onclick="event.stopPropagation(); joinPublicGroup({{ $group->id }}, '{{ $group->code }}')"
-                            style="width: 100%; padding: 12px; background: linear-gradient(135deg, {{ $accentColor }}, {{ $badgeBg }}); color: white; border: none; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: opacity 0.3s ease;"
-                            onmouseover="this.style.opacity='0.9'"
-                            onmouseout="this.style.opacity='1'">
-                        @if(auth()->user()->groups->contains($group->id))
-                            <i class="fas fa-check"></i> {{ __('views.groups.already_member') }}
-                        @else
-                            <i class="fas fa-sign-in-alt"></i> {{ __('views.groups.join_now') }}
-                        @endif
-                    </button>
+                <div
+                    class="featured-public-group-mount"
+                    data-featured-public-group
+                    data-group-name="{{ $group->name }}"
+                    data-group-code="{{ $group->code }}"
+                    data-members-count="{{ $group->users_count }}"
+                    data-group-url="{{ route('groups.show', $group->id) }}"
+                    data-join-url="{{ route('groups.join') }}"
+                    data-csrf-token="{{ csrf_token() }}"
+                    data-is-member="{{ auth()->user()->groups->contains($group->id) ? 'true' : 'false' }}"
+                    data-is-champions="{{ $group->competition?->type === 'champions' ? 'true' : 'false' }}"
+                    data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+                    data-public-label="{{ __('views.groups.public') }}"
+                    data-members-label="{{ __('views.groups.members') }}"
+                    data-join-label="{{ __('views.groups.join_now') }}"
+                    data-already-member-label="{{ __('views.groups.already_member') }}"
+                    data-expiration-label="@if($group->expires_at){{ $group->isExpired() ? __('views.groups.expired') : __('views.groups.expires_in') . ': ' . $group->expires_at->diffForHumans() }}@endif"
+                >
+                    <a href="{{ route('groups.show', $group->id) }}">{{ $group->name }}</a>
                 </div>
             @endif
 
