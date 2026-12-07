@@ -520,6 +520,15 @@
         'accentDark' => $accentDark,
     ])
 
+    @if(session('open_invite_modal'))
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                if (typeof window.showInviteModal === 'function') {
+                    window.showInviteModal(@js($group->name), @js(route('groups.invite', $group->code)));
+                }
+            });
+        </script>
+    @endif
 </x-app-layout>
 <style>
     .hide-scrollbar::-webkit-scrollbar {

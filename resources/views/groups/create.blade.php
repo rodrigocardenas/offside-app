@@ -31,6 +31,7 @@
                 <form method="POST" action="{{ route('groups.store') }}" id="createGroupForm" style="display: flex; flex-direction: column; gap: 20px;">
                     @csrf
                     <input type="hidden" name="form_submitted" value="1">
+                    <input type="hidden" name="onboarding_flow" value="{{ request('onboarding') === 'invite' ? 'invite' : '' }}">
 
                     <div>
                         <label for="name" style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 8px;">{{ __('views.groups.group_name_label') }}</label>
@@ -50,8 +51,8 @@
                             style="width: 100%; background: {{ $inputBg }}; border: 1px solid {{ $borderColor }}; border-radius: 8px; padding: 12px 16px; color: {{ $textPrimary }}; font-size: 14px; transition: all 0.3s ease; cursor: pointer;"
                             onfocus="this.style.borderColor='{{ $accentColor }}'; this.style.boxShadow='0 0 0 3px rgba(0, 222, 176, 0.1)'"
                             onblur="this.style.borderColor='{{ $borderColor }}'; this.style.boxShadow='none'">
-                            <option value="official">{{ __('views.groups.category_official') }}</option>
-                            <option value="amateur">{{ __('views.groups.category_amateur') }}</option>
+                            <option value="official" {{ old('category', request('category')) === 'official' ? 'selected' : '' }}>{{ __('views.groups.category_official') }}</option>
+                            <option value="amateur" {{ old('category', request('category')) === 'amateur' ? 'selected' : '' }}>{{ __('views.groups.category_amateur') }}</option>
                             @if($isAdmin)
                                 <option value="public">{{ __('views.groups.public') }} (Admin)</option>
                                 <option value="quiz">Quiz (Admin)</option>

@@ -157,6 +157,8 @@ class GroupController extends Controller
 
     public function store(Request $request)
     {
+        $onboardingInvite = $request->input('onboarding_flow') === 'invite';
+
         // Verificar si ya existe un grupo con el mismo nombre creado por el mismo usuario en los últimos 5 segundos
         $recentGroup = Group::where('name', $request->name)
             ->where('created_by', auth()->id())
@@ -165,7 +167,8 @@ class GroupController extends Controller
 
         if ($recentGroup) {
             return redirect()->route('groups.show', $recentGroup)
-                ->with('success', __('controllers.groups.created_successfully'));
+                ->with('success', __('controllers.groups.created_successfully'))
+                ->with('open_invite_modal', $onboardingInvite);
         }
 
         $request->validate([
@@ -186,7 +189,7 @@ class GroupController extends Controller
         }
 
         // Usar una transacción para asegurar la atomicidad
-        return DB::transaction(function () use ($request) {
+        return DB::transaction(function () use ($request, $onboardingInvite) {
             // Verificar si ya existe un grupo idéntico
             $existingGroup = Group::where('name', $request->name)
                 ->where('created_by', auth()->id())
@@ -196,7 +199,8 @@ class GroupController extends Controller
 
             if ($existingGroup) {
                 return redirect()->route('groups.show', $existingGroup)
-                    ->with('success', __('controllers.groups.created_successfully'));
+                    ->with('success', __('controllers.groups.created_successfully'))
+                    ->with('open_invite_modal', $onboardingInvite);
             }
 
             // Generar un código único
@@ -223,7 +227,8 @@ class GroupController extends Controller
             Cache::forget('groups_list');
 
             return redirect()->route('groups.show', $group)
-                ->with('success', __('controllers.groups.created_successfully'));
+                ->with('success', __('controllers.groups.created_successfully'))
+                ->with('open_invite_modal', $onboardingInvite);
         });
     }
 
@@ -745,6 +750,10 @@ class GroupController extends Controller
                     'code' => $request->code
                 ]);
 
+                if ($request->boolean('onboarding_continue')) {
+                    return redirect()->route('groups.index')->with('continue_onboarding', true);
+                }
+
                 return redirect()->route('groups.show', $group)
                     ->with('error', __('controllers.groups.already_member'));
             }
@@ -762,6 +771,10 @@ class GroupController extends Controller
                     'group_id' => $group->id,
                     'code' => $request->code
                 ]);
+
+                if ($request->boolean('onboarding_continue')) {
+                    return redirect()->route('groups.index')->with('continue_onboarding', true);
+                }
 
                 return redirect()->route('groups.show', $group)
                     ->with('success', __('controllers.groups.joined_successfully'));
@@ -782,6 +795,10 @@ class GroupController extends Controller
             // Limpiar caché relacionada
             Cache::forget('user_' . auth()->id() . '_groups');
             Cache::forget('groups_list');
+
+            if ($request->boolean('onboarding_continue')) {
+                return redirect()->route('groups.index')->with('continue_onboarding', true);
+            }
 
             return redirect()->route('groups.show', $group)
                 ->with('success', __('controllers.groups.joined_successfully'));

@@ -132,7 +132,7 @@
     @endif
 
     {{-- WELCOME WIZARD --}}
-    <x-wizard-modal />
+    <x-wizard-modal :featured-group="$featuredGroup" :groups-count="$totalGroups" />
 
     {{-- JOIN GROUP MODAL --}}
     @php
