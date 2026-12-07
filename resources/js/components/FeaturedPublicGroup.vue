@@ -70,7 +70,6 @@ const isSubmitting = ref(false);
 .featured-public-card {
     --card-accent: #00deb0;
     --card-accent-deep: #17b796;
-    --card-ink: #003b2f;
     position: relative;
     box-sizing: border-box;
     display: flex;
@@ -83,39 +82,30 @@ const isSubmitting = ref(false);
     margin-top: 12px;
     overflow: hidden;
     padding: 20px;
-    color: #f1fff8;
+    color: #003b2f;
     background-color: #003b2f;
     background-image:
-        linear-gradient(108deg, rgb(0 59 47 / 88%) 0%, rgb(0 105 81 / 70%) 52%, rgb(0 59 47 / 84%) 100%),
+        linear-gradient(108deg, rgb(255 255 255 / 90%) 0%, rgb(255 255 255 / 76%) 52%, rgb(255 255 255 / 88%) 100%),
         url('/images/championsleague_portada.avif');
     background-position: center, center 42%;
     background-size: cover;
+    background-repeat: no-repeat;
     border: 1px solid rgb(0 222 176 / 54%);
     border-top: 3px solid var(--card-accent);
     border-radius: 12px;
     box-shadow: 0 7px 20px rgb(0 59 47 / 10%);
-    animation: featured-card-in 420ms ease-out both;
-}
-
-.featured-public-card::after {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    content: '';
-    background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 42%) 50%, transparent 62%);
-    transform: translateX(-120%);
-    animation: featured-card-sheen 900ms ease-out 180ms both;
+    animation: featured-card-in 360ms ease-out both;
 }
 
 .featured-public-card--dark {
     color: #f1fff8;
     background-color: #0a2e2c;
     background-image:
-        linear-gradient(108deg, rgb(0 46 44 / 90%) 0%, rgb(0 87 69 / 78%) 52%, rgb(0 46 44 / 90%) 100%),
+        linear-gradient(108deg, rgb(0 0 0 / 88%) 0%, rgb(0 0 0 / 74%) 52%, rgb(0 0 0 / 86%) 100%),
         url('/images/championsleague_portada.avif');
     background-position: center, center 42%;
     background-size: cover;
+    background-repeat: no-repeat;
     border-color: #1d5956;
     border-top-color: var(--card-accent);
     box-shadow: 0 7px 22px rgb(0 0 0 / 20%);
@@ -143,21 +133,28 @@ const isSubmitting = ref(false);
     gap: 8px;
     min-width: 0;
     margin: 0;
+    padding: 7px 10px;
     color: #003b2f;
+    background: #fff;
+    border: 1px solid rgb(0 59 47 / 12%);
+    border-radius: 6px;
     font-size: 11px;
     font-weight: 750;
     text-transform: uppercase;
 }
 
 .featured-public-card--dark .featured-public-card__eyebrow {
-    color: #7ff2d2;
+    color: #e8fff5;
+    background: #101714;
+    border-color: rgb(255 255 255 / 14%);
 }
 
 .featured-public-card__badge {
     flex: 0 0 auto;
     padding: 4px 8px;
     color: #003b2f;
-    background: rgb(0 222 176 / 24%);
+    background: #fff;
+    border: 1px solid rgb(0 59 47 / 12%);
     border-radius: 4px;
     font-size: 10px;
     font-weight: 700;
@@ -165,8 +162,9 @@ const isSubmitting = ref(false);
 }
 
 .featured-public-card--dark .featured-public-card__badge {
-    color: #b8ffed;
-    background: rgb(0 222 176 / 14%);
+    color: #e8fff5;
+    background: #101714;
+    border-color: rgb(255 255 255 / 14%);
 }
 
 .featured-public-card__name {
@@ -186,12 +184,12 @@ const isSubmitting = ref(false);
     display: flex;
     flex-wrap: wrap;
     gap: 8px 18px;
-    color: #526c63;
+    color: #263d34;
     font-size: 13px;
 }
 
 .featured-public-card--dark .featured-public-card__meta {
-    color: #b0e0dd;
+    color: #e4eee8;
 }
 
 .featured-public-card__meta span {
@@ -201,7 +199,11 @@ const isSubmitting = ref(false);
 }
 
 .featured-public-card__meta i {
-    color: var(--card-accent-deep);
+    color: #087c61;
+}
+
+.featured-public-card--dark .featured-public-card__meta i {
+    color: var(--card-accent);
 }
 
 .featured-public-card form {
@@ -212,26 +214,33 @@ const isSubmitting = ref(false);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 9px;
+    gap: 7px;
     box-sizing: border-box;
     width: 100%;
-    min-height: 44px;
-    padding: 10px 14px;
-    color: #fff;
-    background: linear-gradient(110deg, var(--card-accent-deep), var(--card-accent));
+    min-height: 38px;
+    padding: 8px 12px;
+    color: #003b2f;
+    background: var(--card-accent);
     border: 1px solid var(--card-accent-deep);
     border-radius: 6px;
     font: inherit;
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 650;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 160ms ease, border-color 160ms ease;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
 .featured-public-card__action:hover:not(:disabled) {
-    background: linear-gradient(110deg, #0e6b56, #00c99e);
+    background: #17b796;
     border-color: #0e6b56;
+    transform: translateY(-1px);
+}
+
+.featured-public-card--dark .featured-public-card__action {
+    color: #003b2f;
+    background: #00deb0;
+    border-color: #00deb0;
 }
 
 .featured-public-card__action:focus-visible {
@@ -249,13 +258,8 @@ const isSubmitting = ref(false);
     to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes featured-card-sheen {
-    to { transform: translateX(120%); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .featured-public-card,
-    .featured-public-card::after {
+    .featured-public-card {
         animation: none;
     }
 
