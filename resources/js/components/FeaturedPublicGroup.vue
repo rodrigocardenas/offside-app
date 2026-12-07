@@ -68,6 +68,9 @@ const isSubmitting = ref(false);
 
 <style scoped>
 .featured-public-card {
+    --card-accent: #00deb0;
+    --card-accent-deep: #17b796;
+    --card-ink: #003b2f;
     position: relative;
     box-sizing: border-box;
     display: flex;
@@ -77,13 +80,20 @@ const isSubmitting = ref(false);
     width: 330px;
     max-width: calc(100vw - 56px);
     min-height: 220px;
+    margin-top: 12px;
     overflow: hidden;
     padding: 20px;
-    color: #23313b;
-    background: #fff;
-    border: 1px solid #d5dfe5;
+    color: #f1fff8;
+    background-color: #003b2f;
+    background-image:
+        linear-gradient(108deg, rgb(0 59 47 / 88%) 0%, rgb(0 105 81 / 70%) 52%, rgb(0 59 47 / 84%) 100%),
+        url('/images/championsleague_portada.avif');
+    background-position: center, center 42%;
+    background-size: cover;
+    border: 1px solid rgb(0 222 176 / 54%);
+    border-top: 3px solid var(--card-accent);
     border-radius: 12px;
-    box-shadow: 0 4px 14px rgb(23 49 67 / 8%);
+    box-shadow: 0 7px 20px rgb(0 59 47 / 10%);
     animation: featured-card-in 420ms ease-out both;
 }
 
@@ -93,20 +103,22 @@ const isSubmitting = ref(false);
     z-index: 0;
     pointer-events: none;
     content: '';
-    background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 28%) 50%, transparent 62%);
+    background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 42%) 50%, transparent 62%);
     transform: translateX(-120%);
     animation: featured-card-sheen 900ms ease-out 180ms both;
 }
 
 .featured-public-card--dark {
-    color: #edf4f7;
-    background: #142630;
-    border-color: #304651;
-    box-shadow: 0 6px 18px rgb(0 0 0 / 22%);
-}
-
-.featured-public-card--champions {
-    border-top: 3px solid #4587b5;
+    color: #f1fff8;
+    background-color: #0a2e2c;
+    background-image:
+        linear-gradient(108deg, rgb(0 46 44 / 90%) 0%, rgb(0 87 69 / 78%) 52%, rgb(0 46 44 / 90%) 100%),
+        url('/images/championsleague_portada.avif');
+    background-position: center, center 42%;
+    background-size: cover;
+    border-color: #1d5956;
+    border-top-color: var(--card-accent);
+    box-shadow: 0 7px 22px rgb(0 0 0 / 20%);
 }
 
 .featured-public-card__heading,
@@ -131,21 +143,21 @@ const isSubmitting = ref(false);
     gap: 8px;
     min-width: 0;
     margin: 0;
-    color: #315d78;
+    color: #003b2f;
     font-size: 11px;
     font-weight: 750;
     text-transform: uppercase;
 }
 
 .featured-public-card--dark .featured-public-card__eyebrow {
-    color: #a9cadd;
+    color: #7ff2d2;
 }
 
 .featured-public-card__badge {
     flex: 0 0 auto;
     padding: 4px 8px;
-    color: #365266;
-    background: #edf3f6;
+    color: #003b2f;
+    background: rgb(0 222 176 / 24%);
     border-radius: 4px;
     font-size: 10px;
     font-weight: 700;
@@ -153,8 +165,8 @@ const isSubmitting = ref(false);
 }
 
 .featured-public-card--dark .featured-public-card__badge {
-    color: #d7e5ed;
-    background: #263d49;
+    color: #b8ffed;
+    background: rgb(0 222 176 / 14%);
 }
 
 .featured-public-card__name {
@@ -174,12 +186,12 @@ const isSubmitting = ref(false);
     display: flex;
     flex-wrap: wrap;
     gap: 8px 18px;
-    color: #62727c;
+    color: #526c63;
     font-size: 13px;
 }
 
 .featured-public-card--dark .featured-public-card__meta {
-    color: #b6c4ca;
+    color: #b0e0dd;
 }
 
 .featured-public-card__meta span {
@@ -189,7 +201,7 @@ const isSubmitting = ref(false);
 }
 
 .featured-public-card__meta i {
-    color: #4587b5;
+    color: var(--card-accent-deep);
 }
 
 .featured-public-card form {
@@ -206,8 +218,8 @@ const isSubmitting = ref(false);
     min-height: 44px;
     padding: 10px 14px;
     color: #fff;
-    background: #315f7d;
-    border: 1px solid #315f7d;
+    background: linear-gradient(110deg, var(--card-accent-deep), var(--card-accent));
+    border: 1px solid var(--card-accent-deep);
     border-radius: 6px;
     font: inherit;
     font-size: 14px;
@@ -217,18 +229,13 @@ const isSubmitting = ref(false);
     transition: background-color 160ms ease, border-color 160ms ease;
 }
 
-.featured-public-card--champions .featured-public-card__action {
-    background: #236d91;
-    border-color: #236d91;
-}
-
 .featured-public-card__action:hover:not(:disabled) {
-    background: #214b64;
-    border-color: #214b64;
+    background: linear-gradient(110deg, #0e6b56, #00c99e);
+    border-color: #0e6b56;
 }
 
 .featured-public-card__action:focus-visible {
-    outline: 3px solid #85c7e6;
+    outline: 3px solid #00deb0;
     outline-offset: 3px;
 }
 

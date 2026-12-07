@@ -15,14 +15,16 @@
     data-groups-count="{{ $groupsCount }}"
     data-user-id="{{ $currentUser->id }}"
     data-continue-onboarding="{{ session('continue_onboarding') ? 'true' : 'false' }}"
-    role="dialog"
-    aria-modal="true"
+    data-onboarding-completed="{{ session('onboarding_completed') ? 'true' : 'false' }}"
+    aria-hidden="true"
+    role="region"
     aria-labelledby="welcomeWizardTitle"
 >
-    <section class="welcome-wizard__dialog">
-        <button class="welcome-wizard__close" type="button" onclick="closeWizard()" aria-label="{{ __('views.wizard.close') }}" title="{{ __('views.wizard.close') }}">
-            <i class="fas fa-times" aria-hidden="true"></i>
-        </button>
+    <header class="welcome-wizard__topbar">
+        <div class="welcome-wizard__brand">
+            <span class="welcome-wizard__brand-mark" aria-hidden="true"><i class="fas fa-futbol"></i></span>
+            <span>Offside Club<small>{{ __('views.wizard.welcome') }}</small></span>
+        </div>
 
         <div class="welcome-wizard__progress" aria-label="{{ __('views.wizard.step') }}">
             @for($step = 1; $step <= 3; $step++)
@@ -30,6 +32,12 @@
             @endfor
         </div>
 
+        <button class="welcome-wizard__close" type="button" onclick="closeWizard()" aria-label="{{ __('views.wizard.close') }}" title="{{ __('views.wizard.close') }}">
+            <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+    </header>
+
+    <main class="welcome-wizard__stage">
         <div class="welcome-wizard__content">
             <section class="wizard-step" data-step="1" aria-hidden="false">
                 <div class="welcome-wizard__icon" aria-hidden="true"><i class="fas fa-futbol"></i></div>
@@ -87,59 +95,102 @@
                 <button class="welcome-wizard__skip-step" type="button" onclick="closeWizard()">{{ __('views.wizard.later') }}</button>
             </section>
         </div>
+    </main>
 
-        <div class="welcome-wizard__footer">
-            <button id="wizardPrevious" class="welcome-wizard__nav" type="button" onclick="previousWizardStep()" aria-label="{{ __('views.wizard.previous_step') }}" title="{{ __('views.wizard.previous_step') }}">
-                <i class="fas fa-arrow-left" aria-hidden="true"></i>
-            </button>
-            <span class="welcome-wizard__counter"><span id="currentStep">1</span> / 3</span>
-            <button id="wizardNext" class="welcome-wizard__nav welcome-wizard__nav--primary" type="button" onclick="nextWizardStep()" aria-label="{{ __('views.wizard.next_step') }}" title="{{ __('views.wizard.next_step') }}">
-                <i class="fas fa-arrow-right" aria-hidden="true"></i>
-            </button>
-        </div>
-    </section>
+    <footer class="welcome-wizard__footer">
+        <button id="wizardPrevious" class="welcome-wizard__nav" type="button" onclick="previousWizardStep()" aria-label="{{ __('views.wizard.previous_step') }}" title="{{ __('views.wizard.previous_step') }}">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>
+        </button>
+        <span class="welcome-wizard__counter"><span id="currentStep">1</span><span> / 3</span></span>
+        <button id="wizardNext" class="welcome-wizard__nav welcome-wizard__nav--primary" type="button" onclick="nextWizardStep()" aria-label="{{ __('views.wizard.next_step') }}" title="{{ __('views.wizard.next_step') }}">
+            <i class="fas fa-arrow-right" aria-hidden="true"></i>
+        </button>
+    </footer>
 </div>
 
 <style>
     .welcome-wizard {
-        --wizard-surface: #fff;
-        --wizard-text: #1d2c35;
-        --wizard-muted: #63727b;
-        --wizard-border: #dce5e9;
-        --wizard-accent: #32759c;
-        --wizard-tint: #edf4f7;
+        --wizard-text: #f1fff8;
+        --wizard-muted: #c1e6d9;
+        --wizard-border: rgb(214 255 240 / 22%);
+        --wizard-accent: #00deb0;
+        --wizard-tint: rgb(0 222 176 / 12%);
         position: fixed;
         inset: 0;
         z-index: 9999;
         display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        background: rgb(9 22 30 / 62%);
-    }
-
-    .welcome-wizard--dark {
-        --wizard-surface: #142630;
-        --wizard-text: #f0f5f7;
-        --wizard-muted: #b6c4ca;
-        --wizard-border: #304651;
-        --wizard-accent: #70b1d5;
-        --wizard-tint: #203945;
-    }
-
-    .welcome-wizard__dialog {
-        position: relative;
-        display: flex;
         flex-direction: column;
-        width: min(100%, 440px);
-        max-height: min(720px, calc(100dvh - 32px));
         overflow: auto;
+        isolation: isolate;
+        padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
         color: var(--wizard-text);
-        background: var(--wizard-surface);
-        border: 1px solid var(--wizard-border);
-        border-radius: 14px;
-        box-shadow: 0 24px 70px rgb(0 0 0 / 28%);
-        animation: wizard-enter 220ms ease-out both;
+        background-color: #062d27;
+        background-image: linear-gradient(125deg, #062d27 0%, #0b493b 54%, #07332d 100%);
+    }
+
+    .welcome-wizard::before {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        content: '';
+        opacity: 0.4;
+        background-image:
+            linear-gradient(90deg, transparent calc(50% - 1px), rgb(215 255 238 / 18%) 50%, transparent calc(50% + 1px)),
+            linear-gradient(0deg, transparent calc(50% - 1px), rgb(215 255 238 / 14%) 50%, transparent calc(50% + 1px)),
+            radial-gradient(ellipse at center, transparent 0 118px, rgb(215 255 238 / 15%) 119px 120px, transparent 121px);
+        background-size: 100% 100%;
+    }
+
+    .welcome-wizard__topbar,
+    .welcome-wizard__footer {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        width: min(100%, 1180px);
+        margin: 0 auto;
+    }
+
+    .welcome-wizard__topbar {
+        min-height: 76px;
+        padding: 0 0 18px;
+        border-bottom: 1px solid var(--wizard-border);
+    }
+
+    .welcome-wizard__brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 15px;
+        font-weight: 750;
+    }
+
+    .welcome-wizard__brand small {
+        display: block;
+        margin-top: 3px;
+        color: var(--wizard-muted);
+        font-size: 11px;
+        font-weight: 500;
+    }
+
+    .welcome-wizard__brand-mark {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        color: #063d31;
+        background: var(--wizard-accent);
+        border-radius: 12px;
+        font-size: 19px;
+    }
+
+    .welcome-wizard__progress {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 20px;
     }
 
     .welcome-wizard__close,
@@ -150,53 +201,59 @@
         width: 42px;
         height: 42px;
         color: var(--wizard-text);
-        background: var(--wizard-tint);
+        background: rgb(255 255 255 / 8%);
         border: 1px solid var(--wizard-border);
-        border-radius: 8px;
+        border-radius: 10px;
         cursor: pointer;
     }
 
     .welcome-wizard__close {
-        position: absolute;
-        top: 14px;
-        right: 14px;
-        z-index: 2;
-    }
-
-    .welcome-wizard__progress {
-        display: flex;
-        justify-content: center;
-        gap: 8px;
-        padding: 20px 68px 16px;
-        border-bottom: 1px solid var(--wizard-border);
+        justify-self: end;
     }
 
     .wizard-dot {
-        width: 22px;
-        height: 4px;
+        width: 48px;
+        height: 5px;
         padding: 0;
-        background: var(--wizard-border);
+        background: rgb(255 255 255 / 22%);
         border: 0;
-        border-radius: 2px;
+        border-radius: 3px;
         cursor: pointer;
+        transition: background-color 200ms ease, transform 200ms ease;
     }
 
     .wizard-dot.active {
         background: var(--wizard-accent);
+        transform: scaleY(1.35);
+    }
+
+    .welcome-wizard__stage {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        width: min(100%, 1180px);
+        margin: 0 auto;
     }
 
     .welcome-wizard__content {
         display: flex;
-        flex: 1;
+        width: 100%;
         align-items: center;
-        min-height: 330px;
-        padding: 34px 26px 26px;
+        min-height: 440px;
+        padding: 48px 24px;
         text-align: center;
     }
 
     .wizard-step {
-        width: 100%;
-        animation: wizard-enter 220ms ease-out both;
+        width: min(100%, 680px);
+        margin: 0 auto;
+        animation: wizard-enter-forward 520ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    }
+
+    .welcome-wizard[data-direction='backward'] .wizard-step {
+        animation-name: wizard-enter-backward;
     }
 
     .wizard-step[hidden] {
@@ -206,14 +263,16 @@
     .welcome-wizard__icon {
         display: grid;
         place-items: center;
-        width: 56px;
-        height: 56px;
-        margin: 0 auto 18px;
-        color: var(--wizard-accent);
-        background: var(--wizard-tint);
-        border: 1px solid var(--wizard-border);
-        border-radius: 12px;
-        font-size: 23px;
+        width: 76px;
+        height: 76px;
+        margin: 0 auto 24px;
+        color: #063d31;
+        background: linear-gradient(145deg, #53f2c8, var(--wizard-accent));
+        border: 1px solid rgb(255 255 255 / 34%);
+        border-radius: 22px;
+        box-shadow: 0 14px 40px rgb(0 222 176 / 24%);
+        font-size: 31px;
+        animation: wizard-icon-pop 520ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
     }
 
     .welcome-wizard__eyebrow {
@@ -227,16 +286,17 @@
     .welcome-wizard h2 {
         margin: 0 0 12px;
         color: var(--wizard-text);
-        font-size: 23px;
-        line-height: 1.25;
+        font-size: 32px;
+        line-height: 1.2;
     }
 
     .welcome-wizard__copy,
     .welcome-wizard__notice {
         margin: 0 auto 20px;
         color: var(--wizard-muted);
-        font-size: 14px;
-        line-height: 1.6;
+        max-width: 580px;
+        font-size: 16px;
+        line-height: 1.7;
     }
 
     .welcome-wizard__group {
@@ -246,10 +306,10 @@
         margin: 0 0 16px;
         padding: 14px;
         text-align: left;
-        background: var(--wizard-tint);
+        background: rgb(0 222 176 / 10%);
         border: 1px solid var(--wizard-border);
-        border-left: 3px solid var(--wizard-accent);
-        border-radius: 8px;
+        border-left: 4px solid var(--wizard-accent);
+        border-radius: 10px;
     }
 
     .welcome-wizard__group strong {
@@ -271,15 +331,21 @@
         width: 100%;
         min-height: 46px;
         padding: 11px 16px;
-        color: #fff;
-        background: #315f7d;
-        border: 1px solid #315f7d;
-        border-radius: 7px;
+        color: #063d31;
+        background: linear-gradient(115deg, #53f2c8, var(--wizard-accent));
+        border: 1px solid var(--wizard-accent);
+        border-radius: 9px;
         font: inherit;
         font-size: 14px;
         font-weight: 700;
         text-decoration: none;
         cursor: pointer;
+        transition: transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .welcome-wizard__action:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 9px 24px rgb(0 222 176 / 22%);
     }
 
     .welcome-wizard__action:focus-visible,
@@ -304,23 +370,24 @@
     }
 
     .welcome-wizard__footer {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
+        min-height: 76px;
         gap: 14px;
-        padding: 16px 22px;
+        padding: 18px 0 0;
         border-top: 1px solid var(--wizard-border);
     }
 
     .welcome-wizard__counter {
+        justify-self: center;
         color: var(--wizard-muted);
-        font-size: 12px;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
     }
 
     .welcome-wizard__nav--primary {
-        color: #fff;
-        background: #315f7d;
-        border-color: #315f7d;
+        justify-self: end;
+        color: #063d31;
+        background: var(--wizard-accent);
+        border-color: var(--wizard-accent);
     }
 
     .welcome-wizard__nav:disabled {
@@ -328,15 +395,88 @@
         cursor: default;
     }
 
-    @keyframes wizard-enter {
-        from { opacity: 0; transform: translateY(7px); }
-        to { opacity: 1; transform: translateY(0); }
+    @keyframes wizard-enter-forward {
+        from { opacity: 0; transform: translateX(46px) scale(0.97); filter: blur(4px); }
+        to { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+    }
+
+    @keyframes wizard-enter-backward {
+        from { opacity: 0; transform: translateX(-46px) scale(0.97); filter: blur(4px); }
+        to { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+    }
+
+    @keyframes wizard-icon-pop {
+        from { opacity: 0; transform: scale(0.65) rotate(-12deg); }
+        to { opacity: 1; transform: scale(1) rotate(0); }
+    }
+
+    @media (max-width: 640px) {
+        .welcome-wizard__topbar,
+        .welcome-wizard__footer {
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        }
+
+        .welcome-wizard__topbar {
+            min-height: 62px;
+            padding-bottom: 12px;
+        }
+
+        .welcome-wizard__brand {
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .welcome-wizard__brand-mark {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+        }
+
+        .welcome-wizard__brand small {
+            display: none;
+        }
+
+        .welcome-wizard__progress {
+            gap: 5px;
+            padding: 0 8px;
+        }
+
+        .wizard-dot {
+            width: 22px;
+        }
+
+        .welcome-wizard__close,
+        .welcome-wizard__nav {
+            width: 38px;
+            height: 38px;
+        }
+
+        .welcome-wizard__content {
+            min-height: 380px;
+            padding: 36px 8px;
+        }
+
+        .welcome-wizard h2 {
+            font-size: 26px;
+        }
+
+        .welcome-wizard__copy {
+            font-size: 14px;
+        }
+
+        .welcome-wizard__footer {
+            min-height: 60px;
+            padding-top: 12px;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .welcome-wizard__dialog,
-        .wizard-step {
+        .wizard-step,
+        .welcome-wizard__icon,
+        .wizard-dot,
+        .welcome-wizard__action {
             animation: none;
+            transition: none;
         }
     }
 </style>
@@ -348,7 +488,9 @@
     const wizardStorageKey = `offsideclub_onboarding_v1_${wizardElement?.dataset.userId ?? 'guest'}`;
 
     function goToWizardStep(step) {
-        currentWizardStep = Math.min(Math.max(step, 1), totalWizardSteps);
+        const nextStep = Math.min(Math.max(step, 1), totalWizardSteps);
+        wizardElement.dataset.direction = nextStep >= currentWizardStep ? 'forward' : 'backward';
+        currentWizardStep = nextStep;
         localStorage.setItem(`${wizardStorageKey}:step`, String(currentWizardStep));
         updateWizardDisplay();
     }
@@ -385,17 +527,23 @@
 
     function openWizard(step = 1) {
         wizardElement.style.display = 'flex';
+        wizardElement.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('onboarding-open');
         goToWizardStep(step);
     }
 
     function closeWizard() {
         wizardElement.style.display = 'none';
+        wizardElement.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('onboarding-open');
         localStorage.setItem(wizardStorageKey, 'dismissed');
         localStorage.removeItem(`${wizardStorageKey}:step`);
     }
 
     function closeWizardForNavigation() {
         wizardElement.style.display = 'none';
+        wizardElement.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('onboarding-open');
     }
 
     window.goToWizardStep = goToWizardStep;
@@ -411,13 +559,23 @@
     window.addEventListener('load', function() {
         const groupsCount = Number(wizardElement.dataset.groupsCount || 0);
         const continueOnboarding = wizardElement.dataset.continueOnboarding === 'true';
-        const dismissed = localStorage.getItem(wizardStorageKey) === 'dismissed';
+        const onboardingCompleted = wizardElement.dataset.onboardingCompleted === 'true';
+        const dismissed = ['dismissed', 'complete'].includes(localStorage.getItem(wizardStorageKey));
         const savedStep = Number(localStorage.getItem(`${wizardStorageKey}:step`) || 1);
 
-        if (continueOnboarding) {
+        if (onboardingCompleted) {
+            localStorage.setItem(wizardStorageKey, 'complete');
+            localStorage.removeItem(`${wizardStorageKey}:step`);
+        } else if (continueOnboarding) {
             openWizard(3);
         } else if (!dismissed && (groupsCount === 0 || savedStep > 1)) {
             openWizard(savedStep);
         }
     });
 </script>
+
+<style>
+    body.onboarding-open {
+        overflow: hidden;
+    }
+</style>
