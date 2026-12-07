@@ -258,17 +258,70 @@ body {
 
 /* ==================== Groups Section ==================== */
 .groups-section {
-    margin: 16px;
+    margin: 26px 16px 16px;
 }
 
 .section-title {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 18px;
-    font-weight: 600;
-    color: #333;
-    margin-bottom: 16px;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    color: #263d34;
+    border-bottom: 1px solid #dce9e3;
+}
+
+.section-title__icon {
+    display: grid;
+    flex: 0 0 38px;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    color: #003b2f;
+    background: #d9fbef;
+    border: 1px solid #a9ead2;
+    border-radius: 9px;
+    font-size: 15px;
+}
+
+.section-title__label {
+    flex: 1;
+    font-size: 17px;
+    font-weight: 750;
+    line-height: 1.25;
+}
+
+.section-title__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    color: #003b2f;
+    background: #e8f8f1;
+    border: 1px solid #c8ecdc;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.dark-theme .section-title {
+    color: #f1fff8;
+    border-bottom-color: #2a4a42;
+}
+
+.dark-theme .section-title__icon {
+    color: #00deb0;
+    background: #103c32;
+    border-color: #1d6654;
+}
+
+.dark-theme .section-title__count {
+    color: #baffeb;
+    background: #103c32;
+    border-color: #1d6654;
 }
 
 /* ==================== Ranking Badges ==================== */

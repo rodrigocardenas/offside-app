@@ -51,7 +51,9 @@
         {{-- 5. SECCIÓN DE GRUPOS --}}
         <div class="groups-section">
             <div class="section-title">
-                <i class="fas fa-users"></i> {{ __('views.groups.my_groups') }}
+                <span class="section-title__icon" aria-hidden="true"><i class="fas fa-users"></i></span>
+                <span class="section-title__label">{{ __('views.groups.my_groups') }}</span>
+                <span class="section-title__count" aria-label="{{ $totalGroups }}">{{ $totalGroups }}</span>
             </div>
 
             {{-- Official Groups --}}
