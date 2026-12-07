@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use App\Traits\HandlesQuestions;
 use App\Services\GroupRoleService;
+use App\Services\GroupRankingPreviewService;
 use App\Services\OnboardingStateService;
 use App\Models\Answer;
 use App\Notifications\NewPredictiveQuestionsAvailable;
@@ -429,7 +430,7 @@ class GroupController extends Controller
                 // Phase 4 Optimization: Prepare top 3 users from database
                 $topUsers = $group->rankedUsers()->limit(3)->get();
 
-                return view('groups.show', [
+                return view('groups.show', array_merge([
                     'group' => $group,
                     'matchQuestions' => $matchQuestions,
                     'quizQuestions' => $quizQuestions,  // 🎮 Pasar preguntas quiz
@@ -437,7 +438,7 @@ class GroupController extends Controller
                     'socialQuestion' => $socialQuestion,
                     'topUsers' => $topUsers,  // Pre-sorted top 3 users
                     'currentMatchday' => null
-                ])->with('success', __('controllers.groups.joined_official_successfully'));
+                ], $this->rankingPreviewData($group)))->with('success', __('controllers.groups.joined_official_successfully'));
             }
             throw new GroupAccessException(
                 "No tienes acceso a este grupo",
@@ -446,7 +447,21 @@ class GroupController extends Controller
             );
         }
 
-        return view('groups.show', array_merge($cachedData, ['currentMatchday' => null]));
+        // C3: per-user ranking data, computed outside the shared group cache.
+        return view('groups.show', array_merge(
+            $cachedData,
+            ['currentMatchday' => null],
+            $this->rankingPreviewData($group)
+        ));
+    }
+
+    /**
+     * Compact ranking for groups.show (contract C3): rankingPreview, myRank, membersCount.
+     * Never cached with the group data, so is_me/myRank belong to the current user.
+     */
+    private function rankingPreviewData(Group $group): array
+    {
+        return app(GroupRankingPreviewService::class)->forUser($group, auth()->id());
     }
 
     /**
@@ -500,7 +515,7 @@ class GroupController extends Controller
         // Phase 4 Optimization: Prepare top 3 users from database
         $topUsers = $group->rankedUsers()->limit(3)->get();
 
-        return view('groups.show', [
+        return view('groups.show', array_merge([
             'group' => $group,
             'matchQuestions' => $matchQuestions,
             'quizQuestions' => $quizQuestions,  // 🎮 Pasar preguntas quiz
@@ -508,7 +523,7 @@ class GroupController extends Controller
             'socialQuestion' => $socialQuestion,
             'topUsers' => $topUsers,  // Pre-sorted top 3 users
             'currentMatchday' => null
-        ]);
+        ], $this->rankingPreviewData($group)));
     }
 
     protected function generateMatchQuestions($matches, $group)

@@ -222,7 +222,9 @@ class Group extends Model
     {
         return $this->users()
             ->select('users.*', 'group_user.points as total_points')
-            ->orderBy('group_user.points', 'desc');
+            ->orderBy('group_user.points', 'desc')
+            // Deterministic tie-break (GroupRankingPreviewService relies on it).
+            ->orderBy('users.id');
     }
 
     /**
