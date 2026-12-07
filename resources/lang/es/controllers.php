@@ -11,6 +11,7 @@ return [
         'cannot_leave_owned' => 'No puedes abandonar un grupo que has creado.',
         'invalid_code' => 'El código del grupo no existe o es incorrecto.',
         'invalid_invitation' => 'El enlace de invitación es inválido o ha expirado.',
+        'group_expired' => 'Este grupo ha finalizado y ya no admite nuevos miembros.',
     ],
     'questions' => [
         'not_available_yet' => 'Esta pregunta aún no está disponible.',

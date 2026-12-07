@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\MobileOAuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\CompetitionController;
 use App\Http\Controllers\Admin\CompetitionController as AdminCompetitionController;
@@ -133,6 +134,10 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     Route::get('/profile/clubs/{competitionId}', [ProfileController::class, 'getClubsByCompetition'])->name('profile.clubs');
     Route::get('/profile/national-teams', [ProfileController::class, 'getNationalTeams'])->name('profile.national-teams');
+
+    // Onboarding
+    Route::patch('/onboarding', [OnboardingController::class, 'update'])->name('onboarding.update');
+    Route::patch('/onboarding/favorite-team', [OnboardingController::class, 'updateFavoriteTeam'])->name('onboarding.favorite-team');
 
     // Rutas de configuración
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');

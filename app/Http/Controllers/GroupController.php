@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use App\Traits\HandlesQuestions;
 use App\Services\GroupRoleService;
+use App\Services\OnboardingStateService;
 use App\Models\Answer;
 use App\Notifications\NewPredictiveQuestionsAvailable;
 use App\Exceptions\GroupAccessException;
@@ -129,7 +130,10 @@ class GroupController extends Controller
         // Check for pending predictions
         $hasPendingPredictions = $this->checkPendingPredictions($user, $groups);
 
+        $onboarding = app(OnboardingStateService::class)->forUser($user, $groups, $featuredGroup);
+
         return view('groups.index', compact(
+            'onboarding',
             'officialGroups',
             'amateurGroups',
             'userStreak',
@@ -166,10 +170,13 @@ class GroupController extends Controller
             ->first();
 
         if ($recentGroup) {
+            if ($onboardingInvite) {
+                $this->setOnboardingStep(5);
+            }
+
             return redirect()->route('groups.show', $recentGroup)
                 ->with('success', __('controllers.groups.created_successfully'))
-                ->with('open_invite_modal', $onboardingInvite)
-                ->with('onboarding_completed', $onboardingInvite);
+                ->with('open_invite_modal', $onboardingInvite);
         }
 
         $request->validate([
@@ -199,10 +206,13 @@ class GroupController extends Controller
                 ->first();
 
             if ($existingGroup) {
+                if ($onboardingInvite) {
+                    $this->setOnboardingStep(5);
+                }
+
                 return redirect()->route('groups.show', $existingGroup)
                     ->with('success', __('controllers.groups.created_successfully'))
-                    ->with('open_invite_modal', $onboardingInvite)
-                    ->with('onboarding_completed', $onboardingInvite);
+                    ->with('open_invite_modal', $onboardingInvite);
             }
 
             // Generar un código único
@@ -228,11 +238,24 @@ class GroupController extends Controller
             Cache::forget('user_' . auth()->id() . '_groups');
             Cache::forget('groups_list');
 
+            if ($onboardingInvite) {
+                $this->setOnboardingStep(5);
+            }
+
             return redirect()->route('groups.show', $group)
                 ->with('success', __('controllers.groups.created_successfully'))
-                ->with('open_invite_modal', $onboardingInvite)
-                ->with('onboarding_completed', $onboardingInvite);
+                ->with('open_invite_modal', $onboardingInvite);
         });
+    }
+
+    /**
+     * Persist the onboarding wizard step of the authenticated user (contract C1).
+     */
+    private function setOnboardingStep(int $step): void
+    {
+        $user = auth()->user();
+        $user->onboarding_step = $step;
+        $user->save();
     }
 
     protected function createPredictiveQuestion(Group $group)
@@ -754,11 +777,15 @@ class GroupController extends Controller
                 ]);
 
                 if ($request->boolean('onboarding_continue')) {
-                    return redirect()->route('groups.index')->with('continue_onboarding', true);
+                    return $this->continueOnboardingAfterJoin();
                 }
 
                 return redirect()->route('groups.show', $group)
                     ->with('error', __('controllers.groups.already_member'));
+            }
+
+            if ($group->isExpired()) {
+                return $this->rejectExpiredGroupJoin($group, $request->code);
             }
 
             // Verificar si hay una solicitud reciente del mismo usuario para el mismo grupo
@@ -776,7 +803,7 @@ class GroupController extends Controller
                 ]);
 
                 if ($request->boolean('onboarding_continue')) {
-                    return redirect()->route('groups.index')->with('continue_onboarding', true);
+                    return $this->continueOnboardingAfterJoin();
                 }
 
                 return redirect()->route('groups.show', $group)
@@ -800,7 +827,7 @@ class GroupController extends Controller
             Cache::forget('groups_list');
 
             if ($request->boolean('onboarding_continue')) {
-                return redirect()->route('groups.index')->with('continue_onboarding', true);
+                return $this->continueOnboardingAfterJoin();
             }
 
             return redirect()->route('groups.show', $group)
@@ -869,6 +896,31 @@ class GroupController extends Controller
             ->with('status', $isAdmin ? 'admin-removed' : 'admin-assigned');
     }
 
+    /**
+     * Onboarding join flow: move the wizard to step 4 and go back home (contract C1).
+     */
+    private function continueOnboardingAfterJoin()
+    {
+        $this->setOnboardingStep(4);
+
+        return redirect()->route('home');
+    }
+
+    /**
+     * Expired groups do not accept new members (existing members keep access).
+     */
+    private function rejectExpiredGroupJoin(Group $group, string $code)
+    {
+        Log::info('Intento de unirse a grupo expirado', [
+            'user_id' => auth()->id(),
+            'group_id' => $group->id,
+            'code' => $code,
+        ]);
+
+        return redirect()->route('groups.index')
+            ->with('error', __('controllers.groups.group_expired'));
+    }
+
     public function joinByInvite($code)
     {
         Log::info('Solicitud de unirse a grupo por invitación', [
@@ -908,6 +960,10 @@ class GroupController extends Controller
 
                 return redirect()->route('groups.show', $group)
                     ->with('info', __('controllers.groups.already_member'));
+            }
+
+            if ($group->isExpired()) {
+                return $this->rejectExpiredGroupJoin($group, $code);
             }
 
             // Verificar si hay una solicitud reciente del mismo usuario para el mismo grupo

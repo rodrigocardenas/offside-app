@@ -49,6 +49,7 @@
                 @endphp
                 <!-- Prediction Section (Similar to HTML design) -->
                 <div class="snap-center flex-none w-full rounded-2xl p-5 border shadow-sm" id="question{{ $question->id }}" style="background: {{ $componentsBackground }}; border-color: {{ ($question->is_featured ?? false) ? $accentColor : $borderColor }}; border-width: {{ ($question->is_featured ?? false) ? '2px' : '1px' }}; min-width: 300px; {{ $shouldDim ? 'opacity-60;' : '' }}">
+    <span id="question-{{ $question->id }}" class="question-anchor" aria-hidden="true"></span>
 
                 <!-- Prediction Header -->
                 <div class="text-center mb-5">

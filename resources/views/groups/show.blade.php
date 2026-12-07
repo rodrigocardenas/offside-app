@@ -160,6 +160,27 @@
 
     <div class="min-h-screen p-1 md:p-6 pb-24" style="background: {{ $bgPrimary }}; color: {{ $textPrimary }}; margin-top: 3.75rem;">
 
+        @php
+            $onboardingUser = auth()->user();
+            $onboardingNextStep = (int) $onboardingUser->onboarding_step === 5
+                && $onboardingUser->onboarding_completed_at === null
+                && $onboardingUser->onboarding_dismissed_at === null;
+        @endphp
+        @if($onboardingNextStep)
+            {{-- Aviso de onboarding: queda el paso 5 (primera prediccion). Se muestra al cerrar el modal de invitacion. --}}
+            <div id="onboardingNextBanner" class="onboarding-next-banner {{ $isDark ? 'onboarding-next-banner--dark' : '' }}" role="status" @if(session('open_invite_modal')) hidden @endif>
+                <span class="onboarding-next-banner__icon" aria-hidden="true"><i class="fas fa-bullseye"></i></span>
+                <p class="onboarding-next-banner__text">{{ __('views.groups.onboarding_next_hint') }}</p>
+                <a class="onboarding-next-banner__cta" href="{{ route('home') }}">
+                    {{ __('views.groups.onboarding_next_prediction') }}
+                    <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                </a>
+                <button type="button" class="onboarding-next-banner__close" aria-label="{{ __('views.groups.onboarding_next_close') }}" title="{{ __('views.groups.onboarding_next_close') }}">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+        @endif
+
         <section class="group-detail-hero {{ $isDark ? 'group-detail-hero--dark' : '' }}" style="--group-hero-image: url('{{ $groupBackgroundUrl }}');">
             <div class="group-detail-hero__content">
                 @php
@@ -637,12 +658,181 @@
         'accentDark' => $accentDark,
     ])
 
-    @if(session('onboarding_completed'))
+    @if($onboardingNextStep ?? false)
+        <template id="onboardingNextCtaTemplate">
+            <a class="onboarding-next-cta" href="{{ route('home') }}" data-onboarding-next-cta>
+                {{ __('views.groups.onboarding_next_prediction') }}
+                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </a>
+        </template>
+        <style>
+            .onboarding-next-banner {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 10px 12px;
+                margin: 0 4px 12px;
+                padding: 12px 44px 12px 14px;
+                position: relative;
+                color: #173a30;
+                background: #ecfbf5;
+                border: 1px solid rgb(0 222 176 / 45%);
+                border-radius: 14px;
+                box-shadow: 0 4px 12px rgb(0 59 47 / 8%);
+            }
+
+            .onboarding-next-banner[hidden] {
+                display: none;
+            }
+
+            .onboarding-next-banner--dark {
+                color: #e8fff5;
+                background: #10342c;
+                border-color: rgb(0 222 176 / 40%);
+                box-shadow: none;
+            }
+
+            .onboarding-next-banner__icon {
+                display: grid;
+                flex: 0 0 32px;
+                place-items: center;
+                width: 32px;
+                height: 32px;
+                color: #063d31;
+                background: #00deb0;
+                border-radius: 10px;
+            }
+
+            .onboarding-next-banner__text {
+                flex: 1 1 160px;
+                margin: 0;
+                font-size: 13px;
+                line-height: 1.4;
+            }
+
+            .onboarding-next-banner__cta,
+            .onboarding-next-cta {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                box-sizing: border-box;
+                min-height: 40px;
+                padding: 9px 14px;
+                color: #087c61;
+                background: transparent;
+                border: 1.5px solid #00deb0;
+                border-radius: 10px;
+                font-size: 13.5px;
+                font-weight: 700;
+                text-decoration: none;
+                transition: background 160ms ease;
+            }
+
+            .onboarding-next-banner--dark .onboarding-next-banner__cta {
+                color: #c9ffed;
+            }
+
+            .onboarding-next-banner__cta:hover,
+            .onboarding-next-cta:hover {
+                background: rgb(0 222 176 / 12%);
+            }
+
+            .onboarding-next-cta {
+                width: 100%;
+                margin-top: 12px;
+                color: inherit;
+            }
+
+            .onboarding-next-banner__cta:focus-visible,
+            .onboarding-next-cta:focus-visible,
+            .onboarding-next-banner__close:focus-visible {
+                outline: 3px solid #00deb0;
+                outline-offset: 2px;
+            }
+
+            .onboarding-next-banner__close {
+                position: absolute;
+                top: 8px;
+                right: 8px;
+                display: grid;
+                place-items: center;
+                width: 30px;
+                height: 30px;
+                padding: 0;
+                color: inherit;
+                background: none;
+                border: 0;
+                border-radius: 8px;
+                opacity: 0.7;
+                cursor: pointer;
+            }
+
+            .onboarding-next-banner__close:hover {
+                opacity: 1;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .onboarding-next-banner__cta,
+                .onboarding-next-cta {
+                    transition: none;
+                }
+            }
+        </style>
         <script>
-            localStorage.setItem('offsideclub_onboarding_v1_{{ auth()->id() }}', 'complete');
-            localStorage.removeItem('offsideclub_onboarding_v1_{{ auth()->id() }}:step');
+            // Onboarding (paso 5 pendiente): CTA dentro del modal de invitacion y aviso al cerrarlo.
+            // Puede haber mas de un #inviteModal en la pagina: se usa el que devuelve getElementById,
+            // que es el mismo que abre window.showInviteModal.
+            document.addEventListener('DOMContentLoaded', function () {
+                const banner = document.getElementById('onboardingNextBanner');
+                const template = document.getElementById('onboardingNextCtaTemplate');
+                const modal = document.getElementById('inviteModal');
+                const bannerKey = 'onboarding_next_banner_closed_{{ auth()->id() }}';
+                let bannerClosed = false;
+                try { bannerClosed = sessionStorage.getItem(bannerKey) === '1'; } catch (e) {}
+
+                const showBanner = () => {
+                    if (banner && !bannerClosed) {
+                        banner.hidden = false;
+                    }
+                };
+
+                if (banner) {
+                    if (bannerClosed) {
+                        banner.hidden = true;
+                    }
+                    banner.querySelector('.onboarding-next-banner__close')?.addEventListener('click', function () {
+                        banner.hidden = true;
+                        bannerClosed = true;
+                        try { sessionStorage.setItem(bannerKey, '1'); } catch (e) {}
+                    });
+                }
+
+                if (!modal) {
+                    showBanner();
+                    return;
+                }
+
+                // CTA secundario debajo de Copiar / WhatsApp
+                const panel = modal.firstElementChild;
+                if (panel && template && !panel.querySelector('[data-onboarding-next-cta]')) {
+                    panel.appendChild(template.content.cloneNode(true));
+                }
+
+                // Al cerrar el modal sin pulsar el CTA, aparece el aviso
+                const isOpen = () => modal.style.display !== 'none' && modal.style.display !== '';
+                let wasOpen = isOpen();
+                new MutationObserver(function () {
+                    const open = isOpen();
+                    if (wasOpen && !open) {
+                        showBanner();
+                    }
+                    wasOpen = open;
+                }).observe(modal, { attributes: true, attributeFilter: ['style'] });
+            });
         </script>
     @endif
+
     @if(session('open_invite_modal'))
         <script>
             document.addEventListener('DOMContentLoaded', function() {
@@ -959,8 +1149,14 @@
 <script>
     $(document).ready(function() {
         var hash = window.location.hash;
-        if(hash && /^#question\d+$/.test(hash)) {
-            var $target = $(hash);
+        // Acepta #question123 (enlaces antiguos) y #question-123 (enlace de primera prediccion del onboarding)
+        var questionMatch = hash ? hash.match(/^#question-?(\d+)$/) : null;
+        if(questionMatch) {
+            var $target = $('#question' + questionMatch[1]);
+            if($target.length && $target[0].scrollIntoView) {
+                // Centra la tarjeta dentro de su carrusel horizontal
+                $target[0].scrollIntoView({ block: 'nearest', inline: 'center' });
+            }
             if($target.length) {
                 // Sube dos niveles: el padre del padre del div con el id
                 var $scrollTo = $target.parent().parent().parent();

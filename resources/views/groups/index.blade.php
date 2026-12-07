@@ -121,7 +121,7 @@
     @endif
 
     {{-- WELCOME WIZARD --}}
-    <x-wizard-modal :featured-group="$featuredGroup" :groups-count="$totalGroups" />
+    <x-wizard-modal :featured-group="$featuredGroup" :onboarding="$onboarding ?? null" />
 
     {{-- JOIN GROUP MODAL --}}
     @php
