@@ -146,8 +146,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::resource('competitions', CompetitionController::class);
 
-    Route::get('/groups/invite/{code}', [GroupController::class, 'joinByInvite'])->name('groups.invite');
-    Route::get('/invite/{code}', [GroupController::class, 'joinByInvite'])->name('invite'); // Atajo para deep links
+    // Invitaciones (contrato C2): el GET solo muestra la confirmacion, el POST une.
+    Route::get('/groups/invite/{code}', [GroupController::class, 'showInvite'])->name('groups.invite');
+    Route::get('/invite/{code}', [GroupController::class, 'showInvite'])->name('invite'); // Atajo para deep links
+    Route::post('/invite/{code}', [GroupController::class, 'acceptInvite'])->name('invite.accept');
 
     Route::get('/test-questions', [GroupController::class, 'testGenerateQuestions'])->middleware(['auth']);
 

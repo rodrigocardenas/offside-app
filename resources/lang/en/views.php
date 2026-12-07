@@ -303,4 +303,17 @@ return [
         'anonymous' => 'Send anonymously',
         'submit' => 'Send',
     ],
+    'invite' => [
+        'page_title' => 'Invitation',
+        'invited_title' => 'You have been invited to a group',
+        'invited_text' => 'Join to compete with your friends in the predictions of every matchday.',
+        'join' => 'Join the group',
+        'not_now' => 'Not now',
+        'created_by' => 'Created by :name',
+        'already_member' => 'You are already a member of this group',
+        'go_to_group' => 'Go to the group',
+        'expired_title' => 'This group has ended',
+        'expired_text' => 'It no longer accepts new members, but you can join other groups or create your own.',
+        'go_home' => 'Go to home',
+    ],
 ];

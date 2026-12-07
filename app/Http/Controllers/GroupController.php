@@ -921,7 +921,40 @@ class GroupController extends Controller
             ->with('error', __('controllers.groups.group_expired'));
     }
 
-    public function joinByInvite($code)
+    /**
+     * GET /invite/{code} and /groups/invite/{code}: only show the confirmation
+     * screen. Never creates a membership (contract C2).
+     */
+    public function showInvite($code)
+    {
+        $group = Group::where('code', $code)
+            ->with(['creator', 'competition'])
+            ->withCount('users')
+            ->first();
+
+        if (!$group) {
+            Log::warning('Invitación con código inexistente', [
+                'code' => $code,
+                'user_id' => auth()->id()
+            ]);
+
+            return redirect()->route('groups.index')
+                ->with('error', __('controllers.groups.invalid_invitation'));
+        }
+
+        return view('groups.invite-confirm', [
+            'group' => $group,
+            'code' => $code,
+            'isMember' => $group->users()->where('user_id', auth()->id())->exists(),
+            'isExpired' => $group->isExpired(),
+            'coverUrl' => $group->coverBackgroundUrl(),
+        ]);
+    }
+
+    /**
+     * POST /invite/{code} (invite.accept): join the group after confirmation.
+     */
+    public function acceptInvite($code)
     {
         Log::info('Solicitud de unirse a grupo por invitación', [
             'code' => $code,

@@ -302,4 +302,17 @@ return [
         'anonymous' => 'Enviar como anónimo',
         'submit' => 'Enviar',
     ],
+    'invite' => [
+        'page_title' => 'Invitación',
+        'invited_title' => 'Te han invitado a un grupo',
+        'invited_text' => 'Únete para competir con tus amigos en las predicciones de cada jornada.',
+        'join' => 'Unirme al grupo',
+        'not_now' => 'Ahora no',
+        'created_by' => 'Creado por :name',
+        'already_member' => 'Ya eres miembro de este grupo',
+        'go_to_group' => 'Ir al grupo',
+        'expired_title' => 'Este grupo ha finalizado',
+        'expired_text' => 'Ya no admite nuevos miembros, pero puedes unirte a otros grupos o crear el tuyo.',
+        'go_home' => 'Ir al inicio',
+    ],
 ];
