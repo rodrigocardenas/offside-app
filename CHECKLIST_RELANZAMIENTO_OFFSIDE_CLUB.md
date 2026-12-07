@@ -1,0 +1,135 @@
+# Checklist de Relanzamiento — Offside Club
+
+Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tareas_para_agente_ia.md) en entregables pequeños. Se trabaja primero en local. No incluye reactivar servidores ni desplegar a producción; eso se revisará cuando el usuario confirme que los cambios locales están listos.
+
+## Reglas de trabajo
+- [ ] Antes de cada entrega, identificar su alcance, dependencias, pruebas y criterio de aceptación.
+- [ ] Preservar datos existentes. No ejecutar `migrate:fresh`, `migrate:refresh`, `db:wipe`, `DROP`, `TRUNCATE` ni seeders que vacíen o reemplacen tablas/datos.
+- [ ] Antes de ejecutar tests, inspeccionar sus traits: `RefreshDatabase` puede invocar `migrate:fresh` indirectamente. No correr esas pruebas mientras ese comando siga siendo un efecto secundario, aunque `phpunit.xml` apunte a `offside2_test`.
+- [ ] Si una entrega necesita esquema, usar únicamente migraciones incrementales y revisadas; comprobar el efecto antes de ejecutarlas.
+- [ ] No introducir cambios de producción, secretos ni URLs de producción en builds locales.
+- [ ] Completar y validar una entrega antes de empezar otra que dependa de ella.
+
+## Avance inicial — 7 dic 2026
+- [x] Confirmado en código que ya existen la competición `champions`, grupos públicos activos, expiración y grupo público destacado.
+- [x] Confirmado que `routes/api.php` no tiene endpoints de grupos; el ingreso existente por código es una ruta web autenticada `POST /groups/join`.
+- [x] Detectado que `/invite/{code}` y `/groups/invite/{code}` unen al grupo mediante `GET`; la nueva tarjeta usa `POST /groups/join`. Revisar el flujo GET al diseñar el onboarding/deep links.
+- [x] Integrado Vue 3 con Vite como componente progresivo dentro de Blade; la SPA completa y su router siguen pendientes de decisión por slices.
+- [x] Alineados CLI y Browser con Capacitor 6/Core 6; retirado `@capacitor-community/http`, que no tenía usos en código fuente y traía dependencias de Capacitor 3.
+- [x] Elegido mantener la web Laravel por URL remota durante la migración; `CAPACITOR_SERVER_URL` será override local. Para Android Emulator: `http://10.0.2.2:8000` con Laravel escuchando en `127.0.0.1:8000`; dispositivo físico requiere IP LAN y exposición temporal controlada.
+- [x] La consulta del grupo destacado prioriza grupos públicos activos asociados a Champions y conserva un grupo público genérico como fallback.
+- [x] La tarjeta Vue usa el POST autenticado existente para unirse; el formulario admin permite asociar opcionalmente una competición al crear un grupo público.
+- [x] Creado `ChampionsLeaguePublicGroupSeeder`, opt-in e idempotente; requiere un admin preexistente y no se añadió al `DatabaseSeeder` global.
+- [x] Ejecutado solo `CompetitionSeeder` en la BD local verificada (`APP_ENV=local`, MySQL `127.0.0.1`, base `offside_25_02_2026`): Champions quedó creada; no se ejecutaron migraciones.
+- [x] Ejecutado el `RoleSeeder` existente en local, tras autorización, para crear el admin de desarrollo requerido.
+- [x] Creado el grupo público local `Champions League 2026/27 | Offside Club` (ID 29, competición 30, vence 2027-06-30); el admin está unido como miembro.
+- [x] Reejecutado `ChampionsLeaguePublicGroupSeeder`: detecta el grupo activo existente y no duplica.
+- [x] Laravel local disponible en `http://127.0.0.1:8000`; `/login` responde 200.
+- [x] Smoke test HTTP autenticado: login por nickname, portada 200, tarjeta del grupo renderizada, modo Champions activo y estado de miembro correcto.
+- [x] `.env.local` ignorado por Git configura `CAPACITOR_SERVER_URL=http://10.0.2.2:8000`; se verificó en la configuración Capacitor generada sin modificar `.env`.
+- [x] `npx cap sync android` y `cd android && ./gradlew assembleDebug` pasan; Android ya no referencia el plugin HTTP retirado.
+- [ ] Inspección visual pendiente: Playwright no se expuso como herramienta y `adb devices` no encontró un emulador conectado.
+- [ ] iOS sync/build pendiente para la fase final; los archivos iOS todavía pueden conservar referencias generadas antiguas hasta sincronizar en macOS/Xcode.
+- [x] `npm run build`, `php artisan view:cache` y `php -l app/Http/Controllers/GroupController.php` pasan.
+- [ ] No ejecutar tests que usen `RefreshDatabase`: llaman `migrate:fresh`. Preparar una estrategia de pruebas no destructiva antes de establecer el baseline funcional.
+- [x] Marcada la guía OAuth anterior como histórica; el runtime activo usa Browser/fetch. Android ya fue sincronizado; revisar/sincronizar iOS al llegar a esa fase.
+- [ ] Revisar el tamaño del bundle global (Vite advierte un chunk de aproximadamente 1.65 MB) antes de release; Vue se carga en chunks separados solo cuando está presente la tarjeta.
+- [ ] La instalación npm reportó 25 vulnerabilidades (1 baja, 7 moderadas, 11 altas, 6 críticas); revisar el árbol con auditoría antes de release, sin aplicar fixes automáticos a ciegas.
+
+## Fase 0 — Baseline local y decisiones
+
+### Entrega 0.1: Inventario de flujos y pruebas
+- [ ] Revisar rutas, controladores, modelos, vistas Blade/Alpine y APIs existentes para autenticación, grupos, invitaciones, predicciones, puntos y rankings.
+- [ ] Revisar el comportamiento actual de los grupos públicos, su expiración, permisos y flujo para unirse.
+- [ ] Confirmar cómo se representa Champions en `competitions` y qué proveedor/datos alimentan sus partidos.
+- [ ] Identificar pruebas automatizadas existentes y anotar baseline de fallos antes de cambiar código.
+
+**Aceptación:** inventario corto con reutilización, brechas y riesgos; no se ha alterado ni reiniciado ninguna base de datos.
+
+### Entrega 0.2: Decisiones Vue y Capacitor
+- [ ] Definir la integración Vue + Laravel Vite para la SPA completa: entrypoint actual, rutas Blade que se mantienen y alcance del router Vue. La primera tarjeta Vue ya se monta de forma progresiva dentro de Blade.
+- [ ] Decidir autenticación del cliente Vue (sesión/cookies o tokens), CSRF, expiración y tratamiento de errores; conservar las reglas de autorización en Laravel.
+- [x] Elegir carga por URL remota durante la migración para conservar el mismo origen/sesión Laravel. `mobile-shell` queda como fallback informativo, no como SPA empaquetada; la interfaz requiere red y servidor.
+- [x] Para Android Emulator local, usar `CAPACITOR_SERVER_URL=http://10.0.2.2:8000` con Laravel escuchando en `127.0.0.1:8000`; el override vive en `.env.local` ignorado. Un dispositivo físico requiere IP LAN y exposición temporal controlada.
+- [x] Alinear CLI, Browser, Core y plataformas a Capacitor 6; sync Android completado con la URL local. Sincronizar iOS al llegar a su fase final.
+- [ ] Definir estrategia de rutas, historial, back button y deep links de invitación antes de migrar una pantalla.
+
+**Aceptación:** decisión breve documentada y un build web local reproducible. Queda explícito que `cap sync` copia assets/plugins, pero no compila ni firma una app de tienda.
+
+## Fase 1 — Primer slice Vue y experiencia Champions
+
+### Entrega 1.1: Shell Vue mínimo
+- [x] Añadir Vue al Vite/Laravel existente siguiendo la decisión de integración; evitar una segunda configuración de build innecesaria.
+- [ ] Crear solo el shell, navegación y manejo de sesión/errores requeridos por el primer slice.
+- [x] Mantener Vue servido desde Laravel durante la migración; `mobile-shell` queda como fallback informativo y no contiene la SPA empaquetada.
+- [ ] Verificar que las rutas Blade no migradas siguen cargando y que el build no afecta los assets existentes.
+
+**Aceptación:** una pantalla Vue mínima funciona en web local y, si Android está disponible, en el wrapper; la navegación de vuelta no deja al usuario atrapado.
+
+### Entrega 1.2: Piloto visual de Champions
+- [ ] Definir un pequeño conjunto de tokens visuales reutilizables con una identidad de fútbol europeo nocturno: base sobria, azul profundo, plata y acento cian; usar marca/logos oficiales solo si los assets están autorizados.
+- [ ] Aplicar los primeros ajustes sutiles de diseño en el piloto: jerarquía, espaciado, estados vacíos/carga/error y feedback.
+- [ ] Añadir una o dos animaciones breves relacionadas con el torneo, sin interferir con lectura o interacción; respetar `prefers-reduced-motion`.
+- [ ] Comprobar contraste, tamaños móviles, dark mode si aplica y que las animaciones no desplacen contenido.
+
+**Aceptación:** identidad Champions reconocible sin rediseñar toda la app; la vista es usable con movimiento reducido y en viewport móvil.
+
+### Entrega 1.3: Descubrir y unirse al grupo público Champions
+- [ ] Reutilizar la competición Champions y la funcionalidad de grupos públicos existente donde corresponda; comprobar IDs/datos desde la base local, no codificarlos como supuesto nuevo.
+- [ ] Confirmar que el grupo oficial es creado/administrado por el sistema o admin; los usuarios se unen, no adquieren permisos de administración por ser miembros.
+- [ ] Mostrar el grupo, competencia, estado y acción de unirse; contemplar usuario ya miembro, grupo expirado/no disponible y fallo de red.
+- [ ] Mantener autorización y validaciones en Laravel; revisar rutas/endpoints antes de crear contratos JSON nuevos.
+
+**Aceptación:** un usuario de prueba puede encontrar y unirse una sola vez; permisos, errores y estados vacíos están cubiertos por pruebas.
+
+## Fase 2 — Migración SPA progresiva
+
+### Entrega 2.1: Grupos y predicciones
+- [ ] Migrar solo la siguiente ruta priorizada, usando el slice de Champions como patrón y manteniendo las otras vistas Blade.
+- [ ] Reutilizar servicios y puntuación de Laravel; no duplicar evaluación ni reglas de negocio en Vue.
+- [ ] Añadir/adaptar únicamente los endpoints JSON necesarios y documentar request, response, autorización y validación.
+- [ ] Probar guardar/editar predicciones, límites de tiempo, sesión expirada y errores de API.
+
+**Aceptación:** el flujo migrado completa una predicción de extremo a extremo y no cambia la puntuación calculada por el backend.
+
+### Entrega 2.2: Perfil, rankings y chat
+- [ ] Elegir cada módulo como slice independiente según valor y dependencias.
+- [ ] Revisar privacidad, permisos y acceso a datos antes de servirlos por API.
+- [ ] Probar navegación Vue ↔ Blade, deep links, historial y comportamiento de sesión en cada slice.
+
+**Aceptación:** cada módulo tiene pruebas propias y las pantallas no migradas continúan operativas.
+
+## Fase 3 — Onboarding orientado a activar grupos
+
+### Entrega 3.1: Flujo y persistencia del wizard
+- [ ] Definir los pasos mínimos; priorizar acciones, no una secuencia de pantallas con imágenes.
+- [ ] Recordar el paso completado sin perderlo ante login, cierre/reapertura o navegación desde una invitación.
+- [ ] Permitir omitir pasos secundarios y retomar el flujo; no pedir preferencias que no se usen todavía.
+
+**Aceptación:** usuarios nuevos e invitados pueden continuar desde el punto correcto sin crear membresías duplicadas.
+
+### Entrega 3.2: Unirse, crear e invitar
+- [ ] Guiar al usuario a unirse al grupo público oficial de Champions (o preservar el destino si llegó por invitación directa).
+- [ ] Guiar la creación de su propio grupo privado/amateur; distinguirlo claramente del grupo oficial público administrado por el sistema.
+- [ ] Facilitar compartir enlace/código e invitar al menos a una amistad; validar expiración, autenticación intermedia y enlace ya usado.
+- [ ] Guiar a la primera predicción dentro de un grupo con partidos/preguntas disponibles; dar una alternativa clara si no hay contenido disponible.
+
+**Aceptación:** recorrido probado desde registro hasta grupo público, grupo propio con invitación y primera predicción, incluyendo abandono y retorno.
+
+## Fase 4 — iOS (última)
+- [ ] Confirmar que los slices y el onboarding funcionan y están estables en web/Android antes de iniciar el trabajo específico de iOS.
+- [ ] Validar compatibilidad de plugins, OAuth, universal links/URL schemes, notificaciones, teclado, scroll, safe areas y almacenamiento en dispositivos reales.
+- [ ] Preparar iconos, splash, privacidad, firma, provisioning, TestFlight y checklist de App Store.
+- [ ] Ejecutar build y firma en macOS con Xcode; Windows por sí solo no puede producir el build firmado de iOS.
+
+**Aceptación:** build instalado desde TestFlight y flujos críticos verificados en dispositivos iOS reales. No publicar hasta revisión explícita.
+
+## Límites de build y verificación Capacitor
+- `npm run build` hoy genera assets Laravel/Vite en `public/build`; no debe asumirse que genera la SPA Vue en el `webDir` nativo.
+- `npm run build:mobile` actualmente encadena ese build y `npx cap sync`; sync no sustituye la compilación nativa.
+- `capacitor.config.ts` usa `mobile-shell` como fallback y `server.url` remoto. `.env.local` ignorado sobreescribe `CAPACITOR_SERVER_URL` para Android Emulator; en producción/staging se usa la URL de despliegue. Verificar la configuración efectiva antes de cada sync/build.
+- El grupo Champions se puede preparar más tarde con `php artisan db:seed --class=ChampionsLeaguePublicGroupSeeder`; el seeder exige un admin preexistente, conserva grupos públicos activos y no borra tablas. No añadirlo al `DatabaseSeeder` global sin revisar el impacto.
+- Para desarrollo local remoto en Android Emulator, iniciar `php artisan serve --host=127.0.0.1 --port=8000`; `.env.local` ya proporciona `CAPACITOR_SERVER_URL=http://10.0.2.2:8000`. Para dispositivos físicos, cambiar temporalmente el host por una IP LAN y abrir acceso solo con firewall adecuado.
+- Con URL remota, el contenido del WebView depende de que el host esté disponible; con assets empaquetados, la interfaz puede abrir localmente, pero los datos y acciones que dependan de Laravel siguen necesitando conectividad/API.
+- Android requiere SDK, JDK y Gradle compatibles. iOS requiere macOS/Xcode para compilar y firmar. Cambios nativos/plugins deben sincronizarse, compilarse y probarse en dispositivos o emuladores.
+- Registrar por entrega el comando ejecutado, plataforma, entorno/URL de API y resultado de pruebas; nunca incluir secretos en el repositorio.
