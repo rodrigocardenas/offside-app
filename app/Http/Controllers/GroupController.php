@@ -180,6 +180,14 @@ class GroupController extends Controller
                 ->with('open_invite_modal', $onboardingInvite);
         }
 
+        // Un usuario no admin solo crea grupos 'official': se ignora la categoria enviada
+        // (incluida 'amateur' o vacia) para no romper formularios antiguos. Pedir public/quiz
+        // sigue siendo un intento explicito de escalar y recibe 403 mas abajo.
+        $isAppAdmin = auth()->user()->hasRole('admin');
+        if (! $isAppAdmin && ! in_array($request->input('category'), ['public', 'quiz'], true)) {
+            $request->merge(['category' => 'official']);
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'competition_id' => 'nullable|exists:competitions,id',
@@ -193,7 +201,7 @@ class GroupController extends Controller
         ]);
 
         // Validación de seguridad: solo admins pueden crear grupos públicos y quiz
-        if (($request->category === 'public' || $request->category === 'quiz') && !auth()->user()->hasRole('admin')) {
+        if (($request->category === 'public' || $request->category === 'quiz') && ! $isAppAdmin) {
             abort(403, 'Solo administradores pueden crear este tipo de grupos');
         }
 
