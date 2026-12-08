@@ -148,6 +148,11 @@ class FCMService
             return true;
 
         } catch (\Throwable $e) {
+            // T48: token caducado o no valido -> borrar su push_subscription.
+            if (\App\Support\PushTokenCleaner::handleSendFailure($e, (string) $deviceToken, ['platform' => $platform])) {
+                return false;
+            }
+
             Log::error('❌ Error al enviar notificación push', [
                 'error' => $e->getMessage(),
                 'platform' => $platform,
