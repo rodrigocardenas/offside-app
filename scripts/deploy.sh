@@ -89,10 +89,13 @@ ssh -T -i "$SSH_KEY_PATH" $SERVER_ALIAS << EOF
 
     echo "Entrando en modo mantenimiento..."
     sudo -u www-data php artisan down --retry=60
+    # Si algo falla a partir de aqui, no dejar la web en mantenimiento
+    trap 'echo "❌ Error en el despliegue: saliendo del modo mantenimiento"; sudo -u www-data php artisan up' ERR
 
     echo "🧹 Limpiando y extrayendo..."
     rm -rf public/build
-    tar -xzf build.tar.gz
+    # storage pertenece a www-data: no intentar cambiar fechas ni permisos de lo que ya existe
+    tar --no-overwrite-dir --no-same-permissions -m -xzf build.tar.gz
     rm build.tar.gz
 
     echo "🔧 Preparando directorios..."
