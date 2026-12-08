@@ -44,7 +44,8 @@
                             <p style="margin-top: 6px; font-size: 13px; color: #ef4444;">{{ $message }}</p>
                         @enderror
                     </div>
-                    {{-- category --}}
+                    {{-- category: por ahora todos los grupos de usuarios son "oficial" (T30). Solo los admins eligen tipo (oficial, publico, quiz). --}}
+                    @if($isAdmin)
                     <div>
                         <label for="category" style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 8px;">{{ __('views.groups.category_label') }}</label>
                         <select id="category" name="category" required
@@ -52,16 +53,19 @@
                             onfocus="this.style.borderColor='{{ $accentColor }}'; this.style.boxShadow='0 0 0 3px rgba(0, 222, 176, 0.1)'"
                             onblur="this.style.borderColor='{{ $borderColor }}'; this.style.boxShadow='none'">
                             <option value="official" {{ old('category', request('category')) === 'official' ? 'selected' : '' }}>{{ __('views.groups.category_official') }}</option>
-                            <option value="amateur" {{ old('category', request('category')) === 'amateur' ? 'selected' : '' }}>{{ __('views.groups.category_amateur') }}</option>
-                            @if($isAdmin)
-                                <option value="public">{{ __('views.groups.public') }} (Admin)</option>
-                                <option value="quiz">Quiz (Admin)</option>
-                            @endif
+                            <option value="public" {{ old('category', request('category')) === 'public' ? 'selected' : '' }}>{{ __('views.groups.public') }} (Admin)</option>
+                            <option value="quiz" {{ old('category', request('category')) === 'quiz' ? 'selected' : '' }}>Quiz (Admin)</option>
                         </select>
                         @error('category')
                             <p style="margin-top: 6px; font-size: 13px; color: #ef4444;">{{ $message }}</p>
                         @enderror
                     </div>
+                    @else
+                    <input type="hidden" name="category" value="official">
+                    @error('category')
+                        <p style="margin-top: 6px; font-size: 13px; color: #ef4444;">{{ $message }}</p>
+                    @enderror
+                    @endif
 
                     {{-- Fecha de expiración (solo para admins con categoría public) --}}
                     @if($isAdmin)
@@ -178,6 +182,11 @@
                         const competitionField = document.getElementById('competitionField');
 
                         function toggleExpirationField() {
+                            // Sin selector (usuarios no admin, categoria fija "official"): nada que mostrar u ocultar
+                            if (!categorySelect) {
+                                return;
+                            }
+
                             if (competitionField) {
                                 competitionField.style.display = categorySelect.value === 'public' ? 'block' : 'none';
                             }
@@ -213,7 +222,9 @@
                             }
                         }
 
-                        categorySelect.addEventListener('change', toggleExpirationField);
+                        if (categorySelect) {
+                            categorySelect.addEventListener('change', toggleExpirationField);
+                        }
                         toggleExpirationField();
 
                         // Sistema de preguntas dinámicas para Quiz

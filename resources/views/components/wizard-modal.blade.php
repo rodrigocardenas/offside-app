@@ -227,9 +227,9 @@
                         {{ __('views.wizard.continue') }}
                         <i class="fas fa-arrow-right" aria-hidden="true"></i>
                     </button>
-                    <a class="welcome-wizard__skip-step" href="{{ route('groups.create', ['category' => 'amateur', 'onboarding' => 'invite']) }}" onclick="closeWizardForNavigation()">{{ __('views.wizard.create_another_group') }}</a>
+                    <a class="welcome-wizard__skip-step" href="{{ route('groups.create', ['category' => 'official', 'onboarding' => 'invite']) }}" onclick="closeWizardForNavigation()">{{ __('views.wizard.create_another_group') }}</a>
                 @else
-                    <a class="welcome-wizard__action" href="{{ route('groups.create', ['category' => 'amateur', 'onboarding' => 'invite']) }}" onclick="closeWizardForNavigation()">
+                    <a class="welcome-wizard__action" href="{{ route('groups.create', ['category' => 'official', 'onboarding' => 'invite']) }}" onclick="closeWizardForNavigation()">
                         <i class="fas fa-plus" aria-hidden="true"></i>
                         {{ __('views.wizard.create_own_group_action') }}
                     </a>
