@@ -52,7 +52,7 @@
     <!-- Component Styles (DESPUÉS de Tailwind para que tenga prioridad) -->
     <link rel="stylesheet" href="{{ asset('css/components.css') }}">
     <link rel="stylesheet" href="{{ asset('css/toasts.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    {{-- Font Awesome 6.7.2 llega con Vite (app.js importa su CSS); sin CDN 6.0.0 duplicado (T36) --}}
 
     <!-- Pull-to-Refresh (solo en mobile/Capacitor) -->
     <script src="{{ asset('js/pull-to-refresh.js') }}"></script>

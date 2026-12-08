@@ -35,6 +35,14 @@ export default defineConfig(({ mode }) => {
                     css: 'resources/css/app.css'
                 },
                 output: {
+                    // Vendor estable en su propio chunk (mejor cache entre despliegues). Vue NO entra:
+                    // se carga con import() solo donde hay [data-featured-public-group].
+                    manualChunks(id) {
+                        const normalized = id.replace(/\\/g, '/');
+                        if (/node_modules\/(alpinejs|axios|@capacitor|toastify-js)\//.test(normalized)) {
+                            return 'vendor';
+                        }
+                    },
                     assetFileNames: (assetInfo) => {
                         // Mover los íconos a la raíz de public
                         if (assetInfo.name && /^(logo-offside-).*(\.(png|svg|jpg|jpeg|webp|gif))$/.test(assetInfo.name)) {

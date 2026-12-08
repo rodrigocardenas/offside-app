@@ -1,6 +1,8 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
-import '@fortawesome/fontawesome-free/js/all';
+// Font Awesome como CSS + webfonts (mismo paquete 6.7.2). Antes se importaba el kit SVG+JS
+// (js/all), que metia ~1,5 MB de definiciones de iconos en el chunk inicial (T36).
+import '@fortawesome/fontawesome-free/css/all.min.css';
 import './toast-helper';
 import './header-dropdown';
 import './navigation';
