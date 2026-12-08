@@ -89,20 +89,31 @@ ssh -T -i "$SSH_KEY_PATH" $SERVER_ALIAS << EOF
 
     echo "Entrando en modo mantenimiento..."
     sudo -u www-data php artisan down --retry=60
+    # Si algo falla a partir de aqui, no dejar la web en mantenimiento
+    trap 'echo "❌ Error en el despliegue: saliendo del modo mantenimiento"; sudo -u www-data php artisan up' ERR
 
     echo "🧹 Limpiando y extrayendo..."
     rm -rf public/build
-    tar -xzf build.tar.gz
+    # storage pertenece a www-data: no intentar cambiar fechas ni permisos de lo que ya existe
+    tar --no-overwrite-dir --no-same-permissions -m -xzf build.tar.gz
     rm build.tar.gz
 
     echo "🔧 Preparando directorios..."
     mkdir -p bootstrap/cache storage/app/public/avatars
 
-    # Asegurar permisos correctos en storage (para avatares y logos de usuarios)
-    chmod -R 777 storage/app/public 2>/dev/null || true
-    chmod -R 777 storage/framework 2>/dev/null || true
-    chmod -R 777 storage/logs 2>/dev/null || true
-    chown -R www-data:www-data storage 2>/dev/null || true
+    # Permisos de storage y bootstrap/cache sin 777: pertenecen a www-data, con ubuntu en
+    # el grupo www-data (lo prepara root una vez). Si aun no esta preparado, se mantiene
+    # el modo antiguo para no dejar a la app sin poder escribir.
+    if [ "\$(stat -c %G storage)" = "www-data" ] && id -nG | grep -qw www-data; then
+        sudo -u www-data find storage bootstrap/cache -user www-data -type d -exec chmod 2775 {} + 2>/dev/null || true
+        sudo -u www-data find storage bootstrap/cache -user www-data -type f -exec chmod 664 {} + 2>/dev/null || true
+        find storage bootstrap/cache -user "\$(whoami)" -type d -exec chmod 2775 {} + 2>/dev/null || true
+        find storage bootstrap/cache -user "\$(whoami)" -type f -exec chmod 664 {} + 2>/dev/null || true
+        echo "🔒 Permisos de storage: 2775/664 (sin escritura para otros)"
+    else
+        echo "⚠️  storage aun no pertenece a www-data: se mantienen permisos 777 (ver docs del deploy)"
+        chmod -R 777 storage/app/public storage/framework storage/logs 2>/dev/null || true
+    fi
 
     echo "📦 Ejecutando comandos de optimización..."
     sudo -u www-data php artisan config:clear || true
@@ -151,10 +162,8 @@ ssh -T -i "$SSH_KEY_PATH" $SERVER_ALIAS << EOF
     echo "✨ Saliendo del modo mantenimiento..."
     sudo -u www-data php artisan up
 
-    echo "🔄 Reiniciando Horizon..."
+    echo "🔄 Reiniciando Horizon (supervisor lo vuelve a arrancar)..."
     sudo -u www-data php artisan horizon:terminate || true
-    sleep 3
-    sudo -u www-data php artisan horizon > /dev/null 2>&1 &
 
     echo "📣 Notificando despliegue exitoso..."
     sudo -u www-data php artisan deployment:notify success --branch=$REQUIRED_BRANCH --env=production --channel=deployments --initiator="$DEPLOY_INITIATOR" --commit="$COMMIT_SHA" --summary="$COMMIT_MESSAGE"
