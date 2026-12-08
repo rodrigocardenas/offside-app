@@ -1044,6 +1044,8 @@ class GroupController extends Controller
                 'code' => $code
             ]);
 
+            $this->markInviteOnboarding();
+
             // Limpiar caché relacionada
             Cache::forget('user_' . auth()->id() . '_groups');
             Cache::forget('groups_list');
@@ -1052,6 +1054,24 @@ class GroupController extends Controller
             return redirect()->route('groups.show', $group)
                 ->with('success', __('controllers.groups.joined_successfully'));
         });
+    }
+
+    /**
+     * Contract C1.2: a new member who joined through an invitation and still has the
+     * onboarding pending gets the short (invite) onboarding.
+     */
+    private function markInviteOnboarding(): void
+    {
+        $user = auth()->user();
+
+        if ($user->onboarding_completed_at !== null
+            || $user->onboarding_dismissed_at !== null
+            || $user->onboarding_source !== null) {
+            return;
+        }
+
+        $user->onboarding_source = 'invite';
+        $user->save();
     }
 
     protected function getNextMatchdayMatches($competition)

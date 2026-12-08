@@ -48,7 +48,111 @@ class OnboardingFlowTest extends TestCase
     private const CONTRACT_KEYS = [
         'show', 'step', 'has_favorite_team', 'is_member_featured', 'has_own_group',
         'first_prediction', 'competitions', 'has_national_teams', 'favorite_team_available',
+        'source', 'steps', 'invite_group',
     ];
+
+    private function withFavoriteTeamAvailable(): void
+    {
+        Team::create(['name' => 'Chile', 'type' => 'national', 'external_id' => 'chile-avail']);
+    }
+
+    private function acceptInvite(Group $group): void
+    {
+        $this->actingAs($this->user)
+            ->post(route('invite.accept', $group->code))
+            ->assertRedirect(route('groups.show', $group));
+    }
+
+    // ---- Onboarding corto para invitados (C1.2) ---------------------------
+
+    public function test_normal_user_gets_all_steps(): void
+    {
+        $this->withFavoriteTeamAvailable();
+
+        $onboarding = $this->onboardingData();
+
+        $this->assertNull($onboarding['source']);
+        $this->assertSame([1, 2, 3, 4, 5], $onboarding['steps']);
+        $this->assertNull($onboarding['invite_group']);
+    }
+
+    public function test_invited_user_gets_short_steps_and_invite_group(): void
+    {
+        $this->withFavoriteTeamAvailable();
+        Group::factory()->create(['category' => 'public'])->users()->attach($this->user->id);
+        $invitingGroup = Group::factory()->create(['category' => 'amateur', 'name' => 'Amigos']);
+
+        $this->acceptInvite($invitingGroup);
+
+        $this->assertSame('invite', $this->user->fresh()->onboarding_source);
+        $onboarding = $this->onboardingData();
+        $this->assertSame('invite', $onboarding['source']);
+        $this->assertSame([1, 2, 5], $onboarding['steps']);
+        $this->assertSame(['id' => $invitingGroup->id, 'name' => 'Amigos'], $onboarding['invite_group']);
+    }
+
+    public function test_invited_user_without_favorite_team_options_skips_step_two(): void
+    {
+        $this->user->forceFill(['onboarding_source' => 'invite'])->save();
+
+        $this->assertSame([1, 5], $this->onboardingData()['steps']);
+    }
+
+    public function test_accepting_invite_with_completed_or_dismissed_onboarding_keeps_source(): void
+    {
+        $this->user->forceFill(['onboarding_completed_at' => now()])->save();
+        $this->acceptInvite(Group::factory()->create(['category' => 'amateur']));
+        $this->assertNull($this->user->fresh()->onboarding_source);
+
+        $this->user->forceFill(['onboarding_completed_at' => null, 'onboarding_dismissed_at' => now()])->save();
+        $this->acceptInvite(Group::factory()->create(['category' => 'amateur']));
+        $this->assertNull($this->user->fresh()->onboarding_source);
+    }
+
+    public function test_accepting_invite_as_existing_member_or_expired_group_keeps_source(): void
+    {
+        $alreadyMember = $this->groupOfUser();
+        $this->acceptInvite($alreadyMember);
+        $this->assertNull($this->user->fresh()->onboarding_source);
+
+        $expired = Group::factory()->create(['category' => 'amateur', 'expires_at' => now()->subDay()]);
+        $this->actingAs($this->user)->post(route('invite.accept', $expired->code))->assertRedirect(route('groups.index'));
+        $this->assertNull($this->user->fresh()->onboarding_source);
+    }
+
+    public function test_first_prediction_prioritizes_the_invite_group(): void
+    {
+        $ownGroup = $this->groupOfUser();
+        $invitingGroup = Group::factory()->create(['category' => 'amateur']);
+        $this->acceptInvite($invitingGroup);
+
+        Question::factory()->create(['group_id' => $ownGroup->id, 'available_until' => now()->addMinutes(10)]);
+        $inviteQuestion = Question::factory()->create(['group_id' => $invitingGroup->id, 'available_until' => now()->addDays(2)]);
+
+        $this->assertSame($inviteQuestion->id, $this->onboardingData()['first_prediction']['question_id']);
+    }
+
+    public function test_first_prediction_falls_back_when_invite_group_has_no_open_questions(): void
+    {
+        $ownGroup = $this->groupOfUser();
+        $this->acceptInvite(Group::factory()->create(['category' => 'amateur']));
+        $general = Question::factory()->create(['group_id' => $ownGroup->id, 'available_until' => now()->addHour()]);
+
+        $this->assertSame($general->id, $this->onboardingData()['first_prediction']['question_id']);
+    }
+
+    public function test_favorite_team_moves_invited_user_to_step_five(): void
+    {
+        $club = Team::create(['name' => 'Club A', 'type' => 'club', 'external_id' => 'club-a']);
+        $this->user->forceFill(['onboarding_source' => 'invite', 'onboarding_step' => 2])->save();
+
+        $this->actingAs($this->user)
+            ->patchJson(route('onboarding.favorite-team'), ['favorite_club_id' => $club->id])
+            ->assertOk()
+            ->assertExactJson(['has_favorite_team' => true, 'step' => 5]);
+
+        $this->assertSame(5, $this->user->fresh()->onboarding_step);
+    }
 
     public function test_home_receives_all_contract_keys(): void
     {

@@ -70,8 +70,11 @@ class OnboardingController extends Controller
             }
         }
 
-        if (($user->onboarding_step ?? 1) < 3) {
-            $user->onboarding_step = 3;
+        // Invited users skip steps 3 and 4 (contract C1.2).
+        $nextStep = $user->onboarding_source === 'invite' ? 5 : 3;
+
+        if (($user->onboarding_step ?? 1) < $nextStep) {
+            $user->onboarding_step = $nextStep;
         }
 
         $user->save();
