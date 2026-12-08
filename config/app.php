@@ -1,7 +1,16 @@
 <?php
 
+use App\Facades\CloudflareImages;
+use App\Providers\AppServiceProvider;
+use App\Providers\AuthServiceProvider;
+use App\Providers\CloudflareServiceProvider;
+use App\Providers\EventServiceProvider;
+use App\Providers\RouteServiceProvider;
+use App\Providers\TelescopeServiceProvider;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\ServiceProvider;
+use Intervention\Image\Facades\Image;
+use NotificationChannels\WebPush\WebPushServiceProvider;
 
 return [
 
@@ -163,15 +172,15 @@ return [
         /*
          * Application Service Providers...
          */
-        App\Providers\AppServiceProvider::class,
-        App\Providers\AuthServiceProvider::class,
+        AppServiceProvider::class,
+        AuthServiceProvider::class,
         // App\Providers\BroadcastServiceProvider::class,
-        App\Providers\CloudflareServiceProvider::class,
-        App\Providers\EventServiceProvider::class,
-        App\Providers\RouteServiceProvider::class,
-        App\Providers\TelescopeServiceProvider::class,
+        CloudflareServiceProvider::class,
+        EventServiceProvider::class,
+        RouteServiceProvider::class,
+        TelescopeServiceProvider::class,
         App\Providers\HorizonServiceProvider::class,
-        NotificationChannels\WebPush\WebPushServiceProvider::class,
+        WebPushServiceProvider::class,
     ])->toArray(),
 
     /*
@@ -187,8 +196,8 @@ return [
 
     'aliases' => Facade::defaultAliases()->merge([
         // 'Example' => App\Facades\Example::class,
-        'CloudflareImages' => App\Facades\CloudflareImages::class,
-        'Image' => Intervention\Image\Facades\Image::class,
+        'CloudflareImages' => CloudflareImages::class,
+        'Image' => Image::class,
     ])->toArray(),
 
     /*

@@ -39,7 +39,9 @@ return new class extends Migration
 
         // Hacer el campo único después de asignar IDs
         Schema::table('users', function (Blueprint $table) {
-            $table->string('unique_id', 50)->unique()->change();
+            // T54 (Laravel 11): change() ya no conserva modificadores; se repite nullable() para
+            // que una BD nueva quede igual que produccion (columna nullable + indice unico).
+            $table->string('unique_id', 50)->nullable()->unique()->change();
         });
     }
 

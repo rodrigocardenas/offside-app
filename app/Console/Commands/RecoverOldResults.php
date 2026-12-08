@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\FootballMatch;
 use App\Services\FootballService;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class RecoverOldResults extends Command
 {
@@ -39,7 +39,7 @@ class RecoverOldResults extends Command
     {
         $days = $this->option('days');
 
-        $this->info("╔════════════════════════════════════════════════════════════╗");
+        $this->info('╔════════════════════════════════════════════════════════════╗');
         $this->info("║ Recuperando resultados de partidos antiguos (últimos $days días)   ║");
         $this->info("╚════════════════════════════════════════════════════════════╝\n");
 
@@ -49,15 +49,16 @@ class RecoverOldResults extends Command
         // 3. Tengan external_id numérico (de API Football)
         $matches = FootballMatch::whereIn('status', ['Not Started', 'Scheduled', 'In Play', 'Match Finished'])
             ->where('date', '<=', now()->subHours(2))
-            ->where('date', '>=', now()->subDays($days))
+            ->where('date', '>=', now()->subDays((int) $days))
             ->where('external_id', 'REGEXP', '^[0-9]+$') // Solo IDs numéricos de API Football
             ->orderBy('date', 'desc')
             ->get();
 
-        $this->line("Partidos encontrados para actualizar: " . count($matches) . "\n");
+        $this->line('Partidos encontrados para actualizar: '.count($matches)."\n");
 
         if (count($matches) === 0) {
-            $this->info("✓ No hay partidos pendientes de actualizar");
+            $this->info('✓ No hay partidos pendientes de actualizar');
+
             return Command::SUCCESS;
         }
 
@@ -72,20 +73,22 @@ class RecoverOldResults extends Command
                 $fixtureId = $match->external_id;
 
                 // El external_id ya debe ser numérico por el WHERE clause
-                if (!is_numeric($fixtureId)) {
-                    Log::warning("Saltando partido con external_id no numérico", ['match_id' => $match->id, 'external_id' => $fixtureId]);
+                if (! is_numeric($fixtureId)) {
+                    Log::warning('Saltando partido con external_id no numérico', ['match_id' => $match->id, 'external_id' => $fixtureId]);
                     $failed++;
                     $bar->advance();
+
                     continue;
                 }
 
                 // Obtener datos del fixture desde API Football
                 $fixture = $this->footballService->obtenerFixtureDirecto($fixtureId);
 
-                if (!$fixture) {
-                    Log::warning("No se pudo obtener fixture", ['match_id' => $match->id, 'fixture_id' => $fixtureId]);
+                if (! $fixture) {
+                    Log::warning('No se pudo obtener fixture', ['match_id' => $match->id, 'fixture_id' => $fixtureId]);
                     $failed++;
                     $bar->advance();
+
                     continue;
                 }
 
@@ -128,26 +131,26 @@ class RecoverOldResults extends Command
                     'away_team_score' => $awayScore,
                     'score' => $score,
                     'status' => $newStatus,
-                    'external_id' => (string)$fixtureId,
-                    'events' => !empty($events) ? json_encode($events) : $match->events,
-                    'statistics' => !empty($statistics) ? json_encode($statistics) : $match->statistics
+                    'external_id' => (string) $fixtureId,
+                    'events' => ! empty($events) ? json_encode($events) : $match->events,
+                    'statistics' => ! empty($statistics) ? json_encode($statistics) : $match->statistics,
                 ]);
 
-                Log::info("Partido actualizado desde API Football PRO", [
+                Log::info('Partido actualizado desde API Football PRO', [
                     'match_id' => $match->id,
                     'fixture_id' => $fixtureId,
                     'teams' => "{$match->home_team} vs {$match->away_team}",
                     'score' => $score,
-                    'status' => $newStatus
+                    'status' => $newStatus,
                 ]);
 
                 $updated++;
 
             } catch (\Exception $e) {
-                Log::error("Error recuperando resultado de partido", [
+                Log::error('Error recuperando resultado de partido', [
                     'match_id' => $match->id,
                     'fixture_id' => $match->external_id ?? 'N/A',
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ]);
                 $failed++;
             }
@@ -159,11 +162,11 @@ class RecoverOldResults extends Command
         $bar->finish();
 
         $this->line("\n\n╔════════════════════════════════════════════════════════════╗");
-        $this->line("║ RESUMEN                                                    ║");
-        $this->line("╠════════════════════════════════════════════════════════════╣");
+        $this->line('║ RESUMEN                                                    ║');
+        $this->line('╠════════════════════════════════════════════════════════════╣');
         $this->line("║ Partidos actualizados: $updated ✅");
         $this->line("║ Partidos fallidos: $failed ❌");
-        $this->line("╚════════════════════════════════════════════════════════════╝");
+        $this->line('╚════════════════════════════════════════════════════════════╝');
 
         return Command::SUCCESS;
     }
@@ -179,19 +182,20 @@ class RecoverOldResults extends Command
                 ?? env('APISPORTS_API_KEY')
                 ?? env('API_SPORTS_KEY');
 
-            if (!$apiKey || !$fixtureId || !is_numeric($fixtureId)) {
+            if (! $apiKey || ! $fixtureId || ! is_numeric($fixtureId)) {
                 return [];
             }
 
             $response = Http::withoutVerifying()
                 ->withHeaders(['x-apisports-key' => $apiKey])
                 ->timeout(10)
-                ->get("https://v3.football.api-sports.io/fixtures/events", [
-                    'fixture' => $fixtureId
+                ->get('https://v3.football.api-sports.io/fixtures/events', [
+                    'fixture' => $fixtureId,
                 ]);
 
-            if (!$response->successful()) {
-                Log::warning("API Football events error: HTTP " . $response->status());
+            if (! $response->successful()) {
+                Log::warning('API Football events error: HTTP '.$response->status());
+
                 return [];
             }
 
@@ -199,7 +203,7 @@ class RecoverOldResults extends Command
             $events = [];
 
             if (isset($data['response']) && is_array($data['response'])) {
-                Log::info("API Football: Encontrados " . count($data['response']) . " eventos para fixture $fixtureId");
+                Log::info('API Football: Encontrados '.count($data['response'])." eventos para fixture $fixtureId");
 
                 foreach ($data['response'] as $event) {
                     $eventType = $event['type'] ?? 'unknown';
@@ -211,7 +215,7 @@ class RecoverOldResults extends Command
                     $typeMap = [
                         'Goal' => 'GOAL',
                         'Card' => 'YELLOW_CARD',
-                        'Subst' => 'SUBSTITUTION'
+                        'Subst' => 'SUBSTITUTION',
                     ];
 
                     $mappedType = $typeMap[$eventType] ?? strtoupper($eventType);
@@ -228,11 +232,11 @@ class RecoverOldResults extends Command
                     }
 
                     $events[] = [
-                        'minute' => (string)$minute,
+                        'minute' => (string) $minute,
                         'type' => $mappedType,
                         'team' => $team,
                         'player' => $player,
-                        'detail' => $detail  // ✅ AGREGAR 'detail' al evento guardado
+                        'detail' => $detail,  // ✅ AGREGAR 'detail' al evento guardado
                     ];
                 }
             }
@@ -240,7 +244,8 @@ class RecoverOldResults extends Command
             return $events;
 
         } catch (\Exception $e) {
-            Log::warning("Error en getEventsFromApiFootball: " . $e->getMessage());
+            Log::warning('Error en getEventsFromApiFootball: '.$e->getMessage());
+
             return [];
         }
     }
@@ -256,19 +261,20 @@ class RecoverOldResults extends Command
                 ?? env('APISPORTS_API_KEY')
                 ?? env('API_SPORTS_KEY');
 
-            if (!$apiKey || !$fixtureId || !is_numeric($fixtureId)) {
+            if (! $apiKey || ! $fixtureId || ! is_numeric($fixtureId)) {
                 return [];
             }
 
             $response = Http::withoutVerifying()
                 ->withHeaders(['x-apisports-key' => $apiKey])
                 ->timeout(10)
-                ->get("https://v3.football.api-sports.io/fixtures/statistics", [
-                    'fixture' => $fixtureId
+                ->get('https://v3.football.api-sports.io/fixtures/statistics', [
+                    'fixture' => $fixtureId,
                 ]);
 
-            if (!$response->successful()) {
-                Log::warning("API Football statistics error: HTTP " . $response->status());
+            if (! $response->successful()) {
+                Log::warning('API Football statistics error: HTTP '.$response->status());
+
                 return [];
             }
 
@@ -277,7 +283,7 @@ class RecoverOldResults extends Command
                 'source' => 'API Football (PRO)',
                 'verified' => true,
                 'verification_method' => 'api_football',
-                'timestamp' => now()->toIso8601String()
+                'timestamp' => now()->toIso8601String(),
             ];
 
             if (isset($data['response']) && is_array($data['response']) && count($data['response']) >= 2) {
@@ -291,7 +297,7 @@ class RecoverOldResults extends Command
                 if (isset($homeStats['statistics'])) {
                     foreach ($homeStats['statistics'] as $stat) {
                         if (($stat['type'] ?? '') === 'Ball Possession') {
-                            $statistics['possession_home'] = (int)str_replace('%', '', $stat['value'] ?? 0);
+                            $statistics['possession_home'] = (int) str_replace('%', '', $stat['value'] ?? 0);
                         }
                     }
                 }
@@ -299,7 +305,7 @@ class RecoverOldResults extends Command
                 if (isset($awayStats['statistics'])) {
                     foreach ($awayStats['statistics'] as $stat) {
                         if (($stat['type'] ?? '') === 'Ball Possession') {
-                            $statistics['possession_away'] = (int)str_replace('%', '', $stat['value'] ?? 0);
+                            $statistics['possession_away'] = (int) str_replace('%', '', $stat['value'] ?? 0);
                         }
                     }
                 }
@@ -314,9 +320,9 @@ class RecoverOldResults extends Command
                     foreach ($homeStats['statistics'] as $stat) {
                         $type = $stat['type'] ?? '';
                         if ($type === 'Yellow Cards') {
-                            $yellowHome = (int)$stat['value'];
+                            $yellowHome = (int) $stat['value'];
                         } elseif ($type === 'Red Cards') {
-                            $redHome = (int)$stat['value'];
+                            $redHome = (int) $stat['value'];
                         }
                     }
                 }
@@ -325,9 +331,9 @@ class RecoverOldResults extends Command
                     foreach ($awayStats['statistics'] as $stat) {
                         $type = $stat['type'] ?? '';
                         if ($type === 'Yellow Cards') {
-                            $yellowAway = (int)$stat['value'];
+                            $yellowAway = (int) $stat['value'];
                         } elseif ($type === 'Red Cards') {
-                            $redAway = (int)$stat['value'];
+                            $redAway = (int) $stat['value'];
                         }
                     }
                 }
@@ -343,7 +349,8 @@ class RecoverOldResults extends Command
             return $statistics;
 
         } catch (\Exception $e) {
-            Log::warning("Error en getStatisticsFromApiFootball: " . $e->getMessage());
+            Log::warning('Error en getStatisticsFromApiFootball: '.$e->getMessage());
+
             return [];
         }
     }

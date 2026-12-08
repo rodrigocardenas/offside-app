@@ -9,6 +9,7 @@ use App\Models\QuestionOption;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -170,9 +171,7 @@ class GroupRankingDataTest extends TestCase
             ->assertJsonStructure(['groupedAnswers', 'stats']);
     }
 
-    /**
-     * @dataProvider memberCounts
-     */
+    #[DataProvider('memberCounts')]
     public function test_query_count_does_not_grow_with_members(int $members): void
     {
         $me = $this->member('Yo', 50);

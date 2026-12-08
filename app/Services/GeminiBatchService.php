@@ -14,11 +14,17 @@ use Throwable;
 class GeminiBatchService
 {
     protected GeminiService $geminiService;
+
     protected int $maxMatchesPerRequest;
+
     protected int $resultsCacheTtl;
+
     protected int $errorCacheTtl;
+
     protected int $maxBatchRetries;
+
     protected string $promptTemplate;
+
     protected bool $useGrounding;
 
     public function __construct(GeminiService $geminiService)
@@ -39,7 +45,8 @@ class GeminiBatchService
      */
     public function disableGrounding(bool $disable = true): self
     {
-        $this->useGrounding = !$disable;
+        $this->useGrounding = ! $disable;
+
         return $this;
     }
 
@@ -63,20 +70,22 @@ class GeminiBatchService
             $cacheKey = $this->buildCacheKey($chunk);
             $errorKey = $this->buildErrorCacheKey($cacheKey);
 
-            if (!$forceRefresh && Cache::has($cacheKey)) {
+            if (! $forceRefresh && Cache::has($cacheKey)) {
                 Log::debug('Batch Gemini results served from cache', ['cache_key' => $cacheKey]);
                 $batchResults = array_merge($batchResults, Cache::get($cacheKey));
+
                 continue;
             }
 
-            if (!$forceRefresh && Cache::has($errorKey)) {
+            if (! $forceRefresh && Cache::has($errorKey)) {
                 Log::debug('Skipping Gemini batch because a recent attempt failed', ['cache_key' => $cacheKey]);
+
                 continue;
             }
 
             $results = $this->fetchBatchResults($chunk);
 
-            if (!empty($results)) {
+            if (! empty($results)) {
                 Cache::put($cacheKey, $results, now()->addMinutes($this->resultsCacheTtl));
                 $batchResults = array_merge($batchResults, $results);
             } else {
@@ -100,11 +109,12 @@ class GeminiBatchService
 
         foreach ($attemptSequence as $attemptIndex => $config) {
             // Skip grounding attempts if globally disabled
-            if (!$this->useGrounding && $config['useGrounding']) {
+            if (! $this->useGrounding && $config['useGrounding']) {
                 Log::debug('Skipping grounding attempt (disabled)', [
                     'match_count' => count($matches),
                     'reason' => 'useGrounding disabled',
                 ]);
+
                 continue;
             }
 
@@ -119,13 +129,14 @@ class GeminiBatchService
                 $response = $this->geminiService->callGemini($prompt, useGrounding: $config['useGrounding']);
                 $parsed = $this->parseBatchResponse($response, $matches);
 
-                if (!empty($parsed)) {
+                if (! empty($parsed)) {
                     Log::info('Gemini batch results parsed successfully', [
                         'attempt' => $attemptIndex + 1,
                         'match_count' => count($matches),
                         'parsed_count' => count($parsed),
                         'use_grounding' => $config['useGrounding'],
                     ]);
+
                     return $parsed;
                 }
 
@@ -134,7 +145,7 @@ class GeminiBatchService
                     'match_count' => count($matches),
                     'use_grounding' => $config['useGrounding'],
                 ]);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 Log::warning('Gemini batch attempt failed', [
                     'attempt' => $attemptIndex + 1,
                     'match_count' => count($matches),
@@ -160,7 +171,7 @@ class GeminiBatchService
 
         $payload = $this->extractPayload($response);
 
-        if (!$payload || !isset($payload['results']) || !is_array($payload['results'])) {
+        if (! $payload || ! isset($payload['results']) || ! is_array($payload['results'])) {
             return [];
         }
 
@@ -168,7 +179,7 @@ class GeminiBatchService
         $parsed = [];
 
         foreach ($payload['results'] as $entry) {
-            if (!is_array($entry)) {
+            if (! is_array($entry)) {
                 continue;
             }
 
@@ -208,11 +219,13 @@ class GeminiBatchService
 
         if (is_array($response) && isset($response['content'])) {
             $decoded = json_decode($response['content'], true);
+
             return is_array($decoded) ? $decoded : null;
         }
 
         if (is_string($response)) {
             $decoded = json_decode($response, true);
+
             return is_array($decoded) ? $decoded : null;
         }
 
@@ -253,7 +266,7 @@ class GeminiBatchService
                         'raw' => $fallback,
                     ];
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 Log::warning('Fallback Gemini request failed for match', [
                     'match_id' => $match['id'],
                     'home_team' => $match['home_team'],
@@ -272,12 +285,13 @@ class GeminiBatchService
             ->map(function (array $match, int $index) {
                 $date = $match['match_date'] ?? ($match['date']?->format('Y-m-d') ?? 'fecha desconocida');
                 $league = $match['league'] ?? 'liga desconocida';
-                return ($index + 1) . '. ' . $match['home_team'] . ' vs ' . $match['away_team'] . ' (' . $date . ') - ' . $league;
+
+                return ($index + 1).'. '.$match['home_team'].' vs '.$match['away_team'].' ('.$date.') - '.$league;
             })
             ->implode(PHP_EOL);
 
         if ($this->promptTemplate === '') {
-            return "Proporciona resultados en JSON para los siguientes partidos:\n" . $matchesList;
+            return "Proporciona resultados en JSON para los siguientes partidos:\n".$matchesList;
         }
 
         return str_replace('{matches_list}', $matchesList, $this->promptTemplate);
@@ -347,7 +361,7 @@ class GeminiBatchService
         $homeTeam = $data['home_team'] ?? null;
         $awayTeam = $data['away_team'] ?? null;
 
-        if (!$homeTeam || !$awayTeam) {
+        if (! $homeTeam || ! $awayTeam) {
             return null;
         }
 
@@ -375,14 +389,15 @@ class GeminiBatchService
             return $value;
         }
 
-        if (!$value) {
+        if (! $value) {
             return null;
         }
 
         try {
             return Carbon::parse($value);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::debug('Unable to parse match date', ['value' => $value, 'error' => $e->getMessage()]);
+
             return null;
         }
     }
@@ -401,7 +416,7 @@ class GeminiBatchService
             }
         }
 
-        return strtolower($homeSlug . '|' . $awaySlug . '|' . $dateSlug);
+        return strtolower($homeSlug.'|'.$awaySlug.'|'.$dateSlug);
     }
 
     protected function buildLookup(array $matches): array
@@ -435,7 +450,7 @@ class GeminiBatchService
             null
         );
 
-        if (!isset($lookup['teams'][$teamSignature])) {
+        if (! isset($lookup['teams'][$teamSignature])) {
             return null;
         }
 
@@ -447,13 +462,14 @@ class GeminiBatchService
 
         $entryDate = $this->parseDate($entry['match_date'] ?? null);
 
-        if (!$entryDate) {
+        if (! $entryDate) {
             return $candidates[0];
         }
 
         usort($candidates, function (array $a, array $b) use ($entryDate) {
-            $diffA = $a['date'] ? abs($entryDate->diffInDays($a['date'])) : PHP_INT_MAX;
-            $diffB = $b['date'] ? abs($entryDate->diffInDays($b['date'])) : PHP_INT_MAX;
+            $diffA = $a['date'] ? (int) abs($entryDate->diffInDays($a['date'])) : PHP_INT_MAX;
+            $diffB = $b['date'] ? (int) abs($entryDate->diffInDays($b['date'])) : PHP_INT_MAX;
+
             return $diffA <=> $diffB;
         });
 
@@ -471,7 +487,7 @@ class GeminiBatchService
         $detailedResults = [];
 
         foreach ($normalizedMatches as $match) {
-            if (!$match['home_team'] || !$match['away_team']) {
+            if (! $match['home_team'] || ! $match['away_team']) {
                 continue;
             }
 
@@ -487,7 +503,7 @@ class GeminiBatchService
                     $forceRefresh
                 );
 
-                if (!$details) {
+                if (! $details) {
                     continue;
                 }
 
@@ -544,6 +560,7 @@ class GeminiBatchService
                         'home_team' => $homeTeam,
                         'away_team' => $awayTeam,
                     ]);
+
                     return $details;
                 }
             } catch (Throwable $e) {
@@ -577,6 +594,7 @@ class GeminiBatchService
                         'home_team' => $homeTeam,
                         'away_team' => $awayTeam,
                     ]);
+
                     return $details;
                 }
             } catch (Throwable $e) {
@@ -597,11 +615,11 @@ class GeminiBatchService
             ->map(fn (array $match) => $match['signature'])
             ->implode('|');
 
-        return 'gemini:batch:results:' . sha1($signatureString);
+        return 'gemini:batch:results:'.sha1($signatureString);
     }
 
     protected function buildErrorCacheKey(string $cacheKey): string
     {
-        return $cacheKey . ':error';
+        return $cacheKey.':error';
     }
 }

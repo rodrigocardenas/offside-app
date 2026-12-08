@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
-use Goutte\Client;
+use App\Models\Team; // T54: sustituye a fabpot/goutte (abandonado, sin soporte de Symfony 7)
 use Illuminate\Console\Command;
-use App\Models\Team;
+use Symfony\Component\BrowserKit\HttpBrowser as Client;
 use Symfony\Component\HttpClient\HttpClient as SymfonyHttpClient;
 
 class UpdateTeamCrestsCommand extends Command
@@ -38,7 +38,7 @@ class UpdateTeamCrestsCommand extends Command
             'name' => 'Campeonato Nacional de Chile',
             'url' => 'https://www.transfermarkt.es/primera-division-de-chile/startseite/wettbewerb/CLPD',
             'selector' => '.items tbody tr',
-        ]
+        ],
 
     ];
 
@@ -61,7 +61,8 @@ class UpdateTeamCrestsCommand extends Command
             $this->processCompetition($client, $competition, $this->competitions[$competition]);
         } else {
             $this->error('Por favor especifica una competencia válida o usa --all');
-            $this->line('Competencias disponibles: ' . implode(', ', array_keys($this->competitions)));
+            $this->line('Competencias disponibles: '.implode(', ', array_keys($this->competitions)));
+
             return 1;
         }
     }
@@ -78,10 +79,14 @@ class UpdateTeamCrestsCommand extends Command
                 try {
                     // Obtener el enlace del equipo
                     $teamLink = $node->filter('.hauptlink a')->first();
-                    if ($teamLink->count() === 0) return;
+                    if ($teamLink->count() === 0) {
+                        return;
+                    }
 
                     $href = $teamLink->attr('href');
-                    if (!str_contains($href, '/verein/')) return;
+                    if (! str_contains($href, '/verein/')) {
+                        return;
+                    }
 
                     $teamId = $this->extractTeamId($href);
                     $teamName = trim($teamLink->text());
@@ -90,6 +95,7 @@ class UpdateTeamCrestsCommand extends Command
                     $crestImg = $node->filter('.tiny_wappen')->first();
                     if ($crestImg->count() === 0) {
                         $this->warn("No se encontró el escudo para {$teamName}");
+
                         return;
                     }
 
@@ -103,11 +109,11 @@ class UpdateTeamCrestsCommand extends Command
 
                     $this->info("Encontrado escudo para: {$teamName}");
                 } catch (\Exception $e) {
-                    $this->error("Error procesando equipo: " . $e->getMessage());
+                    $this->error('Error procesando equipo: '.$e->getMessage());
                 }
             });
 
-            $this->info("Encontrados " . count($teams) . " equipos en {$competition['name']}");
+            $this->info('Encontrados '.count($teams)." equipos en {$competition['name']}");
 
             // Actualizar los equipos en la base de datos
             $updated = 0;
@@ -124,7 +130,7 @@ class UpdateTeamCrestsCommand extends Command
             $this->info("Se actualizaron {$updated} equipos en {$competition['name']}");
 
         } catch (\Exception $e) {
-            $this->error("Error procesando {$competition['name']}: " . $e->getMessage());
+            $this->error("Error procesando {$competition['name']}: ".$e->getMessage());
         }
     }
 
@@ -133,6 +139,7 @@ class UpdateTeamCrestsCommand extends Command
         if (preg_match('/verein\/(\d+)/', $url, $matches)) {
             return $matches[1];
         }
+
         return null;
     }
 }

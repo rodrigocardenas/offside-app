@@ -15,7 +15,7 @@
     $accentDark = $themeColors['accentDark'] ?? ($accentDark ?? '#003b2f');
 
     $userHasAnswered = $socialQuestion->answers->firstWhere('user_id', auth()->id());
-    $recentAnswer = $userHasAnswered && $userHasAnswered->updated_at->diffInMinutes(now()) <= 5;
+    $recentAnswer = $userHasAnswered && (int) abs($userHasAnswered->updated_at->diffInMinutes(now())) <= 5;
     $canAnswer = (!$userHasAnswered && $socialQuestion->available_until->addHours(4) > now()) || $recentAnswer;
     $userAnswerOptionId = $userAnswers[$socialQuestion->id] ?? optional($userHasAnswered)->question_option_id;
     $userLiked = isset($socialQuestion->templateQuestion) && $socialQuestion->templateQuestion->userReactions->where('id', auth()->id())->where('pivot.reaction', 'like')->isNotEmpty();

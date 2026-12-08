@@ -143,7 +143,7 @@ class UpdateFootballData extends Command
 
         if ($daysAhead) {
             $params['from'] = now()->format('Y-m-d');
-            $params['to'] = now()->addDays($daysAhead)->format('Y-m-d');
+            $params['to'] = now()->addDays((int) $daysAhead)->format('Y-m-d');
         }
 
         // Obtener fixtures de api-sports.io

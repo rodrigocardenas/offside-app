@@ -9,6 +9,7 @@ use App\Models\QuestionOption;
 use App\Services\QuestionEvaluationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -122,9 +123,7 @@ class TemplateEvaluatorRoutingTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider templates
-     */
+    #[DataProvider('templates')]
     public function test_each_active_template_routes_to_its_evaluator_and_gets_the_right_option(string $text, string $evaluator, array $options, array $expected): void
     {
         $this->assertSame($evaluator, $this->service->resolveEvaluator($text));
