@@ -97,6 +97,10 @@ class GoogleAccountService
             return $user;
         }
 
+        // T56: una cuenta borrada antes del cambio puede conservar este email o google_id
+        // (indices unicos). Se liberan aqui y la persona obtiene una cuenta nueva.
+        $this->releaseDeletedAccountsUsing($googleUser);
+
         $baseName = trim(explode('@', $googleUser->email)[0]);
 
         $user = User::create([
@@ -113,6 +117,14 @@ class GoogleAccountService
         event(new Registered($user));
 
         return $user;
+    }
+
+    private function releaseDeletedAccountsUsing($googleUser): void
+    {
+        User::onlyTrashed()
+            ->where(fn ($query) => $query->where('email', $googleUser->email)->orWhere('google_id', $googleUser->id))
+            ->get()
+            ->each(fn (User $deleted) => $deleted->releaseIdentifiers());
     }
 
     private function nonceKey(string $nonce): string

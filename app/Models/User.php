@@ -190,10 +190,48 @@ class User extends Authenticatable
             do {
                 $uniqueId = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 4));
                 $fullUniqueId = $user->name.'_'.$uniqueId;
-            } while (static::where('unique_id', $fullUniqueId)->exists());
+                // withTrashed: el indice unico de unique_id tambien incluye las cuentas borradas.
+            } while (static::withTrashed()->where('unique_id', $fullUniqueId)->exists());
 
             $user->unique_id = $fullUniqueId;
         });
+
+        // T56: al borrar (soft delete) una cuenta se liberan su email y su Google, para que
+        // la persona pueda volver a registrarse y obtenga una cuenta nueva.
+        static::deleted(function (self $user) {
+            if (! $user->isForceDeleting()) {
+                $user->releaseIdentifiers();
+            }
+        });
+    }
+
+    /** Dominio reservado (.invalid, RFC 2606) para los emails de cuentas borradas. */
+    public const DELETED_EMAIL_DOMAIN = 'deleted.offsideclub.invalid';
+
+    public function hasReleasedIdentifiers(): bool
+    {
+        return str_ends_with((string) $this->email, '@'.self::DELETED_EMAIL_DOMAIN)
+            && $this->google_id === null
+            && $this->google_email === null;
+    }
+
+    /**
+     * Libera los identificadores unicos de una cuenta borrada: email unico de relleno y
+     * google_id/google_email a null. Idempotente. No toca nombre, unique_id ni historial.
+     */
+    public function releaseIdentifiers(): bool
+    {
+        if ($this->hasReleasedIdentifiers()) {
+            return false;
+        }
+
+        $this->forceFill([
+            'email' => 'deleted+'.$this->id.'+'.now()->timestamp.'@'.self::DELETED_EMAIL_DOMAIN,
+            'google_id' => null,
+            'google_email' => null,
+        ])->saveQuietly();
+
+        return true;
     }
 
     public function groups()
