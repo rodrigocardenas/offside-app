@@ -25,7 +25,7 @@
                 </svg>
                 <span style="font-size: 0.75rem; margin-top: 0.25rem;">Ranking</span>
             </a>
-            <a href="{{ route('market.index') }}" style="display: flex; flex-direction: column; align-items: center; color: {{ $textSecondary }}; transition: color 0.2s;" onmouseover="this.style.color='{{ $textPrimary }}'" onmouseout="this.style.color='{{ $textSecondary }}'">
+            <a href="{{ route('market.index') }}" data-hide-on-ios style="display: flex; flex-direction: column; align-items: center; color: {{ $textSecondary }}; transition: color 0.2s;" onmouseover="this.style.color='{{ $textPrimary }}'" onmouseout="this.style.color='{{ $textSecondary }}'">
                 <svg xmlns="http://www.w3.org/2000/svg" style="height: 24px; width: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                 </svg>

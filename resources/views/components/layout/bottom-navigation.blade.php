@@ -13,8 +13,8 @@
         <div class="menu-icon"><i class="fas fa-globe"></i></div>
         <div class="menu-label">Comunidades</div>
     </a> --}}
-    {{-- add a markets link --}}
-    <a href="{{ route('market.index') }}" class="menu-item {{ $activeItem === 'mercados' ? 'active' : '' }}" data-item="mercados" title="{{ __('views.market.title') }}">
+    {{-- Tienda: oculta en iOS (App Store 2.1 / 5.2; ver partials/platform-detect) --}}
+    <a href="{{ route('market.index') }}" data-hide-on-ios class="menu-item {{ $activeItem === 'mercados' ? 'active' : '' }}" data-item="mercados" title="{{ __('views.market.title') }}">
         <div class="menu-icon"><i class="fas fa-store"></i></div>
         <div class="menu-label">{{ __('views.market.title') }}</div>
     </a>
