@@ -16,6 +16,10 @@ return [
     'questions' => [
         'not_available_yet' => 'This question is not available yet.',
         'no_longer_available' => 'This question is no longer available.',
+        'not_member' => 'Only group members can answer this question.',
+        'invalid_option' => 'The selected option does not belong to this question.',
+        'already_answered' => 'You have already answered this question and it cannot be changed.',
+        'question_closed' => 'This question is already closed.',
         'created_successfully' => 'Question created successfully',
         'updated_successfully' => 'Question updated successfully',
         'deleted_successfully' => 'Question deleted successfully',

@@ -55,16 +55,24 @@ class QuestionException extends Exception
         return $this->reason;
     }
 
+    /**
+     * Codigos HTTP del contrato C5; el resto de motivos sigue con 400.
+     */
+    public const STATUS = [
+        'not_member' => 403,
+        'invalid_option' => 422,
+        'already_answered' => 409,
+        'question_closed' => 423,
+    ];
+
     public function render(Request $request): Response
     {
         if ($request->expectsJson()) {
+            // C5: { "error": "codigo", "message": "texto traducido" }
             return response()->json([
-                'error' => 'Question Error',
+                'error' => $this->reason ?? 'question_error',
                 'message' => $this->getMessage(),
-                'question_id' => $this->questionId,
-                'user_id' => $this->userId,
-                'reason' => $this->reason
-            ], 400);
+            ], self::STATUS[$this->reason] ?? 400);
         }
 
         return back()->with('error', $this->getMessage());

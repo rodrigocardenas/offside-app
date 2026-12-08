@@ -108,6 +108,8 @@ Route::middleware(['auth'])->group(function () {
     // Preguntas
     Route::resource('questions', QuestionController::class);
     Route::post('questions/{question}/answer', [QuestionController::class, 'answer'])->name('questions.answer');
+    // C5: preguntas predictivas del grupo en JSON (islas Vue)
+    Route::get('groups/{group}/questions', [\App\Http\Controllers\GroupQuestionController::class, 'index'])->name('groups.questions.index');
     Route::get('questions/{question}/results', [QuestionController::class, 'results'])->name('questions.results');
 
     // Feedback

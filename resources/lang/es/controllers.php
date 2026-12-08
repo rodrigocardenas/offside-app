@@ -16,6 +16,10 @@ return [
     'questions' => [
         'not_available_yet' => 'Esta pregunta aún no está disponible.',
         'no_longer_available' => 'Esta pregunta ya no está disponible.',
+        'not_member' => 'Solo los miembros del grupo pueden responder esta pregunta.',
+        'invalid_option' => 'La opción elegida no pertenece a esta pregunta.',
+        'already_answered' => 'Ya has respondido esta pregunta y no se puede cambiar.',
+        'question_closed' => 'Esta pregunta ya está cerrada.',
         'created_successfully' => 'Pregunta creada exitosamente',
         'updated_successfully' => 'Pregunta actualizada exitosamente',
         'deleted_successfully' => 'Pregunta eliminada exitosamente',

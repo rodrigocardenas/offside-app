@@ -109,12 +109,22 @@ class ExceptionsTest extends TestCase
         $this->assertInstanceOf(Response::class, $response);
         $this->assertEquals(400, $response->getStatusCode());
 
+        // Contrato C5 (T38): { "error": "codigo", "message": "texto" }
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals('Question Error', $content['error']);
-        $this->assertEquals('Custom question error', $content['message']);
-        $this->assertEquals(1, $content['question_id']);
-        $this->assertEquals(1, $content['user_id']);
-        $this->assertEquals('invalid_answer', $content['reason']);
+        $this->assertSame(['error' => 'invalid_answer', 'message' => 'Custom question error'], $content);
+    }
+
+    /** @test */
+    public function question_exception_uses_the_c5_status_codes_for_json()
+    {
+        $request = Request::create('/questions/1/answer', 'POST', [], [], [], ['HTTP_ACCEPT' => 'application/json']);
+
+        foreach (['not_member' => 403, 'invalid_option' => 422, 'already_answered' => 409, 'question_closed' => 423] as $reason => $status) {
+            $response = (new QuestionException('x', 1, 1, $reason))->render($request);
+
+            $this->assertSame($status, $response->getStatusCode());
+            $this->assertSame($reason, json_decode($response->getContent(), true)['error']);
+        }
     }
 
     /** @test */
