@@ -42,6 +42,18 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [x] Revisar el tamaño del bundle global: Font Awesome pasa del kit SVG+JS a CSS + webfonts y vendor va en chunk aparte. JS inicial de 1.68 MB (598 kB gzip) a 149 kB (53 kB gzip); Vue sigue cargándose solo con la tarjeta.
 - [x] Auditoría de las 25 vulnerabilidades npm revisada (T36 en `.claude-team/reportes.md`): `package-lock.json` está desincronizado y `npm audit fix` degradaría ~100 paquetes, así que no se aplicó. Pendiente de decisión: regenerar el lock, subir @capacitor/android/ios dentro de 6.x (runtime app) y plan para @capacitor/cli 7.
 
+## Avance — 8 dic 2026 (publicado en producción, PRs #11, #12 y #13)
+- [x] Safe-area: header y barra inferior fuera del notch (CSS `env()` + respaldo nativo en `MainActivity`; el nativo requiere nueva build Android).
+- [x] Grupos públicos de La Liga y Premier (`PublicCompetitionGroupsSeeder`, ejecutado en prod: #163 y #164) y carrusel del home con una tarjeta por competición.
+- [x] Portada única por grupo (`group-background.php`), card de predicciones sobre la imagen del grupo y barra inferior compacta (~70px).
+- [x] Home: aviso de pendientes descartable y "Mis Grupos" contando solo grupos privados.
+- [x] Importación api-sports: equipos por `teams.api_sports_id` (sin fuzzy), ids de equipo en partidos, amistosos en liga 10, destacados automáticos tras el import nocturno (preguntas a 600). `teams:audit-api-mapping` aplicado: 114 equipos vinculados, 36 escudos rellenados desde la API, AC Milan ("Sweden") y Dortmund ("Mexico") corregidos, Athletic duplicado fusionado en #5.
+- [x] Preguntas: rotación por plantilla menos usada, `template_questions.is_active`, 12 plantillas duplicadas/no verificables desactivadas, verificador corregido y 10 plantillas nuevas verificables.
+- [x] Push: tokens caducados se borran al fallar; `push:prune-subscriptions` aplicado (22 borrados). Chat de grupos públicos sin push por decisión del usuario.
+- [ ] Revisar el resultado del primer import nocturno con el código nuevo (partidos, equipos creados, destacados).
+- [ ] Partidos pasados con nombres corruptos ("Sweden", "Mexico") se dejaron sin tocar para no alterar verificaciones ya hechas.
+- [ ] Publicar una nueva build Android para el respaldo nativo de safe-area.
+
 ## Fase 0 — Baseline local y decisiones
 
 ### Entrega 0.1: Inventario de flujos y pruebas
