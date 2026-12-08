@@ -1183,6 +1183,112 @@
     color: #a8cfc3;
 }
 
+/* Slider superior de groups/show: tarjeta del grupo + ranking (una slide por vista) */
+.group-top-carousel {
+    margin: 0 0 16px;
+}
+
+.group-top-carousel__track {
+    display: flex;
+    /* stretch: las dos slides toman la altura de la mas alta (el hero) */
+    align-items: stretch;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.group-top-carousel__track::-webkit-scrollbar {
+    display: none;
+}
+
+.group-top-carousel__slide {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 100%;
+    width: 100%;
+    padding: 0 4px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+.group-top-carousel__slide > .group-detail-hero,
+.group-top-carousel__slide > .group-rank {
+    flex: 1 1 auto;
+    width: 100%;
+    margin: 0;
+}
+
+/* Ranking dentro del slider: ocupa la misma altura que el hero y centra la fila de jugadores */
+.group-top-carousel__slide > .group-rank {
+    display: flex;
+    flex-direction: column;
+    min-height: 165px;
+}
+
+.group-top-carousel__slide > .group-rank .group-rank__slider {
+    flex: 1 1 auto;
+    align-items: center;
+}
+
+.group-top-carousel__slide > .group-rank .group-rank__empty {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+}
+
+.group-top-carousel__dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.group-top-carousel__dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    background: #c9e6dc;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: width 0.25s ease, background 0.25s ease;
+}
+
+.dark-theme .group-top-carousel__dot,
+.mobile-dark-theme .group-top-carousel__dot {
+    background: #285247;
+}
+
+.group-top-carousel__dot.is-active {
+    width: 20px;
+    background: #00deb0;
+}
+
+.group-top-carousel__dot:focus-visible {
+    outline: 2px solid #00deb0;
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .group-top-carousel__track {
+        scroll-behavior: auto;
+    }
+
+    .group-top-carousel__dot {
+        transition: none;
+    }
+}
+
+/* Pregunta social suelta cuando no hay preguntas predictivas */
+.questions-standalone {
+    margin: 0 4px 16px;
+}
+
 /* Estado vacio de preguntas (group-match-questions) */
 .questions-empty {
     display: flex;

@@ -78,127 +78,202 @@
             </div>
         @endif
 
-        <section class="group-detail-hero {{ $isDark ? 'group-detail-hero--dark' : '' }}" style="--group-hero-image: url('{{ $groupBackgroundUrl }}');">
-            <div class="group-detail-hero__content">
-                @php
-                    $categoryKey = 'views.groups.category_' . $group->category;
-                    $heroEyebrow = $group->competition?->name
-                        ?? (\Illuminate\Support\Facades\Lang::has($categoryKey) ? __($categoryKey) : \Illuminate\Support\Str::headline((string) $group->category));
-                    $heroMembersCount = $group->users->count();
-                @endphp
-                <p class="group-detail-hero__eyebrow">{{ $heroEyebrow }}</p>
-                <h1>{{ $group->name }}</h1>
-                <div class="group-detail-hero__meta">
-                    <span><i class="fas fa-users" aria-hidden="true"></i> {{ trans_choice('views.groups.members_count_label', $heroMembersCount, ['count' => $heroMembersCount]) }}</span>
-                    @if($group->competition?->type === 'champions')
-                        <span><i class="fas fa-trophy" aria-hidden="true"></i> UEFA Champions League</span>
-                    @endif
-                </div>
-
-                @php
-                    $isGroupCreator = auth()->id() === $group->created_by;
-                    $canSeeSummary = $isGroupCreator || auth()->user()->is_admin;
-                    // Con 4 botones (creador) Pre Match pasa a solo icono en pantallas estrechas
-                    $heroActionsFull = $canSeeSummary && $isGroupCreator;
-                @endphp
-                <div class="group-detail-hero__actions {{ $heroActionsFull ? 'group-detail-hero__actions--full' : '' }}">
-                    <button type="button"
-                            class="group-hero-btn group-hero-btn--primary"
-                            title="{{ __('views.groups.invite_friends_title') }}"
-                            onclick="showInviteModal(@js($group->name), @js(route('groups.invite', $group->code)))">
-                        <i class="fas fa-share-alt" aria-hidden="true"></i>
-                        <span>{{ __('views.groups.invite_action') }}</span>
-                    </button>
-
-                    @if ($isGroupCreator)
-                        <button type="button"
-                                class="group-hero-btn group-hero-btn--glass pre-match-btn"
-                                title="{{ __('views.groups.pre_match_create') }}"
-                                aria-label="{{ __('views.groups.pre_match_create') }}"
-                                onclick="openPreMatchActionModal(@js($group->id))">
-                            <i class="fas fa-fire group-hero-btn__fire" aria-hidden="true"></i>
-                            <span class="group-hero-btn__label">{{ __('views.groups.pre_match') }}</span>
-                        </button>
-                    @else
-                        <a href="{{ url('/groups', $group->id) }}/pre-matches"
-                           class="group-hero-btn group-hero-btn--glass"
-                           title="{{ __('views.groups.pre_match_view') }}"
-                           aria-label="{{ __('views.groups.pre_match_view') }}">
-                            <i class="fas fa-fire group-hero-btn__fire" aria-hidden="true"></i>
-                            <span class="group-hero-btn__label">{{ __('views.groups.pre_match') }}</span>
-                        </a>
-                    @endif
-
-                    @if ($canSeeSummary)
-                        <a href="{{ route('groups.summary', $group) }}"
-                           class="group-hero-btn group-hero-btn--glass group-hero-btn--icon"
-                           title="{{ __('views.groups.group_summary') }}"
-                           aria-label="{{ __('views.groups.group_summary') }}">
-                            <i class="fas fa-chart-line" aria-hidden="true"></i>
-                        </a>
-                    @endif
-
-                    @if ($isGroupCreator)
-                        <a href="{{ route('groups.edit', $group) }}"
-                           class="group-hero-btn group-hero-btn--glass group-hero-btn--icon"
-                           title="{{ __('views.groups.edit') }}"
-                           aria-label="{{ __('views.groups.edit') }}">
-                            <i class="fas fa-pen" aria-hidden="true"></i>
-                        </a>
-                    @endif
-                </div>
-            </div>
-        </section>
-
-        <!-- Ranking compacto (contrato C3) -->
-        @php
-            $rankingPreview = $rankingPreview ?? [];
-            $myRank = $myRank ?? null;
-            $medalClasses = [1 => 'gold', 2 => 'silver', 3 => 'bronze'];
-        @endphp
-        <section class="group-rank {{ $isDark ? 'group-rank--dark' : '' }}" aria-labelledby="groupRankTitle">
-            <div class="group-rank__header">
-                <h2 id="groupRankTitle" class="group-rank__title">
-                    <i class="fas fa-trophy" aria-hidden="true"></i>
-                    {{ __('views.rankings.title') }}
-                </h2>
-                @if($myRank)
-                    <span class="group-rank__me">
-                        {{ __('views.rankings.your_position') }}: #{{ $myRank['position'] }} · {{ number_format((int) $myRank['points'], 0, ',', '.') }} {{ __('views.rankings.points_short') }}
-                    </span>
-                @endif
-                <a class="group-rank__more" href="{{ url('/groups', $group->id) }}/ranking">{{ __('messages.more') }}</a>
-            </div>
-
-            @if(count($rankingPreview) > 0)
-                <ol class="group-rank__slider" aria-label="{{ __('views.rankings.title') }}">
-                    @foreach($rankingPreview as $row)
+        {{-- Slider superior: tarjeta del grupo + ranking (una slide por vista, como #featuredGroupsCarousel del home) --}}
+        <section class="group-top-carousel" aria-roledescription="carousel" aria-label="{{ __('views.groups.top_carousel_label') }}">
+            <div class="group-top-carousel__track" id="groupTopCarousel">
+                <div class="group-top-carousel__slide" role="group" aria-roledescription="slide" aria-label="{{ __('views.groups.carousel_slide', ['current' => 1, 'total' => 2]) }}">
+                <section class="group-detail-hero {{ $isDark ? 'group-detail-hero--dark' : '' }}" style="--group-hero-image: url('{{ $groupBackgroundUrl }}');">
+                    <div class="group-detail-hero__content">
                         @php
-                            $rowPosition = (int) $row['position'];
-                            $rowName = (string) ($row['name'] ?? '');
-                            $rowInitial = mb_strtoupper(mb_substr(trim($rowName), 0, 1, 'UTF-8'), 'UTF-8') ?: '?';
-                            $medal = $medalClasses[$rowPosition] ?? null;
+                            $categoryKey = 'views.groups.category_' . $group->category;
+                            $heroEyebrow = $group->competition?->name
+                                ?? (\Illuminate\Support\Facades\Lang::has($categoryKey) ? __($categoryKey) : \Illuminate\Support\Str::headline((string) $group->category));
+                            $heroMembersCount = $group->users->count();
                         @endphp
-                        <li class="group-rank__chip {{ !empty($row['is_me']) ? 'is-me' : '' }}" @if(!empty($row['is_me'])) aria-current="true" @endif>
-                            <span class="group-rank__avatar">
-                                @if(!empty($row['avatar_url']))
-                                    <img src="{{ $row['avatar_url'] }}" alt="" width="32" height="32" loading="lazy">
-                                @else
-                                    <span class="avatar-initials" style="--avatar-size: 32px;" aria-hidden="true">{{ $rowInitial }}</span>
-                                @endif
-                                <span class="group-rank__pos {{ $medal ? 'group-rank__pos--' . $medal : '' }}" aria-label="{{ __('views.rankings.position') }} {{ $rowPosition }}">
-                                    @if($medal)<i class="fas fa-medal" aria-hidden="true"></i>@endif{{ $rowPosition }}
-                                </span>
+                        <p class="group-detail-hero__eyebrow">{{ $heroEyebrow }}</p>
+                        <h1>{{ $group->name }}</h1>
+                        <div class="group-detail-hero__meta">
+                            <span><i class="fas fa-users" aria-hidden="true"></i> {{ trans_choice('views.groups.members_count_label', $heroMembersCount, ['count' => $heroMembersCount]) }}</span>
+                            @if($group->competition?->type === 'champions')
+                                <span><i class="fas fa-trophy" aria-hidden="true"></i> UEFA Champions League</span>
+                            @endif
+                        </div>
+
+                        @php
+                            $isGroupCreator = auth()->id() === $group->created_by;
+                            $canSeeSummary = $isGroupCreator || auth()->user()->is_admin;
+                            // Con 4 botones (creador) Pre Match pasa a solo icono en pantallas estrechas
+                            $heroActionsFull = $canSeeSummary && $isGroupCreator;
+                        @endphp
+                        <div class="group-detail-hero__actions {{ $heroActionsFull ? 'group-detail-hero__actions--full' : '' }}">
+                            <button type="button"
+                                    class="group-hero-btn group-hero-btn--primary"
+                                    title="{{ __('views.groups.invite_friends_title') }}"
+                                    onclick="showInviteModal(@js($group->name), @js(route('groups.invite', $group->code)))">
+                                <i class="fas fa-share-alt" aria-hidden="true"></i>
+                                <span>{{ __('views.groups.invite_action') }}</span>
+                            </button>
+
+                            @if ($isGroupCreator)
+                                <button type="button"
+                                        class="group-hero-btn group-hero-btn--glass pre-match-btn"
+                                        title="{{ __('views.groups.pre_match_create') }}"
+                                        aria-label="{{ __('views.groups.pre_match_create') }}"
+                                        onclick="openPreMatchActionModal(@js($group->id))">
+                                    <i class="fas fa-fire group-hero-btn__fire" aria-hidden="true"></i>
+                                    <span class="group-hero-btn__label">{{ __('views.groups.pre_match') }}</span>
+                                </button>
+                            @else
+                                <a href="{{ url('/groups', $group->id) }}/pre-matches"
+                                   class="group-hero-btn group-hero-btn--glass"
+                                   title="{{ __('views.groups.pre_match_view') }}"
+                                   aria-label="{{ __('views.groups.pre_match_view') }}">
+                                    <i class="fas fa-fire group-hero-btn__fire" aria-hidden="true"></i>
+                                    <span class="group-hero-btn__label">{{ __('views.groups.pre_match') }}</span>
+                                </a>
+                            @endif
+
+                            @if ($canSeeSummary)
+                                <a href="{{ route('groups.summary', $group) }}"
+                                   class="group-hero-btn group-hero-btn--glass group-hero-btn--icon"
+                                   title="{{ __('views.groups.group_summary') }}"
+                                   aria-label="{{ __('views.groups.group_summary') }}">
+                                    <i class="fas fa-chart-line" aria-hidden="true"></i>
+                                </a>
+                            @endif
+
+                            @if ($isGroupCreator)
+                                <a href="{{ route('groups.edit', $group) }}"
+                                   class="group-hero-btn group-hero-btn--glass group-hero-btn--icon"
+                                   title="{{ __('views.groups.edit') }}"
+                                   aria-label="{{ __('views.groups.edit') }}">
+                                    <i class="fas fa-pen" aria-hidden="true"></i>
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+                </section>
+                </div>
+
+                <div class="group-top-carousel__slide" role="group" aria-roledescription="slide" aria-label="{{ __('views.groups.carousel_slide', ['current' => 2, 'total' => 2]) }}">
+                <!-- Ranking compacto (contrato C3) -->
+                @php
+                    $rankingPreview = $rankingPreview ?? [];
+                    $myRank = $myRank ?? null;
+                    $medalClasses = [1 => 'gold', 2 => 'silver', 3 => 'bronze'];
+                @endphp
+                <section class="group-rank {{ $isDark ? 'group-rank--dark' : '' }}" aria-labelledby="groupRankTitle">
+                    <div class="group-rank__header">
+                        <h2 id="groupRankTitle" class="group-rank__title">
+                            <i class="fas fa-trophy" aria-hidden="true"></i>
+                            {{ __('views.rankings.title') }}
+                        </h2>
+                        @if($myRank)
+                            <span class="group-rank__me">
+                                {{ __('views.rankings.your_position') }}: #{{ $myRank['position'] }} · {{ number_format((int) $myRank['points'], 0, ',', '.') }} {{ __('views.rankings.points_short') }}
                             </span>
-                            <span class="group-rank__name" title="{{ $rowName }}">{{ $rowName }}</span>
-                            <span class="group-rank__points">{{ number_format((int) $row['points'], 0, ',', '.') }} {{ __('views.rankings.points_short') }}</span>
-                        </li>
-                    @endforeach
-                </ol>
-            @else
-                <p class="group-rank__empty">{{ __('views.rankings.no_players_yet') }}</p>
-            @endif
+                        @endif
+                        <a class="group-rank__more" href="{{ url('/groups', $group->id) }}/ranking">{{ __('messages.more') }}</a>
+                    </div>
+
+                    @if(count($rankingPreview) > 0)
+                        <ol class="group-rank__slider" aria-label="{{ __('views.rankings.title') }}">
+                            @foreach($rankingPreview as $row)
+                                @php
+                                    $rowPosition = (int) $row['position'];
+                                    $rowName = (string) ($row['name'] ?? '');
+                                    $rowInitial = mb_strtoupper(mb_substr(trim($rowName), 0, 1, 'UTF-8'), 'UTF-8') ?: '?';
+                                    $medal = $medalClasses[$rowPosition] ?? null;
+                                @endphp
+                                <li class="group-rank__chip {{ !empty($row['is_me']) ? 'is-me' : '' }}" @if(!empty($row['is_me'])) aria-current="true" @endif>
+                                    <span class="group-rank__avatar">
+                                        @if(!empty($row['avatar_url']))
+                                            <img src="{{ $row['avatar_url'] }}" alt="" width="32" height="32" loading="lazy">
+                                        @else
+                                            <span class="avatar-initials" style="--avatar-size: 32px;" aria-hidden="true">{{ $rowInitial }}</span>
+                                        @endif
+                                        <span class="group-rank__pos {{ $medal ? 'group-rank__pos--' . $medal : '' }}" aria-label="{{ __('views.rankings.position') }} {{ $rowPosition }}">
+                                            @if($medal)<i class="fas fa-medal" aria-hidden="true"></i>@endif{{ $rowPosition }}
+                                        </span>
+                                    </span>
+                                    <span class="group-rank__name" title="{{ $rowName }}">{{ $rowName }}</span>
+                                    <span class="group-rank__points">{{ number_format((int) $row['points'], 0, ',', '.') }} {{ __('views.rankings.points_short') }}</span>
+                                </li>
+                            @endforeach
+                        </ol>
+                    @else
+                        <p class="group-rank__empty">{{ __('views.rankings.no_players_yet') }}</p>
+                    @endif
+                </section>
+                </div>
+            </div>
+
+            <div class="group-top-carousel__dots">
+                @foreach([__('views.groups.carousel_group_card'), __('views.rankings.title')] as $dotIndex => $dotLabel)
+                    <button type="button" class="group-top-carousel__dot {{ $dotIndex === 0 ? 'is-active' : '' }}" data-index="{{ $dotIndex }}"
+                            aria-label="{{ __('views.groups.carousel_go_to', ['name' => $dotLabel]) }}" @if($dotIndex === 0) aria-current="true" @endif></button>
+                @endforeach
+            </div>
         </section>
+
+        <script>
+            // Slider superior (grupo + ranking): punto activo segun la slide mas cercana (offsetLeft),
+            // clic en punto para saltar, recalculo en scroll y resize. Igual que #featuredGroupsCarousel.
+            (function () {
+                const track = document.getElementById('groupTopCarousel');
+                if (!track) return;
+                const dots = Array.from(track.parentElement.querySelectorAll('.group-top-carousel__dot'));
+                const slides = Array.from(track.children);
+                const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const slideLeft = (slide) => slide.offsetLeft - track.offsetLeft;
+
+                function activeIndex() {
+                    let best = 0;
+                    let bestDistance = Infinity;
+                    slides.forEach((slide, index) => {
+                        const distance = Math.abs(slideLeft(slide) - track.scrollLeft);
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            best = index;
+                        }
+                    });
+                    return best;
+                }
+
+                function update() {
+                    const current = activeIndex();
+                    dots.forEach((dot, index) => {
+                        const isActive = index === current;
+                        dot.classList.toggle('is-active', isActive);
+                        if (isActive) {
+                            dot.setAttribute('aria-current', 'true');
+                        } else {
+                            dot.removeAttribute('aria-current');
+                        }
+                    });
+                }
+
+                let frame = null;
+                track.addEventListener('scroll', function () {
+                    if (frame) return;
+                    frame = requestAnimationFrame(function () {
+                        frame = null;
+                        update();
+                    });
+                }, { passive: true });
+                window.addEventListener('resize', update);
+
+                dots.forEach(function (dot, index) {
+                    dot.addEventListener('click', function () {
+                        const slide = slides[index];
+                        if (!slide) return;
+                        track.scrollTo({ left: slideLeft(slide), behavior: reduceMotion ? 'auto' : 'smooth' });
+                    });
+                });
+
+                update();
+            })();
+        </script>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div>

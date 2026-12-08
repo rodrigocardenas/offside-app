@@ -35,17 +35,26 @@
     $hasSocialSlide = $hasEnoughMembers && !$group->isPublic() && ($socialQuestion ?? false);
     $hasInviteSlide = !$hasEnoughMembers && !$group->isPublic();
     $hasExtraSlide = $hasSocialSlide || $hasInviteSlide;
-    // Con 0 preguntas el aviso vacio cuenta como una diapositiva solo si hay otra al lado
-    $slideCount = $predictiveCount + ($hasExtraSlide ? 1 : 0) + ($predictiveCount === 0 && $hasExtraSlide ? 1 : 0);
+    // El carrusel solo existe si hay preguntas. Con 0 preguntas antes se montaba un carrusel con
+    // el aviso vacio + la diapositiva de invitacion (grupos de 1 miembro): la fila tomaba la altura
+    // de esa diapositiva y quedaba un hueco alto con flechas. Ver T24.
+    $slideCount = $predictiveCount > 0 ? $predictiveCount + ($hasExtraSlide ? 1 : 0) : 0;
 @endphp
 
-@if($predictiveCount === 0 && !$hasExtraSlide)
-    {{-- Estado vacio compacto: sin carrusel, flechas ni indicadores --}}
+@if($predictiveCount === 0)
+    {{-- 0 preguntas: aviso compacto, sin carrusel, flechas, indicadores ni hueco --}}
     <div class="mt-1">
         <div class="questions-empty {{ $isDark ? 'questions-empty--dark' : '' }}">
             <span class="questions-empty__icon" aria-hidden="true"><i class="fas fa-inbox"></i></span>
             <p class="questions-empty__text">{{ __('views.groups.no_available_questions') }}</p>
         </div>
+
+        {{-- Si hay una pregunta social real, se muestra suelta debajo (la invitacion a sumar miembros se omite sin preguntas) --}}
+        @if($hasSocialSlide)
+            <div class="questions-standalone">
+                <x-groups.group-social-question :social-question="$socialQuestion" :user-answers="$userAnswers" :theme-colors="$themeColorsData" />
+            </div>
+        @endif
     </div>
 @else
 <div class="mt-1">
@@ -59,7 +68,7 @@
     <div class="relative flex items-center">
         <!-- Carrusel -->
         <div class="overflow-x-auto hide-scrollbar snap-x snap-mandatory flex space-x-4 flex-1 px-1 pb-4" id="predictiveQuestionsCarousel">
-            @forelse($predictiveQuestions as $question)
+            @foreach($predictiveQuestions as $question)
                 @php
                     $questionExpired = $question->available_until->setTimezone($userTimezone)->addHours(4) < $nowUser;
                     $shouldDim = $question->is_disabled || $questionExpired;
@@ -303,15 +312,7 @@
                     </div>
                 </div>
             </div>
-        @empty
-            {{-- 0 preguntas pero hay otra diapositiva (social / invitacion): aviso compacto como diapositiva --}}
-            <div class="snap-center flex-none w-full" style="min-width: 300px;">
-                <div class="questions-empty {{ $isDark ? 'questions-empty--dark' : '' }}" style="margin: 0;">
-                    <span class="questions-empty__icon" aria-hidden="true"><i class="fas fa-inbox"></i></span>
-                    <p class="questions-empty__text">{{ __('views.groups.no_available_questions') }}</p>
-                </div>
-            </div>
-        @endforelse
+        @endforeach
 
             <!-- Pregunta Social o Invitación de Miembros -->
             @if($hasEnoughMembers && !$group->isPublic())

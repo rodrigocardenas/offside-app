@@ -191,6 +191,10 @@ return [
     'groups' => [
         'enter' => 'Enter',
         'members_count_label' => '{0} :count members|{1} :count member|[2,*] :count members',
+        'top_carousel_label' => 'Group and ranking',
+        'carousel_slide' => ':current of :total',
+        'carousel_group_card' => 'Group card',
+        'carousel_go_to' => 'Go to: :name',
         'detail_title' => 'Group',
         'group_summary' => 'View group summary',
         'invite_action' => 'Invite',
