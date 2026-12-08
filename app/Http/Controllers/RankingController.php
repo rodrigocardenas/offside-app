@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Group;
 use App\Models\Question;
 use App\Models\User;
+use App\Services\GroupRankingService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RankingController extends Controller
 {
@@ -17,11 +20,42 @@ class RankingController extends Controller
             return $this->getPredictiveResultsJson($group);
         }
 
+        // C7: la pagina de ranking solo para miembros del grupo o admin de la app.
+        abort_unless($this->canSeeRanking($group), 403);
+
         // Phase 4 Optimization: Use cached group_user.points instead of recalculating SUM(answers.points_earned)
         // This uses the rankedUsers() scope which orders by group_user.points DESC
         $rankings = $group->rankedUsers()->get();
 
         return view('groups.show-unified', compact('group', 'rankings'));
+    }
+
+    /**
+     * GET /groups/{group}/ranking/data (contrato C7): ranking del grupo en JSON.
+     */
+    public function groupRankingData(Group $group, Request $request, GroupRankingService $ranking): JsonResponse
+    {
+        if (! $this->canSeeRanking($group)) {
+            return response()->json([
+                'error' => 'not_member',
+                'message' => __('controllers.questions.not_member'),
+            ], 403);
+        }
+
+        $limit = (int) $request->query('limit', GroupRankingService::DEFAULT_LIMIT);
+        $offset = (int) $request->query('offset', 0);
+
+        return response()->json($ranking->forUser($group, $request->user(), $limit, $offset));
+    }
+
+    private function canSeeRanking(Group $group): bool
+    {
+        $user = auth()->user();
+
+        return $user && ($user->is_admin || DB::table('group_user')
+            ->where('group_id', $group->id)
+            ->where('user_id', $user->id)
+            ->exists());
     }
 
     private function getPredictiveResultsJson(Group $group)
@@ -43,7 +77,7 @@ class RankingController extends Controller
                 'question' => function ($query) {
                     $query->with(['football_match', 'options']);
                 },
-                'questionOption'
+                'questionOption',
             ])
             ->orderBy('created_at', 'desc')
             ->get();
@@ -56,10 +90,10 @@ class RankingController extends Controller
             return $group->map(function ($answer) {
                 // 🔧 IMPORTANTE: Calcular opción correcta en todos los casos
                 $correctOption = $answer->question->options->where('is_correct', true)->first();
-                
+
                 // ✅ Determinar si la pregunta ha sido verificada
                 $isVerified = $answer->question->result_verified_at !== null;
-                
+
                 return [
                     'id' => $answer->id,
                     'question' => [
@@ -94,10 +128,10 @@ class RankingController extends Controller
 
         $stats = [
             'total_answers' => $answers->count(),
-            'correct_answers' => $answers->filter(fn($a) => $a->is_correct)->count(),
+            'correct_answers' => $answers->filter(fn ($a) => $a->is_correct)->count(),
             'total_points' => $answers->sum('points_earned'),
             'accuracy_percentage' => $answers->count() > 0
-                ? round(($answers->filter(fn($a) => $a->is_correct)->count() / $answers->count()) * 100)
+                ? round(($answers->filter(fn ($a) => $a->is_correct)->count() / $answers->count()) * 100)
                 : 0,
         ];
 
@@ -111,9 +145,9 @@ class RankingController extends Controller
     {
         $today = Carbon::today();
 
-        $rankings = User::withSum(['answers as total_points' => function($query) use ($today) {
-                $query->whereDate('created_at', $today);
-            }], 'points_earned')
+        $rankings = User::withSum(['answers as total_points' => function ($query) use ($today) {
+            $query->whereDate('created_at', $today);
+        }], 'points_earned')
             ->orderByDesc('total_points')
             ->get();
 
@@ -126,9 +160,9 @@ class RankingController extends Controller
             return back()->with('error', __('controllers.rankings.not_available_yet'));
         }
 
-        $rankings = User::withSum(['answers as total_points' => function($query) use ($question) {
-                $query->where('question_id', $question->id);
-            }], 'points_earned')
+        $rankings = User::withSum(['answers as total_points' => function ($query) use ($question) {
+            $query->where('question_id', $question->id);
+        }], 'points_earned')
             ->orderByDesc('total_points')
             ->get();
 
@@ -143,7 +177,7 @@ class RankingController extends Controller
             'total_answers' => $user->answers()->count(),
             'accuracy' => $user->answers()->count() > 0
                 ? round(($user->answers()->where('is_correct', true)->count() / $user->answers()->count()) * 100, 2)
-                : 0
+                : 0,
         ];
 
         return view('rankings.user-stats', compact('user', 'stats'));
