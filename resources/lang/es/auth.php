@@ -24,4 +24,5 @@ return [
     'google_return_text' => 'Volviendo a Offside Club...',
     'google_return_button' => 'Abrir la app',
     'google_login_expired' => 'El login con Google ha caducado. Inténtalo de nuevo.',
+    'google_login_failed' => 'No se pudo completar el login con Google. Inténtalo de nuevo.',
 ];

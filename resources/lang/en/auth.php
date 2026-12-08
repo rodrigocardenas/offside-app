@@ -24,4 +24,5 @@ return [
     'google_return_text' => 'Returning to Offside Club...',
     'google_return_button' => 'Open the app',
     'google_login_expired' => 'The Google sign-in has expired. Please try again.',
+    'google_login_failed' => 'Google sign-in could not be completed. Please try again.',
 ];
