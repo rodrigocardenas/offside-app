@@ -21,6 +21,17 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
     }
 
     /**
+     * Exigir siempre el gate, tambien con APP_ENV=local: el paquete abre Horizon a
+     * cualquiera en local, y produccion ha llegado a correr con APP_ENV=local.
+     */
+    protected function authorization(): void
+    {
+        $this->gate();
+
+        Horizon::auth(fn ($request) => Gate::check('viewHorizon', [$request->user()]));
+    }
+
+    /**
      * Register the Horizon gate.
      *
      * This gate determines who can access Horizon in non-local environments.
@@ -29,7 +40,7 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
     {
         Gate::define('viewHorizon', function ($user) {
             // Permitir acceso si el usuario es admin o si es el usuario admin rodrigocardplaz_12
-            return $user && ($user->hasRole('admin') || $user->email === 'rodrigocardplaz_12@offsideclub.com');
+            return $user && ($user->is_admin || $user->hasRole('admin') || $user->email === 'rodrigocardplaz_12@offsideclub.com');
         });
     }
 }

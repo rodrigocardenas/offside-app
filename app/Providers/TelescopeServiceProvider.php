@@ -18,7 +18,9 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
 
         $this->hideSensitiveRequestDetails();
 
-        $isLocal = $this->app->environment('local');
+        // Solo se registra todo en desarrollo real (ejecutando en local, no en el servidor
+        // con APP_ENV=local por error): en produccion, solo errores, fallos y tareas.
+        $isLocal = $this->app->environment('local') && ! $this->app->runningInConsole() && in_array(request()->getHost(), ['127.0.0.1', 'localhost'], true);
 
         Telescope::filter(function (IncomingEntry $entry) use ($isLocal) {
             return $isLocal ||
@@ -35,17 +37,26 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
      */
     protected function hideSensitiveRequestDetails(): void
     {
-        if ($this->app->environment('local')) {
-            return;
-        }
-
-        Telescope::hideRequestParameters(['_token']);
+        // Siempre, en cualquier entorno: nunca guardar cookies de sesion, tokens ni contrasenas.
+        Telescope::hideRequestParameters(['_token', 'password', 'password_confirmation', 'current_password']);
 
         Telescope::hideRequestHeaders([
             'cookie',
+            'authorization',
             'x-csrf-token',
             'x-xsrf-token',
         ]);
+    }
+
+    /**
+     * Exigir siempre el gate, tambien con APP_ENV=local: el paquete abre Telescope a
+     * cualquiera en local, y produccion ha llegado a correr con APP_ENV=local.
+     */
+    protected function authorization(): void
+    {
+        $this->gate();
+
+        Telescope::auth(fn ($request) => Gate::check('viewTelescope', [$request->user()]));
     }
 
     /**
@@ -57,7 +68,7 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
     {
         Gate::define('viewTelescope', function ($user) {
             // Permitir acceso si el usuario es admin o si es el usuario admin rodrigocardplaz_12
-            return $user && ($user->hasRole('admin') || $user->email === 'rodrigocardplaz_12@offsideclub.com');
+            return $user && ($user->is_admin || $user->hasRole('admin') || $user->email === 'rodrigocardplaz_12@offsideclub.com');
         });
     }
 }
