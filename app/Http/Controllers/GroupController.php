@@ -404,6 +404,9 @@ class GroupController extends Controller
                 // Limpiar caché relacionada
                 Cache::forget('user_' . auth()->id() . '_groups');
                 Cache::forget('groups_list');
+                // La lista de miembros cacheada ya no vale: sin esto, la siguiente visita
+                // no veria al nuevo miembro e intentaria unirlo otra vez.
+                Cache::forget($cacheKey);
                 // Recargar datos frescos
                 $group->load([
                     'competition:id,name,type,crest_url',
@@ -869,6 +872,7 @@ class GroupController extends Controller
 
         // Remover solo al usuario actual
         $group->users()->detach(auth()->id());
+        Cache::forget("group_{$group->id}_show_data");
 
         return redirect()->route('groups.index')
             ->with('success', __('controllers.groups.left_successfully'));
@@ -891,6 +895,8 @@ class GroupController extends Controller
         }
 
         $group->users()->detach($user->id);
+        // Sin esto el expulsado seguiria viendo el grupo hasta 5 min (show usa la lista cacheada).
+        Cache::forget("group_{$group->id}_show_data");
 
         return redirect()->route('groups.edit', $group)
             ->with('status', 'member-removed');
@@ -915,6 +921,7 @@ class GroupController extends Controller
 
         $isAdmin = (bool) $membership->pivot->is_admin;
         $group->users()->updateExistingPivot($user->id, ['is_admin' => !$isAdmin]);
+        Cache::forget("group_{$group->id}_show_data");
 
         return redirect()->route('groups.edit', $group)
             ->with('status', $isAdmin ? 'admin-removed' : 'admin-assigned');
