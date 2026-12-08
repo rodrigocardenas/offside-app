@@ -191,7 +191,18 @@
 
     <!-- Create Pre Match Modal -->
     @if ($canCreatePreMatch)
-        <x-modals.create-pre-match-modal :isDark="$isDark" />
+        {{-- Mismos colores que en groups/show: el componente no hereda las variables de la vista (T34) --}}
+        <x-modals.create-pre-match-modal
+            :isDark="$isDark"
+            :bgPrimary="$bgPrimary"
+            :bgSecondary="$bgSecondary"
+            :bgTertiary="$bgTertiary"
+            :textPrimary="$textPrimary"
+            :textSecondary="$textSecondary"
+            :borderColor="$borderColor"
+            :accentColor="$accentColor"
+            :accentDark="$accentDark"
+        />
     @endif
 
     <script>
