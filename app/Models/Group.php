@@ -248,6 +248,24 @@ class Group extends Model
     }
 
     /**
+     * Contrato C4: en grupos publicos solo un admin de la app crea desafios Pre Match;
+     * en el resto, cualquier miembro (o admin).
+     */
+    public function canCreatePreMatch(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->is_admin) {
+            return true;
+        }
+
+        return ! $this->isPublic()
+            && $this->users()->where('users.id', $user->id)->exists();
+    }
+
+    /**
      * Check if this is the World Cup group
      *
      * @return bool

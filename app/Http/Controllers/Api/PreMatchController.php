@@ -55,13 +55,11 @@ class PreMatchController extends Controller
             'admin_notes' => 'nullable|string|max:1000',
         ]);
 
-        // Solo miembros del grupo (o admins de la app) pueden crear desafios en el.
-        $isMember = \App\Models\Group::whereKey($validated['group_id'])
-            ->whereHas('users', fn ($query) => $query->where('users.id', auth()->id()))
-            ->exists();
+        // Contrato C4: en grupos publicos solo admins de la app; en el resto, miembros.
+        $group = \App\Models\Group::findOrFail($validated['group_id']);
 
-        if (! $isMember && ! auth()->user()->is_admin) {
-            return response()->json(['error' => 'No perteneces a este grupo'], 403);
+        if (! $group->canCreatePreMatch(auth()->user())) {
+            return response()->json(['error' => 'No puedes crear desafíos en este grupo'], 403);
         }
 
         $validated['created_by'] = auth()->id();
