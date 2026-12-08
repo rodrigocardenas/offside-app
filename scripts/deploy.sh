@@ -12,6 +12,8 @@ COMMIT_SHA=$(git rev-parse --short HEAD)
 COMMIT_MESSAGE=$(git log -1 --pretty=%s | sed 's/"/\"/g')
 DEPLOY_TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 CLEAN_DUPLICATES="${CLEAN_DUPLICATES:-false}"
+# La importación de partidos del Mundial solo se ejecuta si se pide explícitamente
+IMPORT_WORLDCUP="${IMPORT_WORLDCUP:-false}"
 
 
 echo "🔍 Validando entorno de despliegue..."
@@ -111,8 +113,12 @@ ssh -T -i "$SSH_KEY_PATH" $SERVER_ALIAS << EOF
     echo "🗄️ Aplicando migraciones..."
     sudo -u www-data php artisan migrate --force || true
 
-    echo "⚽ Sincronizando partidos del Mundial 2026..."
-    sudo -u www-data php artisan worldcup:import-matches --force || echo "⚠️  worldcup:import-matches falló (no crítico)"
+    if [ "$IMPORT_WORLDCUP" = "true" ]; then
+        echo "⚽ Sincronizando partidos del Mundial 2026..."
+        sudo -u www-data php artisan worldcup:import-matches --force || echo "⚠️  worldcup:import-matches falló (no crítico)"
+    else
+        echo "⏭️  Importación de partidos del Mundial omitida (IMPORT_WORLDCUP=true para ejecutarla)"
+    fi
 
     echo "🏆 Verificando grupo quiz del Mundial 2026..."
     sudo -u www-data php artisan worldcup:create-quiz-group || echo "⚠️  worldcup:create-quiz-group falló (no crítico)"
