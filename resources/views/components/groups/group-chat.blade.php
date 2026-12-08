@@ -112,7 +112,7 @@
 <!-- Modal Premio/Penitencia -->
 @if ($group->created_by === auth()->id())
     <div id="rewardPenaltyModal"
-        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        class="app-modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
         <div
             style="background: {{ $bgSecondary }}; border-radius: 16px; width: 100%; max-width: 480px; padding: 28px 24px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2); border: 1px solid {{ $borderColor }};">
 

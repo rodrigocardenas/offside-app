@@ -2,7 +2,8 @@
     :logo-url="asset('images/logo_alone.png')"
     alt-text="Offside Club"
 >
-    @section('navigation-title', $group->name . ' - Pre Matches')
+    {{-- El cuerpo ya titula "Pre Match Challenges"; el header da el contexto del grupo (truncado con ellipsis) --}}
+    @section('navigation-title', $group->name)
 
     @php
         $themeMode = auth()->user()->theme_mode ?? 'light';

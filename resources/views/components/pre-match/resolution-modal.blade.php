@@ -1,5 +1,5 @@
 <!-- Admin Resolution Modal Component -->
-<div id="resolutionModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+<div id="resolutionModal" class="app-modal hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
     <div class="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <!-- Header -->
         <div class="bg-gradient-to-r from-red-600 to-red-700 dark:from-red-900 dark:to-red-800 px-6 py-4 sticky top-0">

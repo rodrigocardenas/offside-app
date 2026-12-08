@@ -140,7 +140,7 @@
         $modalSurfaceShadow = $isDarkModal ? '0 14px 40px rgba(0, 0, 0, 0.55)' : '0 10px 40px rgba(0, 0, 0, 0.2)';
     @endphp
 
-    <div id="joinGroupModal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
+    <div id="joinGroupModal" class="app-modal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
         <div style="background: {{ $modalBg }}; border: 1px solid {{ $modalBorder }}; border-radius: 16px; width: 100%; max-width: 420px; padding: 28px 24px; box-shadow: {{ $modalSurfaceShadow }}; color: {{ $modalText }};">
 
             {{-- Header --}}
@@ -198,7 +198,7 @@
         $inviteCloseColor = $modalCloseColor;
     @endphp
 
-    <div id="inviteModal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
+    <div id="inviteModal" class="app-modal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
         <div style="background: {{ $inviteModalBg }}; border: 1px solid {{ $inviteModalBorder }}; border-radius: 16px; width: 100%; max-width: 420px; padding: 28px 24px; box-shadow: {{ $inviteModalShadow }}; color: {{ $inviteModalText }};">
 
             {{-- Header --}}
