@@ -60,7 +60,16 @@
 
             <!-- Tab: Ranking -->
             <div id="ranking-tab" class="tab-content active">
-                <div class="rounded-2xl p-6 shadow-lg" style="background: {{ $bgSecondary }}; border: 1px solid {{ $borderColor }};">
+                {{-- Isla Vue del ranking (contrato C7): el bloque Blade de dentro es el fallback --}}
+                <div
+                    data-group-ranking
+                    data-endpoint="{{ route('groups.ranking.data', $group) }}"
+                    data-login-url="{{ route('login') }}"
+                    data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+                    data-locale="{{ str_replace('_', '-', app()->getLocale()) }}"
+                    data-i18n='@json(__('views.group_ranking'))'
+                >
+                <div data-gr-fallback class="rounded-2xl p-6 shadow-lg" style="background: {{ $bgSecondary }}; border: 1px solid {{ $borderColor }};">
                     @if($rankings->isEmpty())
                         <div class="text-center py-12">
                             <i class="fas fa-chart-line text-4xl mb-4" style="color: {{ $textSecondary }};"></i>
@@ -139,6 +148,7 @@
                             @endforeach
                         </div>
                     @endif
+                </div>
                 </div>
             </div>
 
