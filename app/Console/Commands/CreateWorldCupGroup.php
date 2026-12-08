@@ -68,6 +68,8 @@ class CreateWorldCupGroup extends Command
         $group->users()->syncWithoutDetaching([
             $admin->id => ['is_admin' => true],
         ]);
+        // groups.show decide el acceso con la lista de miembros cacheada (ver T33).
+        \Illuminate\Support\Facades\Cache::forget("group_{$group->id}_show_data");
 
         $this->info("✅ Grupo del Mundial creado:");
         $this->line("   ID   : {$group->id}");

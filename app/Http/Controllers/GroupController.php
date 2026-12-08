@@ -397,9 +397,10 @@ class GroupController extends Controller
         });
 
         if (!$cachedData['group']->users->contains('id', auth()->id())) {
-            // si el grupo es el id 83 (grupo oficial de la app) O es un grupo de quiz (categoría 'quiz')
-            // AGREGAR al usuario al grupo automáticamente
-            if ($group->id === 83 || $group->category === 'quiz') {
+            // si es el grupo oficial de la app (config groups.auto_join_group_id; null lo desactiva)
+            // O es un grupo de quiz (categoría 'quiz'): AGREGAR al usuario al grupo automáticamente
+            $autoJoinGroupId = config('groups.auto_join_group_id');
+            if (($autoJoinGroupId !== null && $group->id === (int) $autoJoinGroupId) || $group->category === 'quiz') {
                 $group->users()->attach(auth()->id());
                 // Limpiar caché relacionada
                 Cache::forget('user_' . auth()->id() . '_groups');
