@@ -32,7 +32,7 @@
 @endphp
 
 <!-- Modal de Grupos del Partido -->
-<div id="matchGroupsModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: {{ $overlayBg }}; display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px;">
+<div id="matchGroupsModal" class="app-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: {{ $overlayBg }}; display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px;">
     <div style="background: {{ $bgSecondary }}; border: 1px solid {{ $borderColor }}; border-radius: 16px; width: 100%; max-width: 500px; max-height: 80vh; overflow-y: auto; box-shadow: {{ $surfaceShadow }};">
         <!-- Header -->
         <div style="padding: 24px; border-bottom: 1px solid {{ $borderColor }}; display: flex; justify-content: space-between; align-items: flex-start; position: sticky; top: 0; background: {{ $bgSecondary }}; z-index: 10;">

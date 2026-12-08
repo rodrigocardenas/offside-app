@@ -6,6 +6,11 @@
     $secondaryTextColor = $isDarkMode ? '#b0b0b0' : '#999999';
     $hoverBg = $isDarkMode ? 'rgba(0, 222, 176, 0.1)' : 'rgba(0, 222, 176, 0.05)';
     $borderColor = $isDarkMode ? '#2a4a47' : '#e0e0e0';
+    $coverImageUrl = $group->getCoverImageUrl('large');
+    $hasImage = $coverImageUrl && !str_contains($coverImageUrl, 'group-default-cover');
+    $groupBackgroundUrl = $hasImage
+        ? $coverImageUrl
+        : (require resource_path('views/components/groups/default-backgrounds.php'))($group->id);
 @endphp
 
 @props([
@@ -15,7 +20,7 @@
     'showMembers' => true
 ])
 
-<div class="group-card" style="position: relative;">
+<div class="group-card {{ $isDarkMode ? 'group-card--dark' : '' }}" style="--group-card-image: url('{{ $groupBackgroundUrl }}'); position: relative;">
     <div style="cursor: pointer; onclick-disabled=true;" onclick="window.location.href='{{ route('groups.show', $group) }}'">
         {{-- <div class="group-status">
             @if($hasPending)
@@ -27,15 +32,10 @@
 
         <div class="group-header">
             <div class="group-avatar">
-                @php
-                    $coverImageUrl = $group->getCoverImageUrl();
-                    $hasImage = $coverImageUrl && !str_contains($coverImageUrl, 'group-default-cover');
-                @endphp
-
                 @if($hasImage)
                     <img src="{{ $coverImageUrl }}" alt="{{ $group->name }}" style="width: 100%; height: 100%; object-fit: cover;">
                 @else
-                    <i class="fas fa-trophy" style="color: #000;"></i>
+                    <i class="fas fa-trophy"></i>
                 @endif
             </div>
             <div class="group-info">
@@ -50,7 +50,8 @@
 
                 <div class="group-stats">
                     @if($showMembers)
-                        <span><i class="fas fa-users"></i> {{ $group->users_count ?? $group->users->count() }} {{ __('views.groups.members') }}</span>
+                        @php $membersCount = $group->users_count ?? $group->users->count(); @endphp
+                        <span><i class="fas fa-users"></i> {{ trans_choice('views.groups.members_count_label', $membersCount, ['count' => $membersCount]) }}</span>
                     @endif
                     @if($userRank)
                         <div class="ranking-badge">
@@ -65,8 +66,8 @@
     <!-- Menú de 3 puntos -->
     <div style="position: absolute; top: 12px; right: 12px; z-index: 10; overflow: visible;">
         <button class="group-menu-btn" onclick="event.stopPropagation(); toggleGroupMenu(event, 'group-{{ $group->id }}')"
-                style="background: none; border: none; color: {{ $textColor }}; cursor: pointer; font-size: 18px; padding: 8px; display: flex; align-items: center; justify-content: center; border-radius: 6px; transition: all 0.2s ease;"
-                onmouseover="this.style.background='{{ $hoverBg }}'"
+                style="background: none; border: none; color: #fff; cursor: pointer; font-size: 18px; padding: 8px; display: flex; align-items: center; justify-content: center; border-radius: 6px; transition: all 0.2s ease;"
+                onmouseover="this.style.background='rgba(255, 255, 255, 0.16)'"
                 onmouseout="this.style.background='none'">
             <i class="fas fa-ellipsis-v"></i>
         </button>

@@ -31,7 +31,7 @@
 @endphp
 
 <!-- Modal de Detalles del Partido -->
-<div id="matchDetailsModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: {{ $overlayBg }}; display: none; align-items: center; justify-content: center; z-index: 9998; padding: 16px;">
+<div id="matchDetailsModal" class="app-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: {{ $overlayBg }}; display: none; align-items: center; justify-content: center; z-index: 9998; padding: 16px;">
     <div style="background: {{ $bgSecondary }}; border: 1px solid {{ $borderColor }}; border-radius: 16px; width: 100%; max-width: 500px; max-height: 85vh; overflow-y: auto; box-shadow: {{ $surfaceShadow }};">
 
         <!-- Header -->

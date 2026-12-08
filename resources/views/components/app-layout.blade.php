@@ -2,7 +2,9 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{ auth()->user()->theme_mode === 'light' ? 'light-theme' : 'dark-theme' }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {{-- Fondo del header: lo usa el navegador y MainActivity (Android) para pintar la barra de estado --}}
+    <meta name="theme-color" content="{{ auth()->user()->theme_mode === 'light' ? '#ffffff' : '#0f3d3a' }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{{ config('app.name', 'Offside Club') }}</title>
@@ -16,6 +18,7 @@
 
     <!-- Scripts and Styles -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 
     <style>
         /* Estilos para el tema claro */
@@ -171,8 +174,9 @@
             display: flex !important;
             justify-content: space-between !important;
             align-items: center !important;
-            padding: 10px 16px !important;
-            height: 60px !important;
+            /* Safe area (notch / barra de estado en edge-to-edge): env() vale 0 sin notch */
+            padding: calc(10px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 10px calc(16px + env(safe-area-inset-left, 0px)) !important;
+            height: calc(60px + env(safe-area-inset-top, 0px)) !important;
             width: 100% !important;
             position: fixed !important;
             top: 0 !important;
@@ -216,15 +220,18 @@
             align-items: center !important;
             justify-content: center !important;
             overflow: hidden !important;
-            border: 2px solid #e0e0e0 !important;
-            background: #f5f5f5 !important;
+            padding: 2px !important;
+            border: 2px solid rgb(0 222 176 / 45%) !important;
+            background: #fff !important;
+            box-shadow: 0 2px 8px rgb(0 59 47 / 15%);
             cursor: pointer;
             transition: all 0.3s ease;
         }
 
         .dark-theme .profile-btn {
-            border-color: #2a4a47 !important;
-            background: #1a524e !important;
+            border-color: rgb(0 222 176 / 45%) !important;
+            background: #0d2f2a !important;
+            box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
         }
 
         .profile-avatar {
@@ -232,6 +239,19 @@
             height: 100% !important;
             object-fit: cover !important;
             border-radius: 50% !important;
+        }
+
+        /* Fallback de iniciales igual que en el home (ver .avatar-initials en resources/css/components.css) */
+        .profile-btn .avatar-initials {
+            width: 36px !important;
+            height: 36px !important;
+            border-radius: 50% !important;
+            background: linear-gradient(135deg, #0b5c4a 0%, #17b796 70%, #00deb0 100%) !important;
+            color: #fff !important;
+            font-size: 15px !important;
+            font-weight: 700 !important;
+            text-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+            box-shadow: inset 0 0 0 1px rgb(255 255 255 / 25%);
         }
 
         .profile-avatar-placeholder {

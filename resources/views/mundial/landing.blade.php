@@ -8,7 +8,7 @@
     <meta property="og:description" content="¿Quién ganará? Predice el resultado y compite en Offside Club.">
     <meta property="og:url" content="{{ url()->current() }}">
     <meta property="og:type" content="website">
-    <meta property="og:image" content="{{ asset('images/estadio.avif') }}">
+    <meta property="og:image" content="{{ asset('images/estadio-og.jpg') }}">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -21,7 +21,7 @@
         }
         html,body{min-height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--navy);color:var(--white);overflow-x:hidden}
         /* stadium bg */
-        .bg-stadium{position:fixed;inset:0;background:linear-gradient(to bottom,rgba(10,46,44,.72) 0%,rgba(10,46,44,.12) 50%,rgba(10,46,44,.98) 100%),url('{{ asset("images/estadio.avif") }}') center/cover no-repeat;z-index:0}
+        .bg-stadium{position:fixed;inset:0;background:linear-gradient(to bottom,rgba(10,46,44,.72) 0%,rgba(10,46,44,.12) 50%,rgba(10,46,44,.98) 100%),url('{{ asset("images/estadio.webp") }}') center/cover no-repeat;z-index:0}
         .page{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
         /* corner logos */
         .corner{position:fixed;z-index:20;opacity:0}

@@ -13,6 +13,12 @@ use App\Support\TeamResolver;
 
 class UpdateFootballData extends Command
 {
+    /**
+     * Competition codes whose participants are national teams (see $leagueMap).
+     * Teams created while importing these competitions get type 'national'.
+     */
+    public const NATIONAL_TEAM_COMPETITIONS = ['WC', 'CA', 'EURO', 'AFCON', 'AC', 'GC', 'OLY'];
+
     protected $signature = 'app:update-football-data {league?} {--days-ahead=7}';
 
     protected $description = 'Actualizar fixtures de una liga usando Football-Data.org API';
@@ -146,8 +152,10 @@ class UpdateFootballData extends Command
                     continue;
                 }
 
-                $homeTeam = $this->resolveTeamFromApi($homeTeamData);
-                $awayTeam = $this->resolveTeamFromApi($awayTeamData);
+                $teamType = in_array($competitionCode, self::NATIONAL_TEAM_COMPETITIONS, true) ? 'national' : 'club';
+
+                $homeTeam = $this->resolveTeamFromApi($homeTeamData, $teamType);
+                $awayTeam = $this->resolveTeamFromApi($awayTeamData, $teamType);
 
                 // Crear o actualizar partido
                 $status = $this->normalizeMatchStatus($match['fixture']['status']['short'] ?? 'NS');
@@ -198,7 +206,10 @@ class UpdateFootballData extends Command
         return $saved;
     }
 
-    private function resolveTeamFromApi(array $teamData): Team
+    /**
+     * @param  string  $teamType  'national' for national-team competitions, 'club' otherwise
+     */
+    private function resolveTeamFromApi(array $teamData, string $teamType = 'club'): Team
     {
         $apiName = trim($teamData['name'] ?? '');
         $externalId = $teamData['id'] ?? null;
@@ -212,9 +223,14 @@ class UpdateFootballData extends Command
                 ->orWhere('name', $apiName);
         })->first();
 
-        if (!$team) {
-            $team = TeamResolver::findByComparableName($apiName);
+        if ($team) {
+            $this->fixClearlyWrongTeamType($team, $externalId, $teamType);
+
+            return $team;
         }
+
+        // Fuzzy match: never touch the type here, the match may be a different team.
+        $team = TeamResolver::findByComparableName($apiName);
 
         if ($team) {
             return $team;
@@ -225,11 +241,37 @@ class UpdateFootballData extends Command
             'api_name' => $apiName,
             'external_id' => $externalId ?? TeamResolver::fallbackExternalId($apiName),
             'short_name' => TeamResolver::generateShortName($apiName),
+            'type' => $teamType,
         ]);
 
         TeamResolver::rememberTeam($team);
 
         return $team;
+    }
+
+    /**
+     * An existing team is only re-typed when it is clearly the same API team: found by
+     * exact name/api_name AND with the same API id, stored as 'club' (the column default)
+     * while it plays a national-team competition. Clubs are never turned into anything else.
+     */
+    private function fixClearlyWrongTeamType(Team $team, $externalId, string $teamType): void
+    {
+        if ($teamType !== 'national' || $team->type !== 'club' || $externalId === null) {
+            return;
+        }
+
+        if ((string) $team->external_id !== (string) $externalId) {
+            return;
+        }
+
+        $team->type = 'national';
+        $team->save();
+
+        Log::info('UpdateFootballData: equipo corregido a national', [
+            'team_id' => $team->id,
+            'name' => $team->name,
+            'external_id' => $team->external_id,
+        ]);
     }
 
     private function normalizeMatchStatus(?string $apiStatus): string

@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use App\Traits\HandlesQuestions;
 use App\Services\GroupRoleService;
+use App\Services\GroupRankingPreviewService;
+use App\Services\OnboardingStateService;
 use App\Models\Answer;
 use App\Notifications\NewPredictiveQuestionsAvailable;
 use App\Exceptions\GroupAccessException;
@@ -129,7 +131,10 @@ class GroupController extends Controller
         // Check for pending predictions
         $hasPendingPredictions = $this->checkPendingPredictions($user, $groups);
 
+        $onboarding = app(OnboardingStateService::class)->forUser($user, $groups, $featuredGroup);
+
         return view('groups.index', compact(
+            'onboarding',
             'officialGroups',
             'amateurGroups',
             'userStreak',
@@ -157,6 +162,8 @@ class GroupController extends Controller
 
     public function store(Request $request)
     {
+        $onboardingInvite = $request->input('onboarding_flow') === 'invite';
+
         // Verificar si ya existe un grupo con el mismo nombre creado por el mismo usuario en los últimos 5 segundos
         $recentGroup = Group::where('name', $request->name)
             ->where('created_by', auth()->id())
@@ -164,8 +171,21 @@ class GroupController extends Controller
             ->first();
 
         if ($recentGroup) {
+            if ($onboardingInvite) {
+                $this->setOnboardingStep(5);
+            }
+
             return redirect()->route('groups.show', $recentGroup)
-                ->with('success', __('controllers.groups.created_successfully'));
+                ->with('success', __('controllers.groups.created_successfully'))
+                ->with('open_invite_modal', $onboardingInvite);
+        }
+
+        // Un usuario no admin solo crea grupos 'official': se ignora la categoria enviada
+        // (incluida 'amateur' o vacia) para no romper formularios antiguos. Pedir public/quiz
+        // sigue siendo un intento explicito de escalar y recibe 403 mas abajo.
+        $isAppAdmin = auth()->user()->hasRole('admin');
+        if (! $isAppAdmin && ! in_array($request->input('category'), ['public', 'quiz'], true)) {
+            $request->merge(['category' => 'official']);
         }
 
         $request->validate([
@@ -181,12 +201,12 @@ class GroupController extends Controller
         ]);
 
         // Validación de seguridad: solo admins pueden crear grupos públicos y quiz
-        if (($request->category === 'public' || $request->category === 'quiz') && !auth()->user()->hasRole('admin')) {
+        if (($request->category === 'public' || $request->category === 'quiz') && ! $isAppAdmin) {
             abort(403, 'Solo administradores pueden crear este tipo de grupos');
         }
 
         // Usar una transacción para asegurar la atomicidad
-        return DB::transaction(function () use ($request) {
+        return DB::transaction(function () use ($request, $onboardingInvite) {
             // Verificar si ya existe un grupo idéntico
             $existingGroup = Group::where('name', $request->name)
                 ->where('created_by', auth()->id())
@@ -195,8 +215,13 @@ class GroupController extends Controller
                 ->first();
 
             if ($existingGroup) {
+                if ($onboardingInvite) {
+                    $this->setOnboardingStep(5);
+                }
+
                 return redirect()->route('groups.show', $existingGroup)
-                    ->with('success', __('controllers.groups.created_successfully'));
+                    ->with('success', __('controllers.groups.created_successfully'))
+                    ->with('open_invite_modal', $onboardingInvite);
             }
 
             // Generar un código único
@@ -222,9 +247,24 @@ class GroupController extends Controller
             Cache::forget('user_' . auth()->id() . '_groups');
             Cache::forget('groups_list');
 
+            if ($onboardingInvite) {
+                $this->setOnboardingStep(5);
+            }
+
             return redirect()->route('groups.show', $group)
-                ->with('success', __('controllers.groups.created_successfully'));
+                ->with('success', __('controllers.groups.created_successfully'))
+                ->with('open_invite_modal', $onboardingInvite);
         });
+    }
+
+    /**
+     * Persist the onboarding wizard step of the authenticated user (contract C1).
+     */
+    private function setOnboardingStep(int $step): void
+    {
+        $user = auth()->user();
+        $user->onboarding_step = $step;
+        $user->save();
     }
 
     protected function createPredictiveQuestion(Group $group)
@@ -357,13 +397,17 @@ class GroupController extends Controller
         });
 
         if (!$cachedData['group']->users->contains('id', auth()->id())) {
-            // si el grupo es el id 83 (grupo oficial de la app) O es un grupo de quiz (categoría 'quiz')
-            // AGREGAR al usuario al grupo automáticamente
-            if ($group->id === 83 || $group->category === 'quiz') {
+            // si es el grupo oficial de la app (config groups.auto_join_group_id; null lo desactiva)
+            // O es un grupo de quiz (categoría 'quiz'): AGREGAR al usuario al grupo automáticamente
+            $autoJoinGroupId = config('groups.auto_join_group_id');
+            if (($autoJoinGroupId !== null && $group->id === (int) $autoJoinGroupId) || $group->category === 'quiz') {
                 $group->users()->attach(auth()->id());
                 // Limpiar caché relacionada
                 Cache::forget('user_' . auth()->id() . '_groups');
                 Cache::forget('groups_list');
+                // La lista de miembros cacheada ya no vale: sin esto, la siguiente visita
+                // no veria al nuevo miembro e intentaria unirlo otra vez.
+                Cache::forget($cacheKey);
                 // Recargar datos frescos
                 $group->load([
                     'competition:id,name,type,crest_url',
@@ -398,7 +442,7 @@ class GroupController extends Controller
                 // Phase 4 Optimization: Prepare top 3 users from database
                 $topUsers = $group->rankedUsers()->limit(3)->get();
 
-                return view('groups.show', [
+                return view('groups.show', array_merge([
                     'group' => $group,
                     'matchQuestions' => $matchQuestions,
                     'quizQuestions' => $quizQuestions,  // 🎮 Pasar preguntas quiz
@@ -406,7 +450,7 @@ class GroupController extends Controller
                     'socialQuestion' => $socialQuestion,
                     'topUsers' => $topUsers,  // Pre-sorted top 3 users
                     'currentMatchday' => null
-                ])->with('success', __('controllers.groups.joined_official_successfully'));
+                ], $this->rankingPreviewData($group)))->with('success', __('controllers.groups.joined_official_successfully'));
             }
             throw new GroupAccessException(
                 "No tienes acceso a este grupo",
@@ -415,7 +459,21 @@ class GroupController extends Controller
             );
         }
 
-        return view('groups.show', array_merge($cachedData, ['currentMatchday' => null]));
+        // C3: per-user ranking data, computed outside the shared group cache.
+        return view('groups.show', array_merge(
+            $cachedData,
+            ['currentMatchday' => null],
+            $this->rankingPreviewData($group)
+        ));
+    }
+
+    /**
+     * Compact ranking for groups.show (contract C3): rankingPreview, myRank, membersCount.
+     * Never cached with the group data, so is_me/myRank belong to the current user.
+     */
+    private function rankingPreviewData(Group $group): array
+    {
+        return app(GroupRankingPreviewService::class)->forUser($group, auth()->id());
     }
 
     /**
@@ -469,7 +527,7 @@ class GroupController extends Controller
         // Phase 4 Optimization: Prepare top 3 users from database
         $topUsers = $group->rankedUsers()->limit(3)->get();
 
-        return view('groups.show', [
+        return view('groups.show', array_merge([
             'group' => $group,
             'matchQuestions' => $matchQuestions,
             'quizQuestions' => $quizQuestions,  // 🎮 Pasar preguntas quiz
@@ -477,7 +535,7 @@ class GroupController extends Controller
             'socialQuestion' => $socialQuestion,
             'topUsers' => $topUsers,  // Pre-sorted top 3 users
             'currentMatchday' => null
-        ]);
+        ], $this->rankingPreviewData($group)));
     }
 
     protected function generateMatchQuestions($matches, $group)
@@ -602,7 +660,7 @@ class GroupController extends Controller
 
         $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'cover_image' => 'nullable|image|mimes:jpeg,png,webp,gif|max:5120',
+            'cover_image' => 'nullable|image|mimes:jpeg,png,webp,gif,avif|max:5120',
         ]);
 
         $data = $request->only(['name']);
@@ -745,8 +803,16 @@ class GroupController extends Controller
                     'code' => $request->code
                 ]);
 
+                if ($request->boolean('onboarding_continue')) {
+                    return $this->continueOnboardingAfterJoin();
+                }
+
                 return redirect()->route('groups.show', $group)
                     ->with('error', __('controllers.groups.already_member'));
+            }
+
+            if ($group->isExpired()) {
+                return $this->rejectExpiredGroupJoin($group, $request->code);
             }
 
             // Verificar si hay una solicitud reciente del mismo usuario para el mismo grupo
@@ -762,6 +828,10 @@ class GroupController extends Controller
                     'group_id' => $group->id,
                     'code' => $request->code
                 ]);
+
+                if ($request->boolean('onboarding_continue')) {
+                    return $this->continueOnboardingAfterJoin();
+                }
 
                 return redirect()->route('groups.show', $group)
                     ->with('success', __('controllers.groups.joined_successfully'));
@@ -779,9 +849,14 @@ class GroupController extends Controller
                 'code' => $request->code
             ]);
 
-            // Limpiar caché relacionada
+            // Limpiar caché relacionada (incluida la vista del grupo: su lista de miembros decide el acceso)
             Cache::forget('user_' . auth()->id() . '_groups');
             Cache::forget('groups_list');
+            Cache::forget("group_{$group->id}_show_data");
+
+            if ($request->boolean('onboarding_continue')) {
+                return $this->continueOnboardingAfterJoin();
+            }
 
             return redirect()->route('groups.show', $group)
                 ->with('success', __('controllers.groups.joined_successfully'));
@@ -798,6 +873,7 @@ class GroupController extends Controller
 
         // Remover solo al usuario actual
         $group->users()->detach(auth()->id());
+        Cache::forget("group_{$group->id}_show_data");
 
         return redirect()->route('groups.index')
             ->with('success', __('controllers.groups.left_successfully'));
@@ -820,6 +896,8 @@ class GroupController extends Controller
         }
 
         $group->users()->detach($user->id);
+        // Sin esto el expulsado seguiria viendo el grupo hasta 5 min (show usa la lista cacheada).
+        Cache::forget("group_{$group->id}_show_data");
 
         return redirect()->route('groups.edit', $group)
             ->with('status', 'member-removed');
@@ -844,12 +922,71 @@ class GroupController extends Controller
 
         $isAdmin = (bool) $membership->pivot->is_admin;
         $group->users()->updateExistingPivot($user->id, ['is_admin' => !$isAdmin]);
+        Cache::forget("group_{$group->id}_show_data");
 
         return redirect()->route('groups.edit', $group)
             ->with('status', $isAdmin ? 'admin-removed' : 'admin-assigned');
     }
 
-    public function joinByInvite($code)
+    /**
+     * Onboarding join flow: move the wizard to step 4 and go back home (contract C1).
+     */
+    private function continueOnboardingAfterJoin()
+    {
+        $this->setOnboardingStep(4);
+
+        return redirect()->route('home');
+    }
+
+    /**
+     * Expired groups do not accept new members (existing members keep access).
+     */
+    private function rejectExpiredGroupJoin(Group $group, string $code)
+    {
+        Log::info('Intento de unirse a grupo expirado', [
+            'user_id' => auth()->id(),
+            'group_id' => $group->id,
+            'code' => $code,
+        ]);
+
+        return redirect()->route('groups.index')
+            ->with('error', __('controllers.groups.group_expired'));
+    }
+
+    /**
+     * GET /invite/{code} and /groups/invite/{code}: only show the confirmation
+     * screen. Never creates a membership (contract C2).
+     */
+    public function showInvite($code)
+    {
+        $group = Group::where('code', $code)
+            ->with(['creator', 'competition'])
+            ->withCount('users')
+            ->first();
+
+        if (!$group) {
+            Log::warning('Invitación con código inexistente', [
+                'code' => $code,
+                'user_id' => auth()->id()
+            ]);
+
+            return redirect()->route('groups.index')
+                ->with('error', __('controllers.groups.invalid_invitation'));
+        }
+
+        return view('groups.invite-confirm', [
+            'group' => $group,
+            'code' => $code,
+            'isMember' => $group->users()->where('user_id', auth()->id())->exists(),
+            'isExpired' => $group->isExpired(),
+            'coverUrl' => $group->coverBackgroundUrl(),
+        ]);
+    }
+
+    /**
+     * POST /invite/{code} (invite.accept): join the group after confirmation.
+     */
+    public function acceptInvite($code)
     {
         Log::info('Solicitud de unirse a grupo por invitación', [
             'code' => $code,
@@ -890,6 +1027,10 @@ class GroupController extends Controller
                     ->with('info', __('controllers.groups.already_member'));
             }
 
+            if ($group->isExpired()) {
+                return $this->rejectExpiredGroupJoin($group, $code);
+            }
+
             // Verificar si hay una solicitud reciente del mismo usuario para el mismo grupo
             $recentJoin = DB::table('group_user')
                 ->where('user_id', auth()->id())
@@ -920,6 +1061,8 @@ class GroupController extends Controller
                 'code' => $code
             ]);
 
+            $this->markInviteOnboarding();
+
             // Limpiar caché relacionada
             Cache::forget('user_' . auth()->id() . '_groups');
             Cache::forget('groups_list');
@@ -928,6 +1071,24 @@ class GroupController extends Controller
             return redirect()->route('groups.show', $group)
                 ->with('success', __('controllers.groups.joined_successfully'));
         });
+    }
+
+    /**
+     * Contract C1.2: a new member who joined through an invitation and still has the
+     * onboarding pending gets the short (invite) onboarding.
+     */
+    private function markInviteOnboarding(): void
+    {
+        $user = auth()->user();
+
+        if ($user->onboarding_completed_at !== null
+            || $user->onboarding_dismissed_at !== null
+            || $user->onboarding_source !== null) {
+            return;
+        }
+
+        $user->onboarding_source = 'invite';
+        $user->save();
     }
 
     protected function getNextMatchdayMatches($competition)
@@ -981,6 +1142,14 @@ class GroupController extends Controller
             })
             ->inRandomOrder()
             ->first();
+
+            if (!$socialQuestion) {
+                Log::warning('No hay plantillas sociales disponibles para crear una pregunta', [
+                    'group_id' => $group->id,
+                ]);
+
+                return null;
+            }
 
             // crear la pregunta
             $question = Question::create([
@@ -1272,6 +1441,9 @@ class GroupController extends Controller
      */
     public function updateRewardOrPenalty(Request $request, Group $group)
     {
+        // Solo el creador del grupo (mismo criterio que la UI en group-chat y que editar el grupo)
+        $this->authorize('update', $group);
+
         $request->validate([
             'reward_or_penalty' => 'required|string|max:1000',
         ]);
@@ -1437,11 +1609,19 @@ class GroupController extends Controller
      */
     protected function getFeaturedPublicGroup()
     {
-        return Group::public()
+        $query = Group::public()
             ->active()
-            ->with('creator', 'users')
-            ->orderBy('created_at', 'desc')
+            ->with(['creator', 'competition'])
+            ->withCount('users');
+
+        $championsGroup = (clone $query)
+            ->whereHas('competition', function ($competitionQuery) {
+                $competitionQuery->where('type', 'champions');
+            })
+            ->latest()
             ->first();
+
+        return $championsGroup ?? $query->latest()->first();
     }
 
     /**

@@ -1,5 +1,5 @@
 <!-- Create Proposal Modal Component -->
-<div id="createProposalModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+<div id="createProposalModal" class="app-modal hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
     <div class="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full">
         <!-- Header -->
         <div class="bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-900 dark:to-blue-800 px-6 py-4 rounded-t-lg">
@@ -113,7 +113,7 @@
 </div>
 
 <!-- Match Actions Modal -->
-<div id="matchActionsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+<div id="matchActionsModal" class="app-modal hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
     <div class="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full max-h-[80vh] flex flex-col">
         <!-- Header -->
         <div class="bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-900 dark:to-blue-800 px-6 py-4 rounded-t-lg">

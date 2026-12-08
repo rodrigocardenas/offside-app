@@ -55,6 +55,13 @@ class PreMatchController extends Controller
             'admin_notes' => 'nullable|string|max:1000',
         ]);
 
+        // Contrato C4: en grupos publicos solo admins de la app; en el resto, miembros.
+        $group = \App\Models\Group::findOrFail($validated['group_id']);
+
+        if (! $group->canCreatePreMatch(auth()->user())) {
+            return response()->json(['error' => 'No puedes crear desafíos en este grupo'], 403);
+        }
+
         $validated['created_by'] = auth()->id();
         $validated['status'] = 'pending';
 
@@ -80,6 +87,11 @@ class PreMatchController extends Controller
      */
     public function update(Request $request, PreMatch $preMatch): JsonResponse
     {
+        // Solo el creador del desafio o un admin de la app (como resolvePreMatch).
+        if ((int) $preMatch->created_by !== (int) auth()->id() && ! auth()->user()->is_admin) {
+            return response()->json(['error' => 'No tienes permiso para modificar este desafío'], 403);
+        }
+
         $validated = $request->validate([
             'status' => 'in:pending,active,completed,cancelled',
             'admin_notes' => 'nullable|string|max:1000',

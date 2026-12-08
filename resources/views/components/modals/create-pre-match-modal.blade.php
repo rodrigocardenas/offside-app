@@ -1,7 +1,7 @@
 {{-- Create Pre Match Modal Component --}}
 {{-- jQuery & Select2 are now loaded globally in app.blade.php --}}
 
-<div id="createPreMatchModal"
+<div id="createPreMatchModal" class="app-modal"
      style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
 
     <div style="background: {{ $isDark ? '#0f3d3a' : '#ffffff' }}; border-radius: 16px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.3);">

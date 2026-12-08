@@ -18,7 +18,7 @@
 
     @section('navigation-title', 'Offside Club')
 
-    <div class="main-container">
+    <div class="main-container groups-index-main">
         {{-- 1. HEADER CON LOGO --}}
         <x-layout.header-profile
             :logo-url="asset('images/logo_alone.png')"
@@ -51,7 +51,9 @@
         {{-- 5. SECCIÓN DE GRUPOS --}}
         <div class="groups-section">
             <div class="section-title">
-                <i class="fas fa-users"></i> {{ __('views.groups.my_groups') }}
+                <span class="section-title__icon" aria-hidden="true"><i class="fas fa-users"></i></span>
+                <span class="section-title__label">{{ __('views.groups.my_groups') }}</span>
+                <span class="section-title__count" aria-label="{{ $totalGroups }}">{{ $totalGroups }}</span>
             </div>
 
             {{-- Official Groups --}}
@@ -95,28 +97,15 @@
             $accentDark = '#17b796';
         @endphp
 
-        <div style="margin-top: 32px; margin-left:15px; margin-right:15px; margin-bottom: 15px; padding: 20px; background: {{ $bgColor }}; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
+        <div class="groups-actions {{ $isDarkMode ? 'groups-actions--dark' : '' }}">
             {{-- Botón Crear Grupo --}}
-            <a href="{{ route('groups.create') }}"
-               style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px 20px; background: linear-gradient(135deg, {{ $accentDark }}, {{ $accentColor }}); border: none; border-radius: 8px; color: white; font-weight: 600; text-decoration: none; cursor: pointer; transition: all 0.3s ease; font-size: 15px;"
-               onmouseover="this.style.opacity='0.9'; this.style.transform='scale(1.02)'"
-               onmouseout="this.style.opacity='1'; this.style.transform='scale(1)'">
+            <a class="groups-action-button groups-action-button--primary" href="{{ route('groups.create') }}">
                 <i class="fas fa-plus"></i>
                 {{ __('views.groups.create') }}
             </a>
 
-            {{-- Divider --}}
-            <div style="display: flex; align-items: center; gap: 10px; margin: 4px 0;">
-                <div style="flex: 1; height: 1px; background: {{ $isDarkMode ? 'rgba(255,255,255,0.1)' : '#e0e0e0' }};"></div>
-                <span style="color: {{ $secondaryTextColor }}; font-size: 12px; font-weight: 500;">O</span>
-                <div style="flex: 1; height: 1px; background: {{ $isDarkMode ? 'rgba(255,255,255,0.1)' : '#e0e0e0' }};"></div>
-            </div>
-
             {{-- Botón Unirse a Grupo --}}
-            <button onclick="document.getElementById('joinGroupModal').style.display = 'flex'"
-                    style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px 20px; background: transparent; border: 2px solid {{ $accentColor }}; border-radius: 8px; color: {{ $accentColor }}; font-weight: 600; cursor: pointer; transition: all 0.3s ease; font-size: 15px;"
-                    onmouseover="this.style.background='{{ $isDarkMode ? 'rgba(0, 222, 176, 0.1)' : 'rgba(0, 222, 176, 0.05)' }}';"
-                    onmouseout="this.style.background='transparent';">
+            <button class="groups-action-button groups-action-button--secondary" type="button" onclick="document.getElementById('joinGroupModal').style.display = 'flex'">
                 <i class="fas fa-sign-in-alt"></i>
                 {{ __('views.groups.join_group') }}
             </button>
@@ -132,7 +121,7 @@
     @endif
 
     {{-- WELCOME WIZARD --}}
-    <x-wizard-modal />
+    <x-wizard-modal :featured-group="$featuredGroup" :onboarding="$onboarding ?? null" />
 
     {{-- JOIN GROUP MODAL --}}
     @php
@@ -151,7 +140,7 @@
         $modalSurfaceShadow = $isDarkModal ? '0 14px 40px rgba(0, 0, 0, 0.55)' : '0 10px 40px rgba(0, 0, 0, 0.2)';
     @endphp
 
-    <div id="joinGroupModal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
+    <div id="joinGroupModal" class="app-modal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
         <div style="background: {{ $modalBg }}; border: 1px solid {{ $modalBorder }}; border-radius: 16px; width: 100%; max-width: 420px; padding: 28px 24px; box-shadow: {{ $modalSurfaceShadow }}; color: {{ $modalText }};">
 
             {{-- Header --}}
@@ -209,7 +198,7 @@
         $inviteCloseColor = $modalCloseColor;
     @endphp
 
-    <div id="inviteModal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
+    <div id="inviteModal" class="app-modal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
         <div style="background: {{ $inviteModalBg }}; border: 1px solid {{ $inviteModalBorder }}; border-radius: 16px; width: 100%; max-width: 420px; padding: 28px 24px; box-shadow: {{ $inviteModalShadow }}; color: {{ $inviteModalText }};">
 
             {{-- Header --}}

@@ -56,7 +56,9 @@ class Handler extends ExceptionHandler
                 ], 401);
             }
 
-            return redirect()->route('login');
+            // guest() stores url.intended so LoginController can send the user back
+            // to the page they tried to open (e.g. an invitation link).
+            return redirect()->guest(route('login'));
         });
 
         $this->renderable(function (FootballApiException $e, Request $request) {

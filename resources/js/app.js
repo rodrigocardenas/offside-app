@@ -1,6 +1,8 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
-import '@fortawesome/fontawesome-free/js/all';
+// Font Awesome como CSS + webfonts (mismo paquete 6.7.2). Antes se importaba el kit SVG+JS
+// (js/all), que metia ~1,5 MB de definiciones de iconos en el chunk inicial (T36).
+import '@fortawesome/fontawesome-free/css/all.min.css';
 import './toast-helper';
 import './header-dropdown';
 import './navigation';
@@ -97,3 +99,88 @@ function preventDuplicateSubmissions() {
 document.addEventListener('DOMContentLoaded', function() {
     preventDuplicateSubmissions();
 });
+
+const featuredPublicGroupMounts = document.querySelectorAll('[data-featured-public-group]');
+
+if (featuredPublicGroupMounts.length > 0) {
+    Promise.all([
+        import('vue'),
+        import('./components/FeaturedPublicGroup.vue')
+    ]).then(([{ createApp }, { default: FeaturedPublicGroup }]) => {
+        featuredPublicGroupMounts.forEach((element) => {
+            const data = element.dataset;
+
+            createApp(FeaturedPublicGroup, {
+                groupName: data.groupName,
+                groupCode: data.groupCode,
+                membersCount: Number(data.membersCount || 0),
+                groupUrl: data.groupUrl,
+                joinUrl: data.joinUrl,
+                csrfToken: data.csrfToken,
+                isMember: data.isMember === 'true',
+                isChampions: data.isChampions === 'true',
+                isDark: data.isDark === 'true',
+                publicLabel: data.publicLabel,
+                membersLabel: data.membersLabel,
+                joinLabel: data.joinLabel,
+                alreadyMemberLabel: data.alreadyMemberLabel,
+                enterLabel: data.enterLabel || '',
+                expirationLabel: data.expirationLabel || ''
+            }).mount(element);
+        });
+    }).catch((error) => {
+        console.error('No se pudo cargar el grupo destacado:', error);
+    });
+}
+
+// Predicciones del grupo (contrato C5): isla Vue con import() solo donde hay [data-group-questions].
+// El carrusel Blade de dentro es el fallback: se retira cuando Vue ya tiene datos (onReady);
+// si el chunk o el GET fallan, se queda y sigue funcionando con su formulario.
+const groupQuestionsMounts = document.querySelectorAll('[data-group-questions]');
+
+if (groupQuestionsMounts.length > 0) {
+    const parseJson = (value, fallback) => {
+        try {
+            return value ? JSON.parse(value) : fallback;
+        } catch (error) {
+            return fallback;
+        }
+    };
+
+    Promise.all([
+        import('vue'),
+        import('./components/GroupQuestions.vue')
+    ]).then(([{ createApp }, { default: GroupQuestions }]) => {
+        groupQuestionsMounts.forEach((element) => {
+            const data = element.dataset;
+            const fallback = element.querySelector('[data-gq-fallback]');
+            const extraSlide = fallback ? fallback.querySelector('[data-gq-extra-slide]') : null;
+            const target = document.createElement('div');
+            element.appendChild(target);
+
+            createApp(GroupQuestions, {
+                questionsUrl: data.questionsUrl,
+                answerUrlTemplate: data.answerUrlTemplate,
+                csrfToken: data.csrfToken,
+                isDark: data.isDark === 'true',
+                timezone: data.timezone || '',
+                locale: data.locale || document.documentElement.lang || 'es',
+                defaultCrest: data.defaultCrest,
+                loginUrl: data.loginUrl,
+                shareUrlTemplate: data.shareUrlTemplate || null,
+                extras: parseJson(data.extras, {}),
+                i18n: parseJson(data.i18n, {}),
+                theme: parseJson(data.theme, {}),
+                extraSlide,
+                onReady: () => {
+                    if (fallback) {
+                        fallback.remove();
+                    }
+                },
+            }).mount(target);
+        });
+    }).catch((error) => {
+        // Se queda el carrusel Blade
+        console.error('No se pudieron cargar las predicciones del grupo:', error);
+    });
+}

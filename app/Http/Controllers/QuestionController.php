@@ -5,6 +5,7 @@ use App\Models\Question;
 use App\Models\TemplateQuestion;
 use App\Models\Answer;
 use App\Models\Group;
+use App\Services\GroupQuestionsService;
 use App\Services\QuestionEvaluationService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
@@ -102,38 +103,45 @@ class QuestionController extends Controller
             return redirect()->route('login')->with('error', 'Debes estar autenticado para responder preguntas.');
         }
 
-        // 🎮 Las preguntas de quiz no tienen límite de tiempo
-        if ($question->type !== 'quiz' && $question->available_until->addHours(4) < Carbon::now()) {
-            Log::info('No puedes responder a esta pregunta en este momento. Disponible desde: ' . $question->available_from . ' hasta: ' . $question->available_until);
-            throw new QuestionException(
-                'No puedes responder a esta pregunta en este momento.',
-                $question->id,
-                auth()->id(),
-                'question_expired'
-            );
+        $user = auth()->user();
+        $questionsService = app(GroupQuestionsService::class);
+
+        // C5 regla 1: solo miembros del grupo de la pregunta (o admin de la app).
+        if ($question->group_id
+            && ! $user->is_admin
+            && ! DB::table('group_user')->where('group_id', $question->group_id)->where('user_id', $user->id)->exists()) {
+            $this->failAnswer($question, 'not_member');
         }
 
-        // Validar que el partido aún no haya comenzado (si es pregunta predictiva)
-        if ($question->type === 'predictive' && $question->football_match) {
-            if ($question->football_match->date <= Carbon::now()) {
-                Log::warning('Intento de responder pregunta predictiva después del inicio del partido', [
-                    'user_id' => auth()->id(),
-                    'question_id' => $question->id,
-                    'match_date' => $question->football_match->date,
-                    'current_time' => Carbon::now()
-                ]);
-                throw new QuestionException(
-                    'No puedes responder esta predicción. El partido ya ha comenzado.',
-                    $question->id,
-                    auth()->id(),
-                    'match_already_started'
-                );
-            }
-        }
-
+        // En web se mantiene el error de validacion de siempre para una opcion inexistente;
+        // en JSON cualquier opcion que no sea de esta pregunta da 422 invalid_option (C5).
         $request->validate([
-            'question_option_id' => 'required|exists:question_options,id',
+            'question_option_id' => $request->expectsJson()
+                ? ['required', 'integer']
+                : ['required', 'integer', 'exists:question_options,id'],
         ]);
+
+        // C5 regla 2: la opcion debe pertenecer a esta pregunta.
+        if (! $question->options()->whereKey((int) $request->question_option_id)->exists()) {
+            $this->failAnswer($question, 'invalid_option');
+        }
+
+        // C5 regla 3: el quiz solo se responde una vez.
+        if ($question->type === 'quiz'
+            && Answer::where('user_id', $user->id)->where('question_id', $question->id)->exists()) {
+            $this->failAnswer($question, 'already_answered');
+        }
+
+        // C5 regla 4: predictive con partido -> hasta el inicio del partido; resto -> hasta
+        // available_until (sin el antiguo margen de +4h).
+        if ($questionsService->isClosed($question)) {
+            Log::info('Intento de responder una pregunta cerrada', [
+                'user_id' => $user->id,
+                'question_id' => $question->id,
+                'closes_at' => $questionsService->closesAt($question),
+            ]);
+            $this->failAnswer($question, 'question_closed');
+        }
 
         // 🎮 QUIZ HANDLING: Evaluar respuesta de quiz
         $isCorrect = null;
@@ -204,7 +212,26 @@ class QuestionController extends Controller
             'points_synced_diff' => $pointsDiff,
         ]);
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'question' => $questionsService->questionPayload($question, $user),
+            ]);
+        }
+
         return redirect()->route('groups.show', $question->group)->withFragment('question' . $question->id);
+    }
+
+    /**
+     * Errores de las reglas de C5: JSON {error, message} con su codigo, o redirect con `error` en web.
+     */
+    private function failAnswer(Question $question, string $reason): never
+    {
+        throw new QuestionException(
+            __("controllers.questions.{$reason}"),
+            $question->id,
+            auth()->id(),
+            $reason
+        );
     }
 
     public function results(Question $question)

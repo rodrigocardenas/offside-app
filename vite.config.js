@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
+import vue from '@vitejs/plugin-vue';
 
 export default defineConfig(({ mode }) => {
     // Cargar variables de entorno basadas en el modo
@@ -7,6 +8,7 @@ export default defineConfig(({ mode }) => {
 
     return {
         plugins: [
+            vue(),
             laravel({
                 input: [
                     'resources/css/app.css',
@@ -33,6 +35,14 @@ export default defineConfig(({ mode }) => {
                     css: 'resources/css/app.css'
                 },
                 output: {
+                    // Vendor estable en su propio chunk (mejor cache entre despliegues). Vue NO entra:
+                    // se carga con import() solo donde hay [data-featured-public-group].
+                    manualChunks(id) {
+                        const normalized = id.replace(/\\/g, '/');
+                        if (/node_modules\/(alpinejs|axios|@capacitor|toastify-js)\//.test(normalized)) {
+                            return 'vendor';
+                        }
+                    },
                     assetFileNames: (assetInfo) => {
                         // Mover los íconos a la raíz de public
                         if (assetInfo.name && /^(logo-offside-).*(\.(png|svg|jpg|jpeg|webp|gif))$/.test(assetInfo.name)) {

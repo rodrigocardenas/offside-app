@@ -21,7 +21,7 @@
 @endphp
 
 @if($group || $quizGroup)
-<div class="mt-4">
+<div class="mt-2">
     {{-- Título del carrusel --}}
     {{-- <div class="flex items-center gap-2 mb-6 px-4">
         <i class="fas fa-rocket" style="color: {{ $badgeBg }};"></i>
@@ -29,116 +29,75 @@
     </div> --}}
 
     {{-- Carrusel --}}
-    <div class="relative flex items-center mt-2">
+    <div class="relative flex items-center mt-0">
         <!-- Contenedor de scroll con snap-scroll personalizado -->
         <div class="featured-carousel-wrapper" id="featuredGroupsCarousel">
             {{-- Card de Grupo Público --}}
             @if($group)
-                <div class="featured-carousel-card" style="background: {{ $componentsBg }}; border-color: {{ $borderColor }}; min-width: 310px; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='{{ route('groups.show', $group->id) }}'" onmouseover="this.style.boxShadow='{{ $shadowDark }}'; this.style.transform='translateY(-4px)'" onmouseout="this.style.boxShadow='{{ $shadowLight }}'; this.style.transform='translateY(0)'">
-
-                    {{-- Badge de categoría --}}
-                    <div style="text-align: center; margin-bottom: 16px;">
-                        <div style="display: inline-block; padding: 6px 16px; border-radius: 20px; font-size: 11px; font-weight: 700; background: {{ $badgeBg }}; color: #000; text-transform: uppercase; letter-spacing: 0.5px;">
-                            <i class="fas fa-globe"></i> {{ __('views.groups.public') }}
-                        </div>
-                    </div>
-
-                    {{-- Nombre del grupo --}}
-                    <h3 style="font-size: 16px; font-weight: 700; text-align: center; margin: 0 0 16px 0; color: {{ $textColor }}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        {{ $group->name }}
-                    </h3>
-
-                    {{-- Información --}}
-                    <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px;">
-                            <i class="fas fa-users" style="color: {{ $accentColor }};"></i>
-                            <span style="color: {{ $secondaryText }};">
-                                <strong style="color: {{ $textColor }};">{{ $group->users()->count() }}</strong> {{ __('views.groups.members') }}
-                            </span>
-                        </div>
-
-                        @if($group->expires_at)
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: {{ $group->isExpired() ? '#ff5252' : '#ff9800' }};">
-                                <i class="fas fa-clock"></i>
-                                <span>
-                                    @if($group->isExpired())
-                                        {{ __('views.groups.expired') }}
-                                    @else
-                                        {{ __('views.groups.expires_in') }}: <strong>{{ $group->expires_at->diffForHumans() }}</strong>
-                                    @endif
-                                </span>
-                            </div>
-                        @endif
-                    </div>
-
-                    {{-- Botón de acción --}}
-                    <button onclick="event.stopPropagation(); joinPublicGroup({{ $group->id }}, '{{ $group->code }}')"
-                            style="width: 100%; padding: 12px; background: linear-gradient(135deg, {{ $accentColor }}, {{ $badgeBg }}); color: white; border: none; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: opacity 0.3s ease;"
-                            onmouseover="this.style.opacity='0.9'"
-                            onmouseout="this.style.opacity='1'">
-                        @if(auth()->user()->groups->contains($group->id))
-                            <i class="fas fa-check"></i> {{ __('views.groups.already_member') }}
-                        @else
-                            <i class="fas fa-sign-in-alt"></i> {{ __('views.groups.join_now') }}
-                        @endif
-                    </button>
+                <div
+                    class="featured-public-group-mount"
+                    data-featured-public-group
+                    data-group-name="{{ $group->name }}"
+                    data-group-code="{{ $group->code }}"
+                    data-members-count="{{ $group->users_count }}"
+                    data-group-url="{{ route('groups.show', $group->id) }}"
+                    data-join-url="{{ route('groups.join') }}"
+                    data-csrf-token="{{ csrf_token() }}"
+                    data-is-member="{{ auth()->user()->groups->contains($group->id) ? 'true' : 'false' }}"
+                    data-is-champions="{{ $group->competition?->type === 'champions' ? 'true' : 'false' }}"
+                    data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+                    data-public-label="{{ __('views.groups.public') }}"
+                    data-members-label="{{ __('views.groups.members') }}"
+                    data-join-label="{{ __('views.groups.join_now') }}"
+                    data-already-member-label="{{ __('views.groups.already_member') }}"
+                    data-enter-label="{{ __('views.groups.enter') }}"
+                    data-expiration-label="@if($group->expires_at){{ $group->isExpired() ? __('views.groups.expired') : __('views.groups.expires_in') . ': ' . $group->expires_at->diffForHumans() }}@endif"
+                >
+                    <a href="{{ route('groups.show', $group->id) }}">{{ $group->name }}</a>
                 </div>
             @endif
 
-            {{-- Card de Grupo Quiz --}}
+            {{-- Card de Grupo Quiz (mismo ancho, margen y radius que la de Champions) --}}
             @if($quizGroup)
-                <div class="featured-carousel-card" style="background: {{ $componentsBg }}; border-color: {{ $borderColor }}; min-width: 310px; cursor: pointer; transition: all 0.3s ease;" onclick="window.location.href='{{ route('groups.show', $quizGroup->id) }}'" onmouseover="this.style.boxShadow='{{ $shadowDark }}'; this.style.transform='translateY(-4px)'" onmouseout="this.style.boxShadow='{{ $shadowLight }}'; this.style.transform='translateY(0)'">
+                <div class="featured-carousel-slide">
+                    <a
+                        class="featured-quiz-card"
+                        href="{{ route('groups.show', $quizGroup->id) }}"
+                        style="--quiz-card-bg: {{ $componentsBg }}; --quiz-card-border: {{ $borderColor }}; --quiz-card-text: {{ $textColor }}; --quiz-card-muted: {{ $secondaryText }};"
+                    >
+                        <span class="featured-quiz-card__badge">
+                            <i class="fas fa-question-circle" aria-hidden="true"></i> Quiz
+                        </span>
 
-                    {{-- Badge de categoría --}}
-                    <div style="text-align: center; margin-bottom: 16px;">
-                        <div style="display: inline-block; padding: 6px 16px; border-radius: 20px; font-size: 11px; font-weight: 700; background: #8b5cf6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">
-                            <i class="fas fa-question-circle"></i> Quiz
-                        </div>
-                    </div>
+                        <h3 class="featured-quiz-card__name">{{ $quizGroup->name }}</h3>
 
-                    {{-- Nombre del grupo --}}
-                    <h3 style="font-size: 16px; font-weight: 700; text-align: center; margin: 0 0 16px 0; color: {{ $textColor }}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        {{ $quizGroup->name }}
-                    </h3>
+                        <span class="featured-quiz-card__meta">
+                            <i class="fas fa-users" aria-hidden="true"></i>
+                            <strong>{{ $quizGroup->users->count() }}</strong> {{ __('views.groups.members') }}
+                        </span>
 
-                    {{-- Información --}}
-                    <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px;">
-                            <i class="fas fa-users" style="color: #8b5cf6;"></i>
-                            <span style="color: {{ $secondaryText }};">
-                                <strong style="color: {{ $textColor }};">{{ $quizGroup->users()->count() }}</strong> {{ __('views.groups.members') }}
-                            </span>
-                        </div>
-
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px;">
-                            {{-- <i class="fas fa-info" style="color: #8b5cf6;"></i> --}}
-                            <p style="color: {{ $secondaryText }}; max-width: 240px; text-align: center; font-style: italic;">
-                                <small>{{ __('views.groups.quiz_group_description') }}</small>
-                            </p>
-                        </div>
-
+                        <small class="featured-quiz-card__description">{{ __('views.groups.quiz_group_description') }}</small>
+                    </a>
                 </div>
             @endif
         </div>
-
-        {{-- Botón Flecha Izquierda --}}
-        {{-- <button class="featured-carousel-btn featured-carousel-btn-left" style="color: {{ $accentColor }}; background: {{ $componentsBg }};" onclick="document.getElementById('featuredGroupsCarousel').scrollBy({left: -350, behavior: 'smooth'})">
-            <i class="fas fa-chevron-left"></i>
-        </button> --}}
-
-        {{-- Botón Flecha Derecha --}}
-        {{-- <button class="featured-carousel-btn featured-carousel-btn-right" style="color: {{ $accentColor }}; background: {{ $componentsBg }};" onclick="document.getElementById('featuredGroupsCarousel').scrollBy({left: 350, behavior: 'smooth'})">
-            <i class="fas fa-chevron-right"></i>
-        </button> --}}
     </div>
 
-    {{-- Indicadores de navegación --}}
-    <div style="display: flex; justify-content: center; gap: 8px; margin-top: 16px;">
-        @php $cardCount = ($group ? 1 : 0) + ($quizGroup ? 1 : 0); @endphp
-        @for($i = 0; $i < $cardCount; $i++)
-            <button class="featured-group-indicator" style="width: 8px; height: 8px; border-radius: 50%; background: {{ $borderColor }}; border: none; cursor: pointer; transition: all 0.3s ease;" data-index="{{ $i }}"></button>
-        @endfor
-    </div>
+    {{-- Indicadores: solo si hay mas de una tarjeta --}}
+    @php $cardCount = ($group ? 1 : 0) + ($quizGroup ? 1 : 0); @endphp
+    @if($cardCount > 1)
+        <div class="featured-carousel-indicators" style="--indicator-idle: {{ $borderColor }}; --indicator-active: {{ $badgeBg }};">
+            @for($i = 0; $i < $cardCount; $i++)
+                <button
+                    type="button"
+                    class="featured-group-indicator {{ $i === 0 ? 'is-active' : '' }}"
+                    data-index="{{ $i }}"
+                    aria-label="{{ $i + 1 }} / {{ $cardCount }}"
+                    @if($i === 0) aria-current="true" @endif
+                ></button>
+            @endfor
+        </div>
+    @endif
 </div>
 
 <style>
@@ -147,8 +106,11 @@
         overflow-y: hidden;
         display: flex;
         gap: 16px;
-        padding: 0 4px 16px 4px;
+        width: 100%;
+        padding: 0 0 12px;
         scroll-behavior: smooth;
+        scroll-snap-type: x mandatory;
+        overscroll-behavior-x: contain;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
         -ms-overflow-style: none;
@@ -158,93 +120,202 @@
         display: none;
     }
 
-    .featured-carousel-card {
-        flex: 0 0 auto;
-        padding: 20px;
-        border: 1px solid;
-        border-radius: 16px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    /* Una tarjeta por vista: cada slide mide el 100% del carrusel */
+    .featured-public-group-mount,
+    .featured-carousel-slide {
+        flex: 0 0 100%;
+        width: 100%;
+        scroll-snap-align: center;
+        scroll-snap-stop: always;
     }
 
-    .featured-carousel-btn {
-        position: absolute;
-        top: 30%;
-        transform: translateY(-50%);
-        z-index: 10;
-        border-radius: 50%;
-        width: 40px;
-        height: 40px;
-        border: none;
-        cursor: pointer;
+    .featured-quiz-card {
+        box-sizing: border-box;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        font-size: 18px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-        transition: all 0.3s ease;
+        gap: 12px;
+        max-width: 560px;
+        min-height: 200px;
+        margin: 0 16px;
+        padding: 16px;
+        color: var(--quiz-card-text);
+        background: var(--quiz-card-bg);
+        border: 1px solid var(--quiz-card-border);
+        border-radius: 16px;
+        box-shadow: 0 4px 12px rgb(0 222 176 / 8%);
+        text-align: center;
+        text-decoration: none;
+        transition: box-shadow 0.3s ease, transform 0.3s ease;
     }
 
-    .featured-carousel-btn:hover {
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    @media (min-width: 592px) {
+        .featured-quiz-card {
+            width: calc(100% - 32px);
+            margin: 0 auto;
+        }
     }
 
-    .featured-carousel-btn-left {
-        left: 0;
+    .featured-quiz-card:hover {
+        box-shadow: 0 8px 24px rgb(0 222 176 / 15%);
+        transform: translateY(-2px);
     }
 
-    .featured-carousel-btn-right {
-        right: 0;
+    .featured-quiz-card:focus-visible {
+        outline: 3px solid #00deb0;
+        outline-offset: 3px;
+    }
+
+    .featured-quiz-card__badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 16px;
+        color: #fff;
+        background: #8b5cf6;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+    }
+
+    .featured-quiz-card__name {
+        max-width: 100%;
+        margin: 0;
+        overflow: hidden;
+        color: var(--quiz-card-text);
+        font-size: 16px;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .featured-quiz-card__meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--quiz-card-muted);
+        font-size: 13px;
+    }
+
+    .featured-quiz-card__meta i {
+        color: #8b5cf6;
+    }
+
+    .featured-quiz-card__meta strong {
+        color: var(--quiz-card-text);
+    }
+
+    .featured-quiz-card__description {
+        max-width: 260px;
+        color: var(--quiz-card-muted);
+        font-style: italic;
+    }
+
+    .featured-carousel-indicators {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 4px;
+    }
+
+    .featured-group-indicator {
+        width: 8px;
+        height: 8px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: var(--indicator-idle);
+        cursor: pointer;
+        transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .featured-group-indicator.is-active {
+        width: 20px;
+        background: var(--indicator-active);
+    }
+
+    .featured-group-indicator:focus-visible {
+        outline: 2px solid #00deb0;
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .featured-carousel-wrapper {
+            scroll-behavior: auto;
+        }
+
+        .featured-quiz-card,
+        .featured-group-indicator {
+            transition: none;
+        }
+
+        .featured-quiz-card:hover {
+            transform: none;
+        }
     }
 </style>
 
+@if($cardCount > 1)
 <script>
-    window.joinPublicGroup = function(groupId, groupCode = null) {
-        const isAlreadyMember = document.querySelector(`button[onclick*="joinPublicGroup(${groupId})"]`)?.textContent.includes('{{ __('views.groups.already_member') }}');
-
-        if (isAlreadyMember) {
-            window.location.href = '/groups/' + groupId;
-            return;
-        }
-
-
-        window.location.href = '/groups/invite/' + groupCode;
-
-    };
-
-    // Actualizar indicadores al hacer scroll
-    document.addEventListener('DOMContentLoaded', function() {
+    // Indicador del carrusel: calcula la tarjeta activa con el ancho y la posicion reales de cada slide
+    document.addEventListener('DOMContentLoaded', function () {
         const carousel = document.getElementById('featuredGroupsCarousel');
         if (!carousel) return;
 
-        const updateIndicators = () => {
-            const scrollPosition = carousel.scrollLeft;
-            const cardWidth = 310; // min-width de las tarjetas
-            const activeIndex = Math.round(scrollPosition / (cardWidth + 16)); // 16px es el espacio entre cards
+        const indicators = Array.from(document.querySelectorAll('.featured-group-indicator'));
+        const slides = () => Array.from(carousel.children);
+        const slideLeft = (slide) => slide.offsetLeft - carousel.offsetLeft;
 
-            document.querySelectorAll('.featured-group-indicator').forEach((indicator, index) => {
-                if (index === activeIndex) {
-                    indicator.style.width = '8px';
-                    indicator.style.background = '{{ $badgeBg }}';
+        const activeIndex = () => {
+            const items = slides();
+            let best = 0;
+            let bestDistance = Infinity;
+            items.forEach((slide, index) => {
+                const distance = Math.abs(slideLeft(slide) - carousel.scrollLeft);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = index;
+                }
+            });
+            return best;
+        };
+
+        const updateIndicators = () => {
+            const current = activeIndex();
+            indicators.forEach((indicator, index) => {
+                const isActive = index === current;
+                indicator.classList.toggle('is-active', isActive);
+                if (isActive) {
+                    indicator.setAttribute('aria-current', 'true');
                 } else {
-                    indicator.style.width = '8px';
-                    indicator.style.background = 'rgba(0, 222, 176, 0.3)';
+                    indicator.removeAttribute('aria-current');
                 }
             });
         };
 
-        carousel.addEventListener('scroll', updateIndicators);
-        updateIndicators();
+        let frame = null;
+        carousel.addEventListener('scroll', () => {
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = null;
+                updateIndicators();
+            });
+        }, { passive: true });
+        window.addEventListener('resize', updateIndicators);
 
-        // Click en indicadores
-        document.querySelectorAll('.featured-group-indicator').forEach((indicator, index) => {
+        indicators.forEach((indicator, index) => {
             indicator.addEventListener('click', () => {
-                const cardWidth = 310;
-                carousel.scrollTo({
-                    left: index * (cardWidth + 16),
-                    behavior: 'smooth'
-                });
+                const slide = slides()[index];
+                if (!slide) return;
+                carousel.scrollTo({ left: slideLeft(slide), behavior: 'smooth' });
             });
         });
+
+        updateIndicators();
     });
 </script>
+@endif
 @endif

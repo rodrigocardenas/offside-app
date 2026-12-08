@@ -24,6 +24,7 @@
 
 <div class="snap-center flex-none w-full rounded-2xl p-5 border shadow-sm text-center" id="question{{ $socialQuestion->id }}"
      style="background: {{ $componentsBackground }}; border-color: {{ $borderColor }}; min-width: 300px;">
+    <span id="question-{{ $socialQuestion->id }}" class="question-anchor" aria-hidden="true"></span>
     <div class="text-center mb-5">
         <div class="inline-block px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider mb-3"
              style="background: {{ $accentColor }}; color: #000;">

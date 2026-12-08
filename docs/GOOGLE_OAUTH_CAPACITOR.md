@@ -1,5 +1,7 @@
 # 🔐 Google OAuth - Solución para Capacitor/Android
 
+> **Estado:** esta guía describe una implementación anterior y no coincide con el runtime actual. El servicio activo es `resources/js/google-oauth-service.ts` y usa `@capacitor/browser` más `fetch`; no instales `@capacitor-community/http` ni copies estos ejemplos sin revisar primero el flujo vigente.
+
 ## ⚠️ Problema Identificado
 
 En Android/Capacitor:

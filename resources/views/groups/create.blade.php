@@ -31,6 +31,7 @@
                 <form method="POST" action="{{ route('groups.store') }}" id="createGroupForm" style="display: flex; flex-direction: column; gap: 20px;">
                     @csrf
                     <input type="hidden" name="form_submitted" value="1">
+                    <input type="hidden" name="onboarding_flow" value="{{ request('onboarding') === 'invite' ? 'invite' : '' }}">
 
                     <div>
                         <label for="name" style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 8px;">{{ __('views.groups.group_name_label') }}</label>
@@ -43,24 +44,28 @@
                             <p style="margin-top: 6px; font-size: 13px; color: #ef4444;">{{ $message }}</p>
                         @enderror
                     </div>
-                    {{-- category --}}
+                    {{-- category: por ahora todos los grupos de usuarios son "oficial" (T30). Solo los admins eligen tipo (oficial, publico, quiz). --}}
+                    @if($isAdmin)
                     <div>
                         <label for="category" style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 8px;">{{ __('views.groups.category_label') }}</label>
                         <select id="category" name="category" required
                             style="width: 100%; background: {{ $inputBg }}; border: 1px solid {{ $borderColor }}; border-radius: 8px; padding: 12px 16px; color: {{ $textPrimary }}; font-size: 14px; transition: all 0.3s ease; cursor: pointer;"
                             onfocus="this.style.borderColor='{{ $accentColor }}'; this.style.boxShadow='0 0 0 3px rgba(0, 222, 176, 0.1)'"
                             onblur="this.style.borderColor='{{ $borderColor }}'; this.style.boxShadow='none'">
-                            <option value="official">{{ __('views.groups.category_official') }}</option>
-                            <option value="amateur">{{ __('views.groups.category_amateur') }}</option>
-                            @if($isAdmin)
-                                <option value="public">{{ __('views.groups.public') }} (Admin)</option>
-                                <option value="quiz">Quiz (Admin)</option>
-                            @endif
+                            <option value="official" {{ old('category', request('category')) === 'official' ? 'selected' : '' }}>{{ __('views.groups.category_official') }}</option>
+                            <option value="public" {{ old('category', request('category')) === 'public' ? 'selected' : '' }}>{{ __('views.groups.public') }} (Admin)</option>
+                            <option value="quiz" {{ old('category', request('category')) === 'quiz' ? 'selected' : '' }}>Quiz (Admin)</option>
                         </select>
                         @error('category')
                             <p style="margin-top: 6px; font-size: 13px; color: #ef4444;">{{ $message }}</p>
                         @enderror
                     </div>
+                    @else
+                    <input type="hidden" name="category" value="official">
+                    @error('category')
+                        <p style="margin-top: 6px; font-size: 13px; color: #ef4444;">{{ $message }}</p>
+                    @enderror
+                    @endif
 
                     {{-- Fecha de expiración (solo para admins con categoría public) --}}
                     @if($isAdmin)
@@ -100,23 +105,25 @@
                     </div>
                     @endif
 
-                    {{-- <div>
+                    @if($isAdmin)
+                    <div id="competitionField" style="display: none;">
                         <label for="competition_id" style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 8px;">{{ __('views.groups.competition_label') }}</label>
-                        <select id="competition_id" name="competition_id" required
+                        <select id="competition_id" name="competition_id"
                             style="width: 100%; background: {{ $inputBg }}; border: 1px solid {{ $borderColor }}; border-radius: 8px; padding: 12px 16px; color: {{ $textPrimary }}; font-size: 14px; transition: all 0.3s ease; cursor: pointer;"
                             onfocus="this.style.borderColor='{{ $accentColor }}'; this.style.boxShadow='0 0 0 3px rgba(0, 222, 176, 0.1)'"
                             onblur="this.style.borderColor='{{ $borderColor }}'; this.style.boxShadow='none'">
                             <option value="">{{ __('views.groups.select_competition') }}</option>
                             @foreach($competitions as $competition)
                                 <option value="{{ $competition->id }}" {{ old('competition_id') == $competition->id ? 'selected' : '' }}>
-                                    {{ $competition->name }} ({{ $competition->type }})
+                                    {{ $competition->name }}
                                 </option>
                             @endforeach
                         </select>
                         @error('competition_id')
                             <p style="margin-top: 6px; font-size: 13px; color: #ef4444;">{{ $message }}</p>
                         @enderror
-                    </div> --}}
+                    </div>
+                    @endif
                     {{-- recompensa o penalización --}}
                     <div>
                         <label for="reward_or_penalty" style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 8px;">{{ __('views.groups.reward_penalty_label') }}</label>
@@ -172,8 +179,18 @@
                         const categorySelect = document.getElementById('category');
                         const expirationField = document.getElementById('expirationField');
                         const expiresAtInput = document.getElementById('expires_at');
+                        const competitionField = document.getElementById('competitionField');
 
                         function toggleExpirationField() {
+                            // Sin selector (usuarios no admin, categoria fija "official"): nada que mostrar u ocultar
+                            if (!categorySelect) {
+                                return;
+                            }
+
+                            if (competitionField) {
+                                competitionField.style.display = categorySelect.value === 'public' ? 'block' : 'none';
+                            }
+
                             // Mostrar expiración para public Y quiz
                             if (categorySelect.value === 'public' || categorySelect.value === 'quiz') {
                                 if (expirationField) {
@@ -205,7 +222,9 @@
                             }
                         }
 
-                        categorySelect.addEventListener('change', toggleExpirationField);
+                        if (categorySelect) {
+                            categorySelect.addEventListener('change', toggleExpirationField);
+                        }
                         toggleExpirationField();
 
                         // Sistema de preguntas dinámicas para Quiz

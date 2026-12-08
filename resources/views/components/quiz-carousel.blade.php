@@ -25,6 +25,7 @@
                 @endphp
                 <!-- Quiz Question Card (Slider Format) -->
                 <div class="snap-center flex-none w-full rounded-2xl p-5 border shadow-sm" id="question{{ $question->id }}" style="background: {{ $componentsBackground }}; border-color: {{ $borderColor }}; border-width: 1px; min-width: 300px;">
+    <span id="question-{{ $question->id }}" class="question-anchor" aria-hidden="true"></span>
 
                     <!-- Question Header -->
                     <div class="text-center mb-5">

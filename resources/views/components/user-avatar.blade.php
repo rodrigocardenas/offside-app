@@ -21,6 +21,18 @@
     
     $defaultImgClass = $sizeMap[$size] ?? $sizeMap['small'];
     $finalImgClass = $imgClass ?: ($defaultImgClass . ' rounded-full object-cover');
+
+    // Fallback de iniciales: .avatar-initials lleva el estilo (resources/css/components.css).
+    // Las clases de tamano por defecto no se aplican para que no pisen --avatar-size;
+    // un imgClass personalizado (p. ej. profile-avatar) si se conserva.
+    $initialsSizeMap = [
+        'small' => '40px',
+        'medium' => '64px',
+        'large' => '96px',
+    ];
+    $initialsSize = $initialsSizeMap[$size] ?? $initialsSizeMap['small'];
+    $initialsClass = $imgClass === 'w-10 h-10 rounded-full object-cover' ? '' : $imgClass;
+    $initial = mb_strtoupper(mb_substr(trim((string) $user->name), 0, 1, 'UTF-8'), 'UTF-8') ?: '?';
 @endphp
 
 @if($href)
@@ -34,8 +46,8 @@
                 loading="lazy"
             >
         @else
-            <div class="{{ $finalImgClass }} bg-gradient-to-br from-teal-400 to-teal-500 flex items-center justify-center text-white font-semibold text-lg">
-                {{ substr($user->name, 0, 1) }}
+            <div class="avatar-initials {{ $initialsClass }}" style="--avatar-size: {{ $initialsSize }};" role="img" aria-label="{{ $user->name }}">
+                {{ $initial }}
             </div>
         @endif
         
@@ -54,8 +66,8 @@
                 loading="lazy"
             >
         @else
-            <div class="{{ $finalImgClass }} bg-gradient-to-br from-teal-400 to-teal-500 flex items-center justify-center text-white font-semibold text-lg">
-                {{ substr($user->name, 0, 1) }}
+            <div class="avatar-initials {{ $initialsClass }}" style="--avatar-size: {{ $initialsSize }};" role="img" aria-label="{{ $user->name }}">
+                {{ $initial }}
             </div>
         @endif
         

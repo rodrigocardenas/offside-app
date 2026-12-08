@@ -26,8 +26,9 @@
             <img src="@yield('navigation-logo')" style="width: 32px; height: 32px; border-radius: 50%; background-color: white; object-fit: cover;"/>
         </div>
     @elseif(View::hasSection('navigation-title'))
-        <div style="position: sticky; font-size: 1rem; font-weight: 600; color: {{ $headerTitleColor }}; display: flex; align-items: center; gap: 12px;">
-            @yield('navigation-title', 'Offside Club')
+        {{-- Una sola linea con ellipsis: ocupa el hueco entre logo y avatar sin solaparse (T35) --}}
+        <div class="header-title" style="color: {{ $headerTitleColor }};">
+            <span class="header-title__text" title="@yield('navigation-title', 'Offside Club')">@yield('navigation-title', 'Offside Club')</span>
             @if(View::hasSection('navigation-actions'))
                 @yield('navigation-actions')
             @endif
@@ -37,7 +38,7 @@
     <!-- Profile Button Right -->
     <div class="header-profile-btn">
         <button
-            class="profile-btn"
+            class="profile-btn {{ $isDarkHeader ? 'profile-btn--dark' : '' }}"
             title="{{ __('views.profile.title') }}"
             id="user-menu"
             onclick="document.querySelector('.profile-dropdown').classList.toggle('hidden')"

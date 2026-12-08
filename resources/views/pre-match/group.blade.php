@@ -2,11 +2,14 @@
     :logo-url="asset('images/logo_alone.png')"
     alt-text="Offside Club"
 >
-    @section('navigation-title', $group->name . ' - Pre Matches')
+    {{-- El cuerpo ya titula "Pre Match Challenges"; el header da el contexto del grupo (truncado con ellipsis) --}}
+    @section('navigation-title', $group->name)
 
     @php
         $themeMode = auth()->user()->theme_mode ?? 'light';
         $isDark = $themeMode === 'dark';
+        // C4: solo quien puede crear desafios ve los botones de crear
+        $canCreatePreMatch = $group->canCreatePreMatch(auth()->user());
 
         // Colores dinámicos
         $bgPrimary = $isDark ? '#0a2e2c' : '#f5f5f5';
@@ -133,6 +136,7 @@
             @empty
                 <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; color: {{ $textSecondary }};">
                     <p style="font-size: 18px; margin: 0 0 16px 0;">📭 No hay desafíos creados aún</p>
+                    @if ($canCreatePreMatch)
                     <button onclick="openCreatePreMatchModal({{ $group->id }})"
                             style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: none; border-radius: 8px; background: linear-gradient(135deg, {{ $redAccent }}, #ff8787); color: #fff; font-weight: 700; cursor: pointer; transition: transform 0.2s ease; text-decoration: none;"
                             onmouseover="this.style.transform='translateY(-2px)'"
@@ -140,6 +144,7 @@
                         <i class="fas fa-fire"></i>
                         ➕ Crear Primer Desafío
                     </button>
+                    @endif
                 </div>
             @endforelse
         </div>
@@ -186,7 +191,20 @@
     </div>
 
     <!-- Create Pre Match Modal -->
-    <x-modals.create-pre-match-modal :isDark="$isDark" />
+    @if ($canCreatePreMatch)
+        {{-- Mismos colores que en groups/show: el componente no hereda las variables de la vista (T34) --}}
+        <x-modals.create-pre-match-modal
+            :isDark="$isDark"
+            :bgPrimary="$bgPrimary"
+            :bgSecondary="$bgSecondary"
+            :bgTertiary="$bgTertiary"
+            :textPrimary="$textPrimary"
+            :textSecondary="$textSecondary"
+            :borderColor="$borderColor"
+            :accentColor="$accentColor"
+            :accentDark="$accentDark"
+        />
+    @endif
 
     <script>
         let allPreMatches = @json($preMatches);

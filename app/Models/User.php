@@ -3,13 +3,13 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Facades\CloudflareImages;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Support\Facades\Storage;
-use App\Facades\CloudflareImages;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
@@ -62,11 +62,15 @@ class User extends Authenticatable
         'password' => 'hashed',
         'is_admin' => 'boolean',
         'notification_preferences' => 'array',
+        'onboarding_step' => 'integer',
+        'onboarding_completed_at' => 'datetime',
+        'onboarding_dismissed_at' => 'datetime',
     ];
 
     public function isNotificationEnabled(string $type): bool
     {
         $preferences = $this->notification_preferences ?? [];
+
         return $preferences[$type] ?? true;
     }
 
@@ -74,8 +78,7 @@ class User extends Authenticatable
      * Get the user's avatar URL.
      * Supports both Cloudflare Images and local storage.
      *
-     * @param string $size Size preset: small, medium (default is small)
-     * @return string
+     * @param  string  $size  Size preset: small, medium (default is small)
      */
     public function getAvatarUrl(string $size = 'small'): string
     {
@@ -97,13 +100,13 @@ class User extends Authenticatable
 
         // Fallback to local storage
         if ($this->avatar) {
-            if (Storage::disk('public')->exists('avatars/' . $this->avatar)) {
-                return asset('storage/avatars/' . $this->avatar);
+            if (Storage::disk('public')->exists('avatars/'.$this->avatar)) {
+                return asset('storage/avatars/'.$this->avatar);
             }
 
-            $directPath = storage_path('app/public/avatars/' . $this->avatar);
+            $directPath = storage_path('app/public/avatars/'.$this->avatar);
             if (file_exists($directPath)) {
-                return asset('storage/avatars/' . $this->avatar);
+                return asset('storage/avatars/'.$this->avatar);
             }
 
             // Clean up if file doesn't exist
@@ -112,13 +115,12 @@ class User extends Authenticatable
 
         // Default avatar
         $name = urlencode($this->name);
+
         return "https://ui-avatars.com/api/?name={$name}&background=random";
     }
 
     /**
      * Get responsive srcset for avatar (Cloudflare only)
-     *
-     * @return string
      */
     public function getAvatarSrcset(): string
     {
@@ -132,6 +134,7 @@ class User extends Authenticatable
                 return '';
             }
         }
+
         return '';
     }
 
@@ -186,7 +189,7 @@ class User extends Authenticatable
             // Generar un ID único de 4 caracteres alfanuméricos
             do {
                 $uniqueId = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 4));
-                $fullUniqueId = $user->name . '_' . $uniqueId;
+                $fullUniqueId = $user->name.'_'.$uniqueId;
             } while (static::where('unique_id', $fullUniqueId)->exists());
 
             $user->unique_id = $fullUniqueId;

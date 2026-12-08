@@ -26,7 +26,103 @@
     $nowUser = now()->setTimezone($userTimezone);
 @endphp
 
-<div class="mt-1">
+@php
+    $predictiveQuestions = $matchQuestions->where('type', 'predictive');
+    $predictiveCount = $predictiveQuestions->count();
+    $hasEnoughMembers = $group->users->count() >= 2;
+    $themeColorsData = compact('isDark', 'bgPrimary', 'bgSecondary', 'bgTertiary', 'textPrimary', 'textSecondary', 'borderColor', 'accentColor', 'accentDark', 'componentsBackground', 'buttonBgHover');
+    // Diapositiva extra: pregunta social (grupo privado con >= 2 miembros) o invitacion a sumar miembros
+    $hasSocialSlide = $hasEnoughMembers && !$group->isPublic() && ($socialQuestion ?? false);
+    $hasInviteSlide = !$hasEnoughMembers && !$group->isPublic();
+    $hasExtraSlide = $hasSocialSlide || $hasInviteSlide;
+    // El carrusel solo existe si hay preguntas. Con 0 preguntas antes se montaba un carrusel con
+    // el aviso vacio + la diapositiva de invitacion (grupos de 1 miembro): la fila tomaba la altura
+    // de esa diapositiva y quedaba un hueco alto con flechas. Ver T24.
+    $slideCount = $predictiveCount > 0 ? $predictiveCount + ($hasExtraSlide ? 1 : 0) : 0;
+@endphp
+
+@if($predictiveCount === 0)
+    {{-- 0 preguntas: aviso compacto, sin carrusel, flechas, indicadores ni hueco --}}
+    <div class="mt-1">
+        <div class="questions-empty {{ $isDark ? 'questions-empty--dark' : '' }}">
+            <span class="questions-empty__icon" aria-hidden="true"><i class="fas fa-inbox"></i></span>
+            <p class="questions-empty__text">{{ __('views.groups.no_available_questions') }}</p>
+        </div>
+
+        {{-- Si hay una pregunta social real, se muestra suelta debajo (la invitacion a sumar miembros se omite sin preguntas) --}}
+        @if($hasSocialSlide)
+            <div class="questions-standalone">
+                <x-groups.group-social-question :social-question="$socialQuestion" :user-answers="$userAnswers" :theme-colors="$themeColorsData" />
+            </div>
+        @endif
+    </div>
+@else
+@php
+    // Isla Vue (contrato C5). Datos que el GET no trae y la tarjeta necesita: reacciones y competicion.
+    $groupQuestionsExtras = $predictiveQuestions->mapWithKeys(function ($question) {
+        $reactions = isset($question->templateQuestion) ? $question->templateQuestion->userReactions->where('id', auth()->id()) : collect();
+
+        return [(string) $question->id => [
+            'template_question_id' => $question->template_question_id,
+            'liked' => $reactions->where('pivot.reaction', 'like')->isNotEmpty(),
+            'disliked' => $reactions->where('pivot.reaction', 'dislike')->isNotEmpty(),
+            'competition' => $question->football_match?->competition_name,
+        ]];
+    });
+    $groupQuestionsI18n = [
+        'prediction_of_the_day' => __('views.groups.prediction_of_the_day'),
+        'matchday' => __('views.groups.matchday'),
+        'question_disabled' => __('views.groups.question_disabled'),
+        'match_finished' => __('views.groups.match_finished'),
+        'no_questions' => __('views.groups.no_available_questions'),
+        'points_suffix' => __('views.group_questions.points_suffix'),
+        'closed' => __('views.group_questions.closed'),
+        'closes_in' => __('views.group_questions.closes_in'),
+        'time_up' => __('views.group_questions.time_up'),
+        'saving' => __('views.group_questions.saving'),
+        'saved' => __('views.group_questions.saved'),
+        'your_answer' => __('views.group_questions.your_answer'),
+        'correct_answer' => __('views.group_questions.correct_answer'),
+        'votes_pct' => __('views.group_questions.votes_pct'),
+        'share' => __('views.group_questions.share'),
+        'like' => __('views.group_questions.like'),
+        'dislike' => __('views.group_questions.dislike'),
+        'previous' => __('views.group_questions.previous'),
+        'next' => __('views.group_questions.next'),
+        'carousel_label' => __('views.group_questions.carousel_label'),
+        'slide_label' => __('views.groups.carousel_slide'),
+        'go_to_slide' => __('views.group_questions.go_to_slide'),
+        'error_question_closed' => __('views.group_questions.error_question_closed'),
+        'error_already_answered' => __('views.group_questions.error_already_answered'),
+        'error_not_member' => __('views.group_questions.error_not_member'),
+        'error_invalid_option' => __('views.group_questions.error_invalid_option'),
+        'error_session_expired' => __('views.group_questions.error_session_expired'),
+        'error_network' => __('views.group_questions.error_network'),
+        'error_generic' => __('views.group_questions.error_generic'),
+        'reload' => __('views.group_questions.reload'),
+        'login' => __('views.group_questions.login'),
+        'retry' => __('views.group_questions.retry'),
+    ];
+    $groupQuestionsShareTemplate = ($group->is_world_cup ?? false)
+        ? route('wc.resultado', ['match' => '__MATCH__'])
+        : '';
+@endphp
+<div class="group-questions-mount"
+     data-group-questions
+     data-questions-url="{{ route('groups.questions.index', $group) }}"
+     data-answer-url-template="{{ url('/questions') }}/{id}/answer"
+     data-csrf-token="{{ csrf_token() }}"
+     data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+     data-timezone="{{ $userTimezone }}"
+     data-locale="{{ app()->getLocale() }}"
+     data-default-crest="{{ asset('images/default-crest.png') }}"
+     data-login-url="{{ route('login') }}"
+     data-share-url-template="{{ $groupQuestionsShareTemplate }}"
+     data-extras='@json($groupQuestionsExtras)'
+     data-i18n='@json($groupQuestionsI18n)'
+     data-theme='@json($themeColorsData)'>
+{{-- Fallback sin JS (o si falla la carga): el carrusel Blade de siempre. Vue lo retira al tener datos. --}}
+<div class="mt-1" data-gq-fallback>
     <!-- Título de Preguntas -->
     {{-- <div class="flex items-center gap-2 mb-6 px-4">
         <i class="fas fa-star" style="color: {{ $accentColor }};"></i>
@@ -37,7 +133,7 @@
     <div class="relative flex items-center">
         <!-- Carrusel -->
         <div class="overflow-x-auto hide-scrollbar snap-x snap-mandatory flex space-x-4 flex-1 px-1 pb-4" id="predictiveQuestionsCarousel">
-            @forelse($matchQuestions->where('type', 'predictive') as $question)
+            @foreach($predictiveQuestions as $question)
                 @php
                     $questionExpired = $question->available_until->setTimezone($userTimezone)->addHours(4) < $nowUser;
                     $shouldDim = $question->is_disabled || $questionExpired;
@@ -49,6 +145,7 @@
                 @endphp
                 <!-- Prediction Section (Similar to HTML design) -->
                 <div class="snap-center flex-none w-full rounded-2xl p-5 border shadow-sm" id="question{{ $question->id }}" style="background: {{ $componentsBackground }}; border-color: {{ ($question->is_featured ?? false) ? $accentColor : $borderColor }}; border-width: {{ ($question->is_featured ?? false) ? '2px' : '1px' }}; min-width: 300px; {{ $shouldDim ? 'opacity-60;' : '' }}">
+    <span id="question-{{ $question->id }}" class="question-anchor" aria-hidden="true"></span>
 
                 <!-- Prediction Header -->
                 <div class="text-center mb-5">
@@ -72,7 +169,7 @@
 
                 <!-- Match Info -->
                 @if($question->football_match)
-                    @if($question->templateQuestion->homeTeam)
+                    @if($question->templateQuestion?->homeTeam)
                         <div class="flex items-center justify-center gap-4 mb-5">
                             <div class="flex flex-col items-center gap-1">
                                 <img src="{{ (!empty($question->templateQuestion->homeTeam?->crest_url)) ? $question->templateQuestion->homeTeam->crest_url : asset('images/default-crest.png') }}" alt="{{ $question->templateQuestion->homeTeam->name }}" class="w-16 h-16 object-contain" title="{{ $question->templateQuestion->homeTeam?->name }}" onerror="this.src='{{ asset('images/default-crest.png') }}'">
@@ -280,21 +377,12 @@
                     </div>
                 </div>
             </div>
-        @empty
-            <div class="text-center py-12 px-4" style="color: {{ $textSecondary }};">
-                <i class="fas fa-inbox text-4xl mb-3" style="color: {{ $borderColor }};"></i>
-                <p class="text-sm">{{ __('views.groups.no_available_questions') }}</p>
-            </div>
-        @endforelse
+        @endforeach
 
             <!-- Pregunta Social o Invitación de Miembros -->
-            @php
-                $hasEnoughMembers = $group->users->count() >= 2;
-                $themeColorsData = compact('isDark', 'bgPrimary', 'bgSecondary', 'bgTertiary', 'textPrimary', 'textSecondary', 'borderColor', 'accentColor', 'accentDark', 'componentsBackground', 'buttonBgHover');
-            @endphp
             @if($hasEnoughMembers && !$group->isPublic())
                 @if($socialQuestion ?? false)
-                    <div class="snap-center flex-none w-full" style="min-width: 300px;">
+                    <div class="snap-center flex-none w-full" style="min-width: 300px;" data-gq-extra-slide>
                         <x-groups.group-social-question :social-question="$socialQuestion" :user-answers="$userAnswers" :theme-colors="$themeColorsData" />
                     </div>
                 @endif
@@ -303,7 +391,7 @@
                 </span> --}}
             @else
                 <!-- Slide de Invitación para Agregar Miembros -->
-                <div class="snap-center flex-none w-full rounded-2xl p-5 border shadow-sm" style="background: {{ $componentsBackground }}; border-color: {{ $borderColor }}; min-width: 300px;">
+                <div data-gq-extra-slide class="snap-center flex-none w-full rounded-2xl p-5 border shadow-sm" style="background: {{ $componentsBackground }}; border-color: {{ $borderColor }}; min-width: 300px;">
                     <div class="text-center mb-5">
                         <div class="inline-block px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider mb-3" style="background: {{ $accentColor }}; color: #000;">
                             {{ __('views.groups.social_questions') }}
@@ -336,6 +424,7 @@
             @endif
         </div>
 
+        @if($slideCount > 1)
         <!-- Flecha Izquierda -->
         <button class="absolute left-0 z-10 rounded-full p-2 shadow-md hover:shadow-lg transition-all" style="background: {{ $bgTertiary }}; color: {{ $accentColor }}; top: 50%; transform: translateY(-50%);" onclick="document.getElementById('predictiveQuestionsCarousel').scrollBy({left: -300, behavior: 'smooth'})">
             <i class="fas fa-chevron-left text-lg"></i>
@@ -345,161 +434,20 @@
         <button class="absolute right-0 z-10 rounded-full p-2 shadow-md hover:shadow-lg transition-all" style="background: {{ $bgTertiary }}; color: {{ $accentColor }}; top: 50%; transform: translateY(-50%);" onclick="document.getElementById('predictiveQuestionsCarousel').scrollBy({left: 300, behavior: 'smooth'})">
             <i class="fas fa-chevron-right text-lg"></i>
         </button>
+        @endif
     </div>
 
-        <!-- Indicadores de navegación -->
+        <!-- Indicadores de navegación (uno por diapositiva, solo si hay mas de una) -->
+        @if($slideCount > 1)
         <div class="flex justify-center gap-1">
-            @foreach($matchQuestions as $index => $question)
-                <button class="w-2 h-2 rounded-full question-indicator transition-all" style="background: {{ $borderColor }};" data-index="{{ $index }}"></button>
-            @endforeach
-            <!-- Indicador para la pregunta social -->
-            <button class="w-2 h-2 rounded-full question-indicator transition-all" style="background: {{ $borderColor }};" data-index="{{ $matchQuestions->count() }}"></button>
+            @for($index = 0; $index < $slideCount; $index++)
+                <button type="button" class="w-2 h-2 rounded-full question-indicator transition-all" style="background: {{ $borderColor }};" data-index="{{ $index }}" aria-label="{{ $index + 1 }} / {{ $slideCount }}"></button>
+            @endfor
         </div>
+        @endif
     </div>
 </div>
+</div>{{-- /[data-group-questions] --}}
+@endif
 
-@once
-<!-- Invite Modal (shared with index) -->
-<div id="inviteModal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
-    <div style="background: {{ $shareModalBg }}; border: 1px solid {{ $shareModalBorder }}; border-radius: 16px; width: 100%; max-width: 420px; padding: 28px 24px; box-shadow: {{ $shareModalShadow }}; color: {{ $shareModalText }};">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;">
-            <h2 style="font-size: 24px; font-weight: 700; color: {{ $shareModalText }}; margin: 0;">{{ __('views.groups.share_group') }}</h2>
-            <button onclick="document.getElementById('inviteModal').style.display = 'none'" style="background: none; border: none; font-size: 24px; color: {{ $shareCloseColor }}; cursor: pointer; padding: 0; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 16px;">
-            <div>
-                <label for="inviteMessage" style="display: block; font-size: 14px; font-weight: 600; color: {{ $shareModalText }}; margin-bottom: 8px;">{{ __('views.groups.invitation_message') }}</label>
-                <textarea id="inviteMessage" rows="4" readonly
-                          style="width: 100%; background: {{ $shareTextareaBg }}; border: 1px solid {{ $shareModalBorder }}; border-radius: 8px; padding: 12px 16px; color: {{ $shareModalText }}; font-size: 14px; font-family: 'Courier New', monospace; resize: none; box-sizing: border-box;"></textarea>
-            </div>
-
-            <div style="display: flex; gap: 12px; margin-top: 8px;">
-                <button type="button" onclick="copyInviteText(this)"
-                        style="flex: 1; padding: 12px 16px; background: #17b796; border: none; border-radius: 8px; color: white; font-weight: 600; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px;"
-                        onmouseover="this.style.background='#00deb0'"
-                        onmouseout="this.style.background='#17b796'">
-                    <i class="fas fa-copy"></i>
-                    <span>{{ __('views.groups.copy') }}</span>
-                </button>
-                <button type="button" onclick="shareOnWhatsApp()"
-                        style="flex: 1; padding: 12px 16px; background: #25D366; border: none; border-radius: 8px; color: white; font-weight: 600; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px;"
-                        onmouseover="this.style.background='#20ba5a'"
-                        onmouseout="this.style.background='#25D366'">
-                    <i class="fab fa-whatsapp"></i>
-                    <span>{{ __('views.groups.whatsapp') }}</span>
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-    (function() {
-        if (window.__groupShareModalFromQuestionsInit) {
-            return;
-        }
-        window.__groupShareModalFromQuestionsInit = true;
-
-        function getInviteModal() {
-            return document.getElementById('inviteModal');
-        }
-
-        function getInviteMessageField() {
-            return document.getElementById('inviteMessage');
-        }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            const modal = getInviteModal();
-            if (!modal) {
-                return;
-            }
-            modal.addEventListener('click', function(e) {
-                if (e.target === modal) {
-                    modal.style.display = 'none';
-                }
-            });
-        });
-
-        window.showInviteModal = function(groupName, inviteUrl) {
-            const modal = getInviteModal();
-            const messageArea = getInviteMessageField();
-            if (!modal || !messageArea) {
-                return;
-            }
-            const message = `¡Únete al grupo "${groupName}" en Offside Club!\n\n${inviteUrl}\n\n¡Ven a competir con nosotros!`;
-            messageArea.value = message;
-            modal.style.display = 'flex';
-        };
-
-        window.copyInviteText = function(button) {
-            const messageArea = getInviteMessageField();
-            if (!messageArea) {
-                return;
-            }
-            const text = messageArea.value;
-
-            const onSuccess = () => showCopyFeedback(button);
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
-                    if (copyToClipboardFallback(text)) {
-                        onSuccess();
-                    }
-                });
-            } else {
-                if (copyToClipboardFallback(text)) {
-                    onSuccess();
-                }
-            }
-        };
-
-        window.shareOnWhatsApp = function() {
-            const messageArea = getInviteMessageField();
-            if (!messageArea) {
-                return;
-            }
-            const text = messageArea.value;
-            const encodedMessage = encodeURIComponent(text);
-            const whatsappUrl = `https://wa.me/?text=${encodedMessage}`;
-            window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-        };
-
-        function copyToClipboardFallback(text) {
-            try {
-                const textarea = document.createElement('textarea');
-                textarea.value = text;
-                textarea.style.position = 'fixed';
-                textarea.style.opacity = '0';
-                document.body.appendChild(textarea);
-                textarea.select();
-                document.execCommand('copy');
-                document.body.removeChild(textarea);
-                return true;
-            } catch (err) {
-                console.error('Error al copiar:', err);
-                return false;
-            }
-        }
-
-        function showCopyFeedback(button) {
-            if (!button) {
-                return;
-            }
-            const originalHtml = button.innerHTML;
-            const originalBg = button.style.background;
-            button.innerHTML = '<i class="fas fa-check"></i><span> ¡Copiado!</span>';
-            button.style.background = '#00c800';
-            button.disabled = true;
-
-            setTimeout(() => {
-                button.innerHTML = originalHtml;
-                button.style.background = originalBg || '#17b796';
-                button.disabled = false;
-            }, 2000);
-        }
-    })();
-</script>
-@endonce
+{{-- El modal de invitacion (#inviteModal / #inviteMessage / showInviteModal) vive solo en groups/show. --}}

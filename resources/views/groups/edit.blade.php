@@ -52,7 +52,7 @@
 
                     <!-- Cover Image Upload -->
                     <div>
-                        <label style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 12px;">{{ __('Imagen de Portada') }}</label>
+                        <label style="display: block; font-size: 14px; font-weight: 600; color: {{ $labelColor }}; margin-bottom: 12px;">{{ __('Fondo del grupo') }}</label>
 
                         <!-- Current Cover Image Display -->
                         @if ($group->getCoverImageUrl())
@@ -72,7 +72,7 @@
                         @endif
 
                         <!-- File Input (hidden, stays outside the visual zone) -->
-                        <input id="cover_image" type="file" name="cover_image" accept=".png,.jpg,.jpeg,.webp,.gif" style="display: none;">
+                        <input id="cover_image" type="file" name="cover_image" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" style="display: none;">
 
                         <!-- Visual Drop Zone -->
                         <div style="position: relative; border: 2px dashed {{ $borderColor }}; border-radius: 8px; padding: 24px; text-align: center; cursor: pointer; transition: all 0.3s ease; background: {{ $bgSecondary }};"

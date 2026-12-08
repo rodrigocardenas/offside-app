@@ -18,7 +18,8 @@
         "prod": "npm run build && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan optimize"
     },
     "devDependencies": {
-        "@capacitor/cli": "^7.4.5",
+        "@capacitor/cli": "^6.2.4",
+        "@vitejs/plugin-vue": "^6.1.1",
         "autoprefixer": "^10.4.17",
         "axios": "^1.6.4",
         "dotenv": "^16.4.5",
@@ -29,12 +30,11 @@
         "vite": "^7.3.1"
     },
     "dependencies": {
-        "@capacitor-community/http": "^1.4.1",
         "@capacitor-firebase/messaging": "^6.3.1",
         "@capacitor/android": "^6.1.4",
         "@capacitor/app": "^6.0.3",
         "@capacitor/app-launcher": "^6.0.4",
-        "@capacitor/browser": "^8.0.3",
+        "@capacitor/browser": "^6.0.6",
         "@capacitor/core": "^6.1.4",
         "@capacitor/device": "^6.0.3",
         "@capacitor/ios": "^6.1.4",
@@ -43,6 +43,7 @@
         "canvas": "^3.1.0",
         "firebase": "^11.9.0",
         "select2": "^4.1.0-rc.0",
-        "toastify-js": "^1.12.0"
+        "toastify-js": "^1.12.0",
+        "vue": "^3.5.47"
     }
 }

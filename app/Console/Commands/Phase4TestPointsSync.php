@@ -81,6 +81,8 @@ class Phase4TestPointsSync extends Command
             Group::find($this->testGroupId)->users()->attach($user->id, ['points' => 0]);
             $this->info("  OK - Usuario creado: {$user->name}");
         }
+        // groups.show decide el acceso con la lista de miembros cacheada (ver T33).
+        \Illuminate\Support\Facades\Cache::forget("group_{$this->testGroupId}_show_data");
 
         $match = FootballMatch::create([
             'external_id' => 'TEST_' . rand(10000, 99999),

@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="mobile-dark-theme">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0f3d3a">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @auth
     <meta name="user-id" content="{{ auth()->id() }}">
@@ -15,12 +16,9 @@
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
 
     <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    {{-- Font Awesome 6.7.2 llega con Vite (app.js importa su CSS); sin CDN 6.0.0 duplicado (T36) --}}
 
-    <!-- Component Styles -->
-    <link rel="stylesheet" href="{{ asset('css/components.css') }}">
-
-    @vite(['resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     @stack('styles')
 
@@ -129,27 +127,8 @@
             color: var(--dark-text-primary);
         }
 
-        .group-card {
-            background: var(--dark-bg-secondary);
-            border-color: var(--dark-border);
-        }
-
-        .group-card:hover {
-            border-color: var(--dark-accent);
-            box-shadow: 0 4px 8px rgba(0, 222, 176, 0.15);
-        }
-
-        .group-avatar {
-            background: var(--dark-accent);
-        }
-
-        .group-info h3 {
-            color: var(--dark-text-primary);
-        }
-
-        .group-stats {
-            color: #00deb0;
-        }
+        /* .group-card, .group-avatar, .group-info h3 y .group-stats tienen el mismo
+           look en claro y oscuro: sus estilos viven en resources/css/components.css */
 
         .bottom-menu {
             background: var(--dark-bg-secondary);

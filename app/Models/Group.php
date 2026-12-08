@@ -80,6 +80,21 @@ class Group extends Model
      * @param string $size Size preset: small, medium, large (default is medium)
      * @return string
      */
+    /**
+     * Background image for the group: its own cover, or the default background
+     * (same criterion as components/groups/group-card.blade.php).
+     */
+    public function coverBackgroundUrl(): string
+    {
+        $coverImageUrl = $this->getCoverImageUrl('large');
+
+        if ($coverImageUrl && ! str_contains($coverImageUrl, 'group-default-cover')) {
+            return $coverImageUrl;
+        }
+
+        return (require resource_path('views/components/groups/default-backgrounds.php'))((int) $this->id);
+    }
+
     public function getCoverImageUrl(string $size = 'medium'): string
     {
         // Try Cloudflare first if available and configured
@@ -207,7 +222,9 @@ class Group extends Model
     {
         return $this->users()
             ->select('users.*', 'group_user.points as total_points')
-            ->orderBy('group_user.points', 'desc');
+            ->orderBy('group_user.points', 'desc')
+            // Deterministic tie-break (GroupRankingPreviewService relies on it).
+            ->orderBy('users.id');
     }
 
     /**
@@ -228,6 +245,24 @@ class Group extends Model
     public function isPublic(): bool
     {
         return $this->category === 'public';
+    }
+
+    /**
+     * Contrato C4: en grupos publicos solo un admin de la app crea desafios Pre Match;
+     * en el resto, cualquier miembro (o admin).
+     */
+    public function canCreatePreMatch(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->is_admin) {
+            return true;
+        }
+
+        return ! $this->isPublic()
+            && $this->users()->where('users.id', $user->id)->exists();
     }
 
     /**
