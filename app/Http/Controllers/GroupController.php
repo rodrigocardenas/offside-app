@@ -845,9 +845,10 @@ class GroupController extends Controller
                 'code' => $request->code
             ]);
 
-            // Limpiar caché relacionada
+            // Limpiar caché relacionada (incluida la vista del grupo: su lista de miembros decide el acceso)
             Cache::forget('user_' . auth()->id() . '_groups');
             Cache::forget('groups_list');
+            Cache::forget("group_{$group->id}_show_data");
 
             if ($request->boolean('onboarding_continue')) {
                 return $this->continueOnboardingAfterJoin();
