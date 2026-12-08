@@ -70,6 +70,8 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->
 // Mobile OAuth Routes (para Capacitor - sin CSRF)
 Route::post('/api/auth/mobile/google-login', [MobileOAuthController::class, 'mobileGoogleLogin'])->name('api.mobile.google.login')->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class);
 Route::get('/api/auth/mobile/google-url', [MobileOAuthController::class, 'getGoogleAuthUrl'])->name('api.mobile.google.url');
+// La app canjea aqui, en su WebView, el token de un solo uso del login con Google
+Route::get('/auth/mobile/consume', [MobileOAuthController::class, 'consumeLoginToken'])->name('auth.mobile.consume')->middleware('throttle:20,1');
 
 Route::post('logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
 

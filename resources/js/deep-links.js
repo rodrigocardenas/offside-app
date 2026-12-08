@@ -4,6 +4,11 @@
  */
 
 import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
+
+// Tokens de login con Google ya canjeados (getLaunchUrl devuelve la misma URL
+// durante toda la vida de la app: no volver a canjearla en cada pagina)
+const CONSUMED_LOGIN_TOKENS_KEY = 'offside:google-login-consumed';
 
 class DeepLinksHandler {
     constructor() {
@@ -22,6 +27,12 @@ class DeepLinksHandler {
             App.addListener('appUrlOpen', (event) => {
                 this.handleDeepLink(event.url);
             });
+
+            // Arranque en frio: la app se abrio con el enlace (p. ej. vuelta del login con Google)
+            const launch = await App.getLaunchUrl();
+            if (launch?.url && launch.url.startsWith('offsideclub://auth/')) {
+                this.handleDeepLink(launch.url);
+            }
 
             console.log('[DeepLinks] Handler inicializado correctamente');
         } catch (error) {
@@ -46,6 +57,13 @@ class DeepLinksHandler {
             const pathname = parsedUrl.pathname;
 
             console.log('[DeepLinks] Host:', host, 'Path:', pathname);
+
+            // Vuelta del login con Google hecho en el navegador del sistema:
+            // offsideclub://auth/google?token=... -> canjear el token en este WebView
+            if (host === 'auth' && pathname.startsWith('/google')) {
+                this.consumeGoogleLogin(parsedUrl.searchParams.get('token'));
+                return;
+            }
 
             // Rutas soportadas
             if (host === 'group' || host === 'groups') {
@@ -89,6 +107,29 @@ class DeepLinksHandler {
         } catch (error) {
             console.error('[DeepLinks] Error procesando deep link:', error);
         }
+    }
+
+    /**
+     * Canjear el token de un solo uso del login con Google y cerrar el navegador
+     */
+    consumeGoogleLogin(token) {
+        if (!token) {
+            return;
+        }
+
+        let consumed = [];
+        try {
+            consumed = JSON.parse(localStorage.getItem(CONSUMED_LOGIN_TOKENS_KEY) || '[]');
+        } catch (e) {
+            consumed = [];
+        }
+        if (consumed.includes(token)) {
+            return;
+        }
+        localStorage.setItem(CONSUMED_LOGIN_TOKENS_KEY, JSON.stringify([...consumed, token].slice(-5)));
+
+        Browser.close().catch(() => {});
+        this.navigateTo(`/auth/mobile/consume?token=${encodeURIComponent(token)}`);
     }
 
     /**

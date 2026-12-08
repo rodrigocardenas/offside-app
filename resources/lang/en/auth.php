@@ -20,4 +20,8 @@ return [
     'app_description' => 'Your prediction app',
     'confirm_password_label' => 'Confirm password',
     'register_button' => 'Register',
+    'google_return_title' => 'Google sign-in complete',
+    'google_return_text' => 'Returning to Offside Club...',
+    'google_return_button' => 'Open the app',
+    'google_login_expired' => 'The Google sign-in has expired. Please try again.',
 ];

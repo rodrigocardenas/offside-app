@@ -55,7 +55,9 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [ ] Publicar una nueva build Android para el respaldo nativo de safe-area.
 - [x] iOS (App Store): login de Google y Tienda ocultos en iOS/iPadOS (detección temprana con Capacitor o UA); `/market` redirige a grupos en iOS.
 - [x] Seguridad de dependencias: npm de producción sin vulnerabilidades (Capacitor 6.2.4, parche crítico GHSA-rvm3); Composer de 148 avisos/21 paquetes a 28/2.
-- [ ] Migrar a Laravel 11/12 (27 avisos de laravel/framework) y subir kreait + firebase/php-jwt 7.
+- [x] Laravel 12.76 en producción (PR #18): `composer audit` sin avisos; kreait 7.24.1 + php-jwt 7.
+- [x] Seguridad del servidor: Telescope/Horizon solo admins y sin guardar cookies, `APP_ENV=production`, `debug-og.php` eliminado, storage sin 777, sistema actualizado, phpMyAdmin 5.2.3 con certificado de Cloudflare y contraseña extra.
+- [ ] Reiniciar el servidor (kernel nuevo) y acotar las reglas NOPASSWD de `/etc/sudoers.d/deploy`.
 - [ ] Nuevas builds Android e iOS (`npx cap sync`) para que el parche de Capacitor llegue a las apps.
 - [x] Fase 2.2 (primer slice): ranking del grupo como isla Vue con endpoint JSON (C7); ranking restringido a miembros.
 
