@@ -179,6 +179,7 @@ return [
         EventServiceProvider::class,
         RouteServiceProvider::class,
         TelescopeServiceProvider::class,
+        App\Providers\HorizonServiceProvider::class,
         WebPushServiceProvider::class,
     ])->toArray(),
 

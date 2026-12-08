@@ -198,7 +198,8 @@ return [
     'environments' => [
         'production' => [
             'supervisor-1' => [
-                'maxProcesses' => 10,
+                // Servidor con 2 CPU y ~1,9 GB de RAM (MySQL y Redis incluidos): no mas de 4
+                'maxProcesses' => 4,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
                 'tries' => 3,  // BUG #7 FIX: Allow job retries in production
