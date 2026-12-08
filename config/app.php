@@ -170,6 +170,7 @@ return [
         App\Providers\EventServiceProvider::class,
         App\Providers\RouteServiceProvider::class,
         App\Providers\TelescopeServiceProvider::class,
+        App\Providers\HorizonServiceProvider::class,
         NotificationChannels\WebPush\WebPushServiceProvider::class,
     ])->toArray(),
 
