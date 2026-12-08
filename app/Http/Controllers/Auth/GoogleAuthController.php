@@ -9,6 +9,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -89,18 +90,29 @@ class GoogleAuthController extends Controller
             return redirect('/login')->with('error', 'OAuth validation failed');
         }
 
+        $step = 'google_user';
+
         try {
             $googleUser = Socialite::driver('google')->stateless()->user();
+
+            $step = 'find_or_create_user';
+            $user = $accounts->findOrCreateUser($googleUser);
+
+            $step = 'render';
+            $appUrl = 'offsideclub://auth/google?token='.$accounts->issueLoginToken($user);
+
+            return response()->view('auth.return-to-app', ['appUrl' => $appUrl]);
         } catch (\Throwable $e) {
-            report($e);
+            // Registro en archivo propio: el canal de log por defecto puede ser externo
+            Log::build(['driver' => 'single', 'path' => storage_path('logs/oauth.log')])->error('Google mobile callback failed', [
+                'step' => $step,
+                'exception' => get_class($e),
+                'message' => mb_substr($e->getMessage(), 0, 500),
+                'at' => str_replace(base_path().DIRECTORY_SEPARATOR, '', $e->getFile()).':'.$e->getLine(),
+            ]);
 
-            return redirect('/login')->with('error', 'OAuth validation failed');
+            return redirect('/login')->with('error', __('auth.google_login_failed'));
         }
-
-        $user = $accounts->findOrCreateUser($googleUser);
-        $appUrl = 'offsideclub://auth/google?token='.$accounts->issueLoginToken($user);
-
-        return response()->view('auth.return-to-app', ['appUrl' => $appUrl]);
     }
 
     /**
