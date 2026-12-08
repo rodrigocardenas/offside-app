@@ -185,11 +185,6 @@ Route::middleware('auth:web')->group(function () {
     });
 });
 
-// Endpoint público para verificación
-Route::get('/debug/public-check', function () {
-    return response()->json(['status' => 'public_access_ok']);
-});
-
 // Endpoint protegido de debug con auth:web
 Route::middleware('auth:web')->get('/debug/protected-check', function (Request $request) {
     return response()->json([
