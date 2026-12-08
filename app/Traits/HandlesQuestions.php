@@ -264,12 +264,9 @@ trait HandlesQuestions
                 ->exists();
         });
 
-        // 4. Obtener plantillas predictivas
-        $plantillas = \App\Models\TemplateQuestion::where('type', 'predictive')
-            ->orderBy('is_featured', 'desc')
-            ->orderBy('id')
-            ->get();
-        $plantillaIndex = 0;
+        // 4. Rotacion de plantillas (T45): activas, la menos usada en el grupo, sin repetir
+        // en el mismo partido ni en el mismo lote.
+        $selector = app(\App\Services\PredictiveTemplateSelector::class)->startBatch($group);
 
         $nuevas = collect();
         // 5. Crear preguntas para partidos próximos sin pregunta
@@ -277,8 +274,11 @@ trait HandlesQuestions
         // por lo que la priorización ocurre naturalmente sin necesidad de lógica adicional
         foreach ($matchesSinPregunta as $match) {
             if ($faltantes <= 0) break;
-            $plantilla = $plantillas[$plantillaIndex % $plantillas->count()];
-            $plantillaIndex++;
+            $plantilla = $selector->pick($match);
+            if (!$plantilla) {
+                continue;
+            }
+            $selector->markUsed($plantilla);
             $pregunta = $this->createQuestionFromTemplate($plantilla, $match, $group);
             if ($pregunta) {
                 $nuevas->push($pregunta);

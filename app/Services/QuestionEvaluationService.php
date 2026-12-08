@@ -134,81 +134,34 @@ class QuestionEvaluationService
                 return [];
             }
 
-            // Determinar tipo de pregunta y evaluar
-            if ($this->isQuestionAbout($questionText, 'resultado|ganador|victoria|gana|ganará')) {
-                // ✅ Score-based: Siempre se puede verificar
-                $questionHandled = true;
-                $correctOptions = $this->evaluateWinner($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'primer gol|anotará.*primer')) {
-                // ✅ Event-based: Try deterministic evaluation first
-                $questionHandled = true;
-                $correctOptions = $this->evaluateFirstGoal($question, $match);
-            } elseif ($this->isGoalBeforeMinuteQuestion($questionText)) {
-                // ✅ Event-based: Try deterministic evaluation first
-                $threshold = $this->extractMinuteThreshold($questionText) ?? 15;
-                $questionHandled = true;
-                $correctOptions = $this->evaluateGoalBeforeMinute($question, $match, $threshold);
-            } elseif ($this->isQuestionAbout($questionText, 'ultimo gol|anotará.*último')) {
-                // ✅ Event-based
-                $questionHandled = true;
-                $correctOptions = $this->evaluateLastGoal($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'más.*faltas|faltas')) {
-                // ✅ Event-based
-                $questionHandled = true;
-                $correctOptions = $this->evaluateFouls($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'tarjetas amarillas|amarillas')) {
-                // ✅ Event-based
-                $questionHandled = true;
-                $correctOptions = $this->evaluateYellowCards($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'tarjetas rojas|rojas')) {
-                // ✅ Event-based
-                $questionHandled = true;
-                $correctOptions = $this->evaluateRedCards($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'autogol|auto gol')) {
-                // ✅ Event-based
-                $questionHandled = true;
-                $correctOptions = $this->evaluateOwnGoal($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'penal|penalty')) {
-                // ✅ Event-based
-                $questionHandled = true;
-                $correctOptions = $this->evaluatePenaltyGoal($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'tiro libre|free kick')) {
-                // ✅ Event-based
-                $questionHandled = true;
-                $correctOptions = $this->evaluateFreeKickGoal($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'córner|corner')) {
-                // ✅ Event-based
-                $questionHandled = true;
-                $correctOptions = $this->evaluateCornerGoal($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'últimos.*15|últimos.*quince|últimos.*minutos|late.*goal')) {
-                // ✅ Event-based: Gol en últimos 15 minutos
-                $questionHandled = true;
-                $correctOptions = $this->evaluateLateGoal($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'antes.*descanso|first.*half|primer.*tiempo|minuto.*45')) {
-                // ✅ Event-based: Gol antes del descanso
-                $questionHandled = true;
-                $correctOptions = $this->evaluateGoalBeforeHalftime($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'tiros.*arco|shots.*target|remates.*portería|tiro al arco')) {
-                // ✅ Statistics-based: Tiros al arco
-                $questionHandled = true;
-                $correctOptions = $this->evaluateShotsOnTarget($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'posesión|possession')) {
-                // ✅ Statistics-based: Posesión está en statistics, no requiere Gemini
-                $questionHandled = true;
-                $correctOptions = $this->evaluatePossession($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'ambos.*anotan|both.*score')) {
-                // ✅ Score-based: Siempre se puede verificar
-                $questionHandled = true;
-                $correctOptions = $this->evaluateBothScore($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'score.*exacto|exact|marcador')) {
-                // ✅ Score-based: Siempre se puede verificar
-                $questionHandled = true;
-                $correctOptions = $this->evaluateExactScore($question, $match);
-            } elseif ($this->isQuestionAbout($questionText, 'goles.*over|goles.*under|total.*goles|más.*goles|mas.*goles|menos.*goles')) {
-                // ✅ Score-based: Siempre se puede verificar
-                $questionHandled = true;
-                $correctOptions = $this->evaluateGoalsOverUnder($question, $match);
-            } else {
+            // Determinar tipo de pregunta y evaluar (el orden del enrutado esta en resolveEvaluator)
+            $evaluator = $this->resolveEvaluator($questionText);
+            $questionHandled = $evaluator !== self::EVALUATOR_UNKNOWN;
+
+            $correctOptions = match ($evaluator) {
+                'winner' => $this->evaluateWinner($question, $match),
+                'first_goal' => $this->evaluateFirstGoal($question, $match),
+                'late_goal' => $this->evaluateLateGoal($question, $match),
+                'goal_before_minute' => $this->evaluateGoalBeforeMinute($question, $match, $this->extractMinuteThreshold($questionText) ?? 15),
+                'last_goal' => $this->evaluateLastGoal($question, $match),
+                'fouls' => $this->evaluateFouls($question, $match),
+                'yellow_cards' => $this->evaluateYellowCards($question, $match),
+                'red_cards' => $this->evaluateRedCards($question, $match),
+                'own_goal' => $this->evaluateOwnGoal($question, $match),
+                'penalty_count' => $this->evaluatePenaltyCount($question, $match),
+                'penalty_goal' => $this->evaluatePenaltyGoal($question, $match),
+                'free_kick_goal' => $this->evaluateFreeKickGoal($question, $match),
+                'corner_goal' => $this->evaluateCornerGoal($question, $match),
+                'goal_before_halftime' => $this->evaluateGoalBeforeHalftime($question, $match),
+                'shots_on_target' => $this->evaluateShotsOnTarget($question, $match),
+                'possession' => $this->evaluatePossession($question, $match),
+                'both_score' => $this->evaluateBothScore($question, $match),
+                'exact_score' => $this->evaluateExactScore($question, $match),
+                'goals_over_under' => $this->evaluateGoalsOverUnder($question, $match),
+                default => [],
+            };
+
+            if (! $questionHandled) {
                 Log::warning('Unknown question type for evaluation', [
                     'question_id' => $question->id,
                     'question_text' => $question->title
@@ -252,6 +205,68 @@ class QuestionEvaluationService
             ]);
             return [];
         }
+    }
+
+    public const EVALUATOR_UNKNOWN = 'unknown';
+
+    /**
+     * Evaluadores que api-sports no puede resolver: sus events solo traen detail
+     * Normal Goal / Own Goal / Penalty / Missed Penalty (ni tiro libre ni corner).
+     */
+    public const UNVERIFIABLE_EVALUATORS = ['free_kick_goal', 'corner_goal', self::EVALUATOR_UNKNOWN];
+
+    /**
+     * Elige el evaluador para el texto de una pregunta (o plantilla). El ORDEN importa:
+     * - "ultimos 15 minutos" va antes que "gol antes del minuto X" (ambos llevan "15 minutos").
+     * - "cuantos goles de penal" (recuento) va antes que "penal" (que equipo marca de penal).
+     * - tiro libre / corner van antes que "penal" y que los genericos de goles.
+     */
+    public function resolveEvaluator(string $text): string
+    {
+        $text = mb_strtolower($text);
+
+        $routes = [
+            'winner' => fn () => $this->isQuestionAbout($text, 'resultado|ganador|victoria|gana|ganará'),
+            'first_goal' => fn () => $this->isQuestionAbout($text, 'primer gol|anotará.*primer'),
+            'late_goal' => fn () => $this->isQuestionAbout($text, 'últimos.*15|ultimos.*15|últimos.*quince|ultimos.*quince|últimos.*minutos|ultimos.*minutos|late.*goal'),
+            'goal_before_minute' => fn () => $this->isGoalBeforeMinuteQuestion($text),
+            'last_goal' => fn () => $this->isQuestionAbout($text, 'ultimo gol|último gol|anotará.*último'),
+            'fouls' => fn () => $this->isQuestionAbout($text, 'más.*faltas|faltas'),
+            'yellow_cards' => fn () => $this->isQuestionAbout($text, 'tarjetas amarillas|amarillas'),
+            'red_cards' => fn () => $this->isQuestionAbout($text, 'tarjetas rojas|rojas'),
+            'own_goal' => fn () => $this->isQuestionAbout($text, 'autogol|auto gol'),
+            'free_kick_goal' => fn () => $this->isQuestionAbout($text, 'tiro libre|free kick'),
+            'corner_goal' => fn () => $this->isQuestionAbout($text, 'córner|corner|tiro de esquina|saque de esquina'),
+            'penalty_count' => fn () => $this->isQuestionAbout($text, 'cuántos.*penal|cuantos.*penal|how many.*penalt'),
+            'penalty_goal' => fn () => $this->isQuestionAbout($text, 'penal|penalty'),
+            'goal_before_halftime' => fn () => $this->isQuestionAbout($text, 'antes.*descanso|first.*half|primer.*tiempo|minuto.*45'),
+            'shots_on_target' => fn () => $this->isQuestionAbout($text, 'tiros.*arco|shots.*target|remates.*portería|tiro al arco'),
+            'possession' => fn () => $this->isQuestionAbout($text, 'posesión|possession'),
+            'both_score' => fn () => $this->isQuestionAbout($text, 'ambos.*anotan|ambos.*marcan|both.*score'),
+            'exact_score' => fn () => $this->isQuestionAbout($text, 'score.*exacto|exact|marcador'),
+            'goals_over_under' => fn () => $this->isQuestionAbout($text, 'goles.*over|goles.*under|total.*goles|más.*goles|mas.*goles|menos.*goles'),
+        ];
+
+        foreach ($routes as $evaluator => $matches) {
+            if ($matches()) {
+                return $evaluator;
+            }
+        }
+
+        return self::EVALUATOR_UNKNOWN;
+    }
+
+    /**
+     * Verificable con datos de api-sports (score, events, statistics).
+     * Las preguntas de "jugador" reciben opciones genericas (Jugador Local 1...) y no se pueden resolver.
+     */
+    public function isVerifiableText(string $text): bool
+    {
+        if (str_contains(mb_strtolower($text), 'jugador')) {
+            return false;
+        }
+
+        return ! in_array($this->resolveEvaluator($text), self::UNVERIFIABLE_EVALUATORS, true);
     }
 
     /**
@@ -461,6 +476,12 @@ class QuestionEvaluationService
             return $correctOptionIds;
         }
 
+        // Opciones Sí/No ("¿Habrá al menos un gol en el primer tiempo?")
+        $binaryResult = $this->resolveBinaryQuestionOptions($question, true);
+        if (!empty($binaryResult)) {
+            return $binaryResult;
+        }
+
         // Hay gol antes del umbral - el event['team'] es el nombre del equipo (string)
         // Usar fuzzy matching para comparar contra opciones
         foreach ($question->options as $option) {
@@ -658,8 +679,8 @@ class QuestionEvaluationService
         $events = $this->parseEvents($match->events ?? [], $match);
 
         // event['team'] contiene el nombre del equipo (string), no HOME/AWAY
-        $homeOwnGoals = count(array_filter($events, fn($e) => $e['type'] === 'OWN_GOAL' && ($e['team'] ?? null) === $match->home_team));
-        $awayOwnGoals = count(array_filter($events, fn($e) => $e['type'] === 'OWN_GOAL' && ($e['team'] ?? null) === $match->away_team));
+        $homeOwnGoals = count(array_filter($events, fn($e) => $this->isOwnGoalEvent($e) && ($e['team'] ?? null) === $match->home_team));
+        $awayOwnGoals = count(array_filter($events, fn($e) => $this->isOwnGoalEvent($e) && ($e['team'] ?? null) === $match->away_team));
         $hasOwnGoal = $homeOwnGoals > 0 || $awayOwnGoals > 0;
 
         $binaryResult = $this->resolveBinaryQuestionOptions($question, $hasOwnGoal);
@@ -732,8 +753,8 @@ class QuestionEvaluationService
             $team = $event['team'] ?? null;
             $detail = strtolower($event['detail'] ?? '');
 
-            // ✅ AHORA BUSCAMOS EN 'detail'
-            if ($type === 'GOAL' && stripos($detail, 'penalty') !== false) {
+            // ✅ AHORA BUSCAMOS EN 'detail' (un "Missed Penalty" no es gol)
+            if ($type === 'GOAL' && stripos($detail, 'penalty') !== false && $this->isValidGoal($event)) {
                 $foundPenaltyData = true;
                 if ($team === $match->home_team) {
                     $homePenalty++;
@@ -802,6 +823,59 @@ class QuestionEvaluationService
         }
 
         return $correctOptionIds;
+    }
+
+    /**
+     * TIPO: CUANTOS GOLES DE PENAL (T45)
+     * Opciones numericas: "Ninguno"/"0", "1", "2", "2 o más", "Más de 1", "3+".
+     * Sin eventos no se verifica (BUG #8: lo corta evaluateQuestion antes).
+     */
+    private function evaluatePenaltyCount(Question $question, FootballMatch $match): array
+    {
+        $events = $this->parseEvents($match->events ?? [], $match);
+
+        $penaltyGoals = count(array_filter($events, fn ($event) => $this->isValidGoal($event)
+            && stripos((string) ($event['detail'] ?? ''), 'penalty') !== false));
+
+        $correctOptionIds = [];
+
+        foreach ($question->options as $option) {
+            if ($this->numericOptionMatches(mb_strtolower(trim($option->text)), $penaltyGoals)) {
+                $correctOptionIds[] = $option->id;
+            }
+        }
+
+        return $correctOptionIds;
+    }
+
+    /**
+     * ¿La opcion numerica incluye este valor? "ninguno"/"cero"/"0", "N", "N o más", "más de N", "N+", "menos de N".
+     */
+    private function numericOptionMatches(string $optionText, int $value): bool
+    {
+        if (preg_match('/\b(ninguno|ninguna|cero|none)\b/u', $optionText)) {
+            return $value === 0;
+        }
+
+        if (! preg_match('/(\d+)/', $optionText, $m)) {
+            return false;
+        }
+
+        $n = (int) $m[1];
+
+        if (preg_match('/(más|mas|more) de\s*\d+/u', $optionText)) {
+            return $value > $n;
+        }
+
+        if (preg_match('/menos de\s*\d+/u', $optionText)) {
+            return $value < $n;
+        }
+
+        if (preg_match('/\d+\s*(o más|o mas|\+|or more)/u', $optionText)) {
+            return $value >= $n;
+        }
+
+        return $value === $n;
     }
 
     /**
@@ -1367,7 +1441,28 @@ class QuestionEvaluationService
 
         $cardType = strtoupper($event['card'] ?? $event['detail'] ?? '');
 
-        return $cardType === strtoupper($expectedType);
+        if ($cardType === strtoupper($expectedType)) {
+            return true;
+        }
+
+        // Formato api-sports: "Yellow Card", "Red Card", "Second Yellow card" (= expulsion, cuenta como roja).
+        $isSecondYellow = str_contains($cardType, 'SECOND') && str_contains($cardType, 'YELLOW');
+
+        return match (strtoupper($expectedType)) {
+            'YELLOW' => str_contains($cardType, 'YELLOW') && ! $isSecondYellow,
+            'RED' => str_contains($cardType, 'RED') || $isSecondYellow,
+            default => false,
+        };
+    }
+
+    /**
+     * Autogol en formato antiguo (type OWN_GOAL) o api-sports (type Goal, detail "Own Goal").
+     * En api-sports el team del evento es el del jugador que marca en propia puerta.
+     */
+    private function isOwnGoalEvent(array $event): bool
+    {
+        return ($event['type'] ?? '') === 'OWN_GOAL'
+            || (($event['type'] ?? '') === 'GOAL' && stripos((string) ($event['detail'] ?? ''), 'own goal') !== false);
     }
 
     /**
