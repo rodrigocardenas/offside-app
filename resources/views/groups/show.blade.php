@@ -3,6 +3,10 @@
     alt-text="Offside Club"
 >
     {{-- Sin navigation-title ni navigation-actions: el header queda con logo y avatar. El nombre y las acciones van en el hero. --}}
+    @php
+        // C4: en grupos publicos solo un admin de la app crea desafios; en el resto, cualquier miembro (o admin).
+        $canCreatePreMatch = $group->canCreatePreMatch(auth()->user());
+    @endphp
 
     @php
         $themeMode = auth()->user()->theme_mode ?? 'light';
@@ -114,7 +118,7 @@
                                 <span>{{ __('views.groups.invite_action') }}</span>
                             </button>
 
-                            @if ($isGroupCreator)
+                            @if ($canCreatePreMatch)
                                 <button type="button"
                                         class="group-hero-btn group-hero-btn--glass pre-match-btn"
                                         title="{{ __('views.groups.pre_match_create') }}"
@@ -579,6 +583,8 @@
         })();
     </script>
 
+    {{-- Modales de crear Pre Match: solo para quien puede crear desafios (C4) --}}
+    @if ($canCreatePreMatch)
     <!-- Pre Match Action Modal -->
     <div id="preMatchActionModal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px;">
         <div style="background: {{ $bgTertiary }}; border-radius: 16px; width: 100%; max-width: 400px; padding: 28px 24px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2); border: 1px solid {{ $borderColor }};">
@@ -652,6 +658,7 @@
         'accentColor' => $accentColor,
         'accentDark' => $accentDark,
     ])
+    @endif
 
     @if($onboardingNextStep ?? false)
         <template id="onboardingNextCtaTemplate">
