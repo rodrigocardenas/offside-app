@@ -444,7 +444,9 @@ trait HandlesQuestions
             })->filter()->toArray();
 
             // Para preguntas sobre jugadores, usar opciones genéricas ya que no tenemos acceso al FootballDataService
-            if (strpos($questionText, 'jugador') !== false) {
+            // T46: no aplica si la plantilla ya tiene opciones Sí/No ("¿Algún jugador marcará doblete?").
+            $hasYesNoOptions = collect($options)->contains(fn ($option) => in_array(mb_strtolower(trim($option['text'])), ['sí', 'si'], true));
+            if (strpos($questionText, 'jugador') !== false && !$hasYesNoOptions) {
                 $options = [
                     ['text' => 'Jugador Local 1', 'is_correct' => false],
                     ['text' => 'Jugador Local 2', 'is_correct' => false],

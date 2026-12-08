@@ -108,7 +108,8 @@ class TemplateEvaluatorRoutingTest extends TestCase
             'resultado' => ['¿Cuál será el resultado del partido?', 'winner', ['Victoria Arsenal', 'Victoria Liverpool', 'Empate'], ['Victoria Arsenal']],
             'posesion' => ['¿Cuál equipo tendrá más posesión en el partido?', 'possession', ['Arsenal', 'Liverpool'], ['Arsenal']],
             'primer gol' => ['¿Cuál equipo anotará el primer gol en el partido?', 'first_goal', $teams, ['Arsenal']],
-            'faltas' => ['¿Cuál equipo recibirá más faltas en el partido?', 'fouls', $teams, ['Liverpool']],
+            // T46: recibe mas faltas el equipo cuyo RIVAL comete mas (Liverpool comete 12, Arsenal 9).
+            'faltas' => ['¿Cuál equipo recibirá más faltas en el partido?', 'fouls', $teams, ['Arsenal']],
             'amarillas' => ['¿Cuál equipo recibirá más tarjetas amarillas en el partido?', 'yellow_cards', $teams, ['Liverpool']],
             'rojas' => ['¿Cuál equipo recibirá más tarjetas rojas en el partido?', 'red_cards', $teams, ['Liverpool']],
             'autogol' => ['¿Cuál equipo anotará un autogol?', 'own_goal', $teams, ['Liverpool']],
