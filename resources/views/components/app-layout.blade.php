@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    @include('partials.platform-detect')
     {{-- Fondo del header: lo usa el navegador y MainActivity (Android) para pintar la barra de estado --}}
     <meta name="theme-color" content="{{ auth()->user()->theme_mode === 'light' ? '#ffffff' : '#0f3d3a' }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">

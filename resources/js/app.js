@@ -187,3 +187,50 @@ if (groupQuestionsMounts.length > 0) {
         console.error('No se pudieron cargar las predicciones del grupo:', error);
     });
 }
+
+// Ranking del grupo (contrato C7): isla Vue con import() solo donde hay [data-group-ranking].
+// El ranking Blade de dentro es el fallback: se oculta mientras carga, se retira con datos (onReady)
+// y vuelve a mostrarse si la API falla (onFallback); si el chunk no carga, sigue visible.
+const groupRankingMounts = document.querySelectorAll('[data-group-ranking]');
+
+if (groupRankingMounts.length > 0) {
+    Promise.all([
+        import('vue'),
+        import('./components/GroupRanking.vue')
+    ]).then(([{ createApp }, { default: GroupRanking }]) => {
+        groupRankingMounts.forEach((element) => {
+            const data = element.dataset;
+            const fallback = element.querySelector('[data-gr-fallback]');
+            const target = document.createElement('div');
+            element.appendChild(target);
+
+            let i18n = {};
+            try {
+                i18n = data.i18n ? JSON.parse(data.i18n) : {};
+            } catch (error) {
+                i18n = {};
+            }
+
+            createApp(GroupRanking, {
+                endpoint: data.endpoint,
+                loginUrl: data.loginUrl,
+                isDark: data.isDark === 'true',
+                locale: data.locale || document.documentElement.lang || 'es',
+                i18n,
+                onFallback: (show) => {
+                    if (fallback) {
+                        fallback.hidden = !show;
+                    }
+                },
+                onReady: () => {
+                    if (fallback) {
+                        fallback.remove();
+                    }
+                },
+            }).mount(target);
+        });
+    }).catch((error) => {
+        // Se queda el ranking Blade
+        console.error('No se pudo cargar el ranking del grupo:', error);
+    });
+}

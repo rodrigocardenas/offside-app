@@ -122,6 +122,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Rankings
     Route::get('groups/{group}/ranking', [RankingController::class, 'groupRanking'])->name('rankings.group');
+    Route::get('groups/{group}/ranking/data', [RankingController::class, 'groupRankingData'])->name('groups.ranking.data'); // C7
     Route::get('rankings/daily', [RankingController::class, 'dailyRanking'])->name('rankings.daily');
     Route::get('questions/{question}/ranking', [RankingController::class, 'questionRanking'])->name('rankings.question');
     Route::get('users/{user}/stats', [RankingController::class, 'userStats'])->name('rankings.user-stats');

@@ -68,16 +68,17 @@
                         {{ __('auth.login_button') }}
                     </button>
 
-                    <!-- Divisor O -->
-                    <div style="display: flex; align-items: center; gap: 12px; margin: 16px 0;">
+                    <!-- Divisor O (oculto en iOS junto con Google: App Store 4.8; ver partials/platform-detect) -->
+                    <div data-hide-on-ios style="display: flex; align-items: center; gap: 12px; margin: 16px 0;">
                         <div style="flex: 1; height: 1px; background: {{ $borderColor }};"></div>
                         <span style="color: #999; font-size: 12px; font-weight: 500;">O CONTINÚA CON</span>
                         <div style="flex: 1; height: 1px; background: {{ $borderColor }};"></div>
                     </div>
 
                     <!-- Botón Google OAuth -->
-                    <button 
+                    <button
                         id="googleLoginBtn"
+                        data-hide-on-ios
                         type="button"
                         onclick="handleGoogleLogin()"
                         style="width: 100%; padding: 12px 16px; background: #fff; color: #333; border: 1px solid {{ $borderColor }}; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;">
@@ -419,20 +420,6 @@
         });
 
         window.addEventListener('load', function() {
-            // 🍎 Ocultar botón de Google en iOS (por Guideline 4.8 de App Store)
-            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-            if (isIOS) {
-                const googleBtn = document.getElementById('googleLoginBtn');
-                const separator = googleBtn?.previousElementSibling;
-                if (googleBtn) {
-                    googleBtn.style.display = 'none';
-                    console.log('✅ Botón de Google oculto en iOS');
-                }
-                if (separator && separator.textContent.includes('O CONTINÚA')) {
-                    separator.style.display = 'none';
-                }
-            }
-
             // Verificar si es la primera visita y no está instalada
             if (!localStorage.getItem('pwaInstallShown') && !isPWAInstalled()) {
                 showInstallModal();
