@@ -23,13 +23,14 @@ class VerificationMonitoringService
                 'job' => $jobName,
                 'error' => $e->getMessage(),
             ]);
+
             return null;
         }
     }
 
     public function finish(?VerificationRun $run, array $metrics = [], string $status = 'success', ?string $error = null): void
     {
-        if (!$run) {
+        if (! $run) {
             return;
         }
 

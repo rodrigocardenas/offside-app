@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Services\MatchesCalendarService;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class MatchesController extends Controller
 {
@@ -24,7 +26,7 @@ class MatchesController extends Controller
      *
      * Obtiene partidos agrupados por fecha
      *
-     * @param Request $request
+     * @param  Request  $request
      *
      * Query Parameters:
      * - from_date: string (YYYY-MM-DD, default: hoy)
@@ -32,8 +34,6 @@ class MatchesController extends Controller
      * - competition_id: int (opcional)
      * - team_ids: array (opcional, IDs de equipos)
      * - include_finished: bool (default: true)
-     *
-     * @return JsonResponse
      */
     public function calendar(Request $request): JsonResponse
     {
@@ -47,10 +47,10 @@ class MatchesController extends Controller
                 'include_finished' => 'nullable|boolean',
             ]);
 
-            $fromDate = !empty($validated['from_date']) ? $validated['from_date'] : null;
-            $toDate = !empty($validated['to_date']) ? $validated['to_date'] : null;
-            $competitionId = !empty($validated['competition_id']) ? (int)$validated['competition_id'] : null;
-            $teamIds = !empty($validated['team_ids']) ? $validated['team_ids'] : null;
+            $fromDate = ! empty($validated['from_date']) ? $validated['from_date'] : null;
+            $toDate = ! empty($validated['to_date']) ? $validated['to_date'] : null;
+            $competitionId = ! empty($validated['competition_id']) ? (int) $validated['competition_id'] : null;
+            $teamIds = ! empty($validated['team_ids']) ? $validated['team_ids'] : null;
             $includeFinished = $validated['include_finished'] ?? true;
 
             // Validar que from_date <= to_date
@@ -76,8 +76,8 @@ class MatchesController extends Controller
                     'to_date' => $toDate,
                     'competition_id' => $competitionId,
                     'teams_count' => $teamIds ? count($teamIds) : 0,
-                    'total_matches' => collect($matches)->sum(fn($day) => count($day)),
-                ]
+                    'total_matches' => collect($matches)->sum(fn ($day) => count($day)),
+                ],
             ]);
 
         } catch (ValidationException $e) {
@@ -87,7 +87,7 @@ class MatchesController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Error en matches calendar', [
+            Log::error('Error en matches calendar', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -104,11 +104,6 @@ class MatchesController extends Controller
      * GET /api/matches/by-competition/{competitionId}
      *
      * Obtiene partidos de una competencia específica
-     *
-     * @param int $competitionId
-     * @param Request $request
-     *
-     * @return JsonResponse
      */
     public function byCompetition(int $competitionId, Request $request): JsonResponse
     {
@@ -129,8 +124,8 @@ class MatchesController extends Controller
                 'competition_id' => $competitionId,
                 'data' => $matches,
                 'meta' => [
-                    'total_matches' => collect($matches)->sum(fn($day) => count($day)),
-                ]
+                    'total_matches' => collect($matches)->sum(fn ($day) => count($day)),
+                ],
             ]);
 
         } catch (ValidationException $e) {
@@ -152,14 +147,12 @@ class MatchesController extends Controller
      *
      * Obtiene partidos de equipos específicos
      *
-     * @param Request $request
+     * @param  Request  $request
      *
      * Query Parameters:
      * - team_ids: array (IDs de equipos - requerido)
      * - from_date: string (YYYY-MM-DD, optional)
      * - to_date: string (YYYY-MM-DD, optional)
-     *
-     * @return JsonResponse
      */
     public function byTeams(Request $request): JsonResponse
     {
@@ -187,8 +180,8 @@ class MatchesController extends Controller
                 'data' => $matches,
                 'meta' => [
                     'teams_count' => count($teamIds),
-                    'total_matches' => collect($matches)->sum(fn($day) => count($day)),
-                ]
+                    'total_matches' => collect($matches)->sum(fn ($day) => count($day)),
+                ],
             ]);
 
         } catch (ValidationException $e) {
@@ -209,8 +202,6 @@ class MatchesController extends Controller
      * GET /api/matches/competitions
      *
      * Obtiene lista de competencias disponibles
-     *
-     * @return JsonResponse
      */
     public function competitions(): JsonResponse
     {
@@ -222,7 +213,7 @@ class MatchesController extends Controller
                 'data' => $competitions,
                 'meta' => [
                     'total' => $competitions->count(),
-                ]
+                ],
             ]);
 
         } catch (\Exception $e) {
@@ -237,8 +228,6 @@ class MatchesController extends Controller
      * GET /api/matches/teams
      *
      * Obtiene lista de equipos disponibles
-     *
-     * @return JsonResponse
      */
     public function teams(): JsonResponse
     {
@@ -250,7 +239,7 @@ class MatchesController extends Controller
                 'data' => $teams,
                 'meta' => [
                     'total' => $teams->count(),
-                ]
+                ],
             ]);
 
         } catch (\Exception $e) {
@@ -266,14 +255,12 @@ class MatchesController extends Controller
      *
      * Obtiene estadísticas de partidos
      *
-     * @param Request $request
+     * @param  Request  $request
      *
      * Query Parameters:
      * - from_date: string (YYYY-MM-DD, optional)
      * - to_date: string (YYYY-MM-DD, optional)
      * - competition_id: int (optional)
-     *
-     * @return JsonResponse
      */
     public function statistics(Request $request): JsonResponse
     {
@@ -313,8 +300,6 @@ class MatchesController extends Controller
      * GET /api/matches/upcoming
      *
      * Obtiene partidos próximos para Pre Match (próximos 7 días por defecto)
-     *
-     * @return JsonResponse
      */
     public function upcoming(): JsonResponse
     {
@@ -351,7 +336,7 @@ class MatchesController extends Controller
             }
 
             // Ordenar por timestamp
-            usort($allMatches, fn($a, $b) => $a['kick_off_timestamp'] <=> $b['kick_off_timestamp']);
+            usort($allMatches, fn ($a, $b) => $a['kick_off_timestamp'] <=> $b['kick_off_timestamp']);
 
             return response()->json([
                 'success' => true,
@@ -361,11 +346,11 @@ class MatchesController extends Controller
                     'current_time' => $now->toIso8601String(),
                     'range_end' => $endDate->toIso8601String(),
                     'days' => $days,
-                ]
+                ],
             ]);
 
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Error al obtener partidos próximos', [
+            Log::error('Error al obtener partidos próximos', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -383,14 +368,12 @@ class MatchesController extends Controller
      *
      * Sincroniza partidos desde API externa (requiere autenticación)
      *
-     * @param Request $request
+     * @param  Request  $request
      *
      * Body Parameters:
      * - competition_id: int (requerido)
      * - league_id: int (requerido - ID en API-Sports)
      * - season: int (requerido)
-     *
-     * @return JsonResponse
      */
     public function sync(Request $request): JsonResponse
     {
@@ -401,7 +384,7 @@ class MatchesController extends Controller
             $validated = $request->validate([
                 'competition_id' => 'required|integer|exists:competitions,id',
                 'league_id' => 'required|integer',
-                'season' => 'required|integer|min:2000|max:' . (date('Y') + 1),
+                'season' => 'required|integer|min:2000|max:'.(date('Y') + 1),
             ]);
 
             $result = $this->matchesService->syncFromExternalAPI(
@@ -421,7 +404,7 @@ class MatchesController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Error sincronizando partidos', [
+            Log::error('Error sincronizando partidos', [
                 'error' => $e->getMessage(),
             ]);
 
@@ -437,8 +420,7 @@ class MatchesController extends Controller
      *
      * Vista web del calendario de partidos
      *
-     * @param Request $request
-     * @return \Illuminate\View\View
+     * @return View
      */
     public function view(Request $request)
     {
@@ -493,7 +475,7 @@ class MatchesController extends Controller
                 'featuredMatch' => $featuredMatch,
             ]);
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Error al cargar vista de calendario', [
+            Log::error('Error al cargar vista de calendario', [
                 'error' => $e->getMessage(),
             ]);
 

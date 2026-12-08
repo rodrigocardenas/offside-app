@@ -2,37 +2,44 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Group;
+use App\Exceptions\GroupAccessException;
+use App\Models\Answer;
 use App\Models\Competition;
+use App\Models\FootballMatch;
+use App\Models\Group;
+use App\Models\GroupPenalty;
+use App\Models\PreMatch;
 use App\Models\Question;
 use App\Models\QuestionOption;
+use App\Models\TemplateQuestion;
 use App\Models\User;
-use App\Models\FootballMatch;
+use App\Notifications\NewPredictiveQuestionsAvailable;
 use App\Services\FootballDataService;
+use App\Services\FootballService;
+use App\Services\GroupRankingPreviewService;
+use App\Services\GroupRoleService;
+use App\Services\OnboardingStateService;
 use App\Services\OpenAIService;
+use App\Traits\HandlesQuestions;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
-use App\Services\FootballService;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Cache;
-use App\Traits\HandlesQuestions;
-use App\Services\GroupRoleService;
-use App\Services\GroupRankingPreviewService;
-use App\Services\OnboardingStateService;
-use App\Models\Answer;
-use App\Notifications\NewPredictiveQuestionsAvailable;
-use App\Exceptions\GroupAccessException;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 class GroupController extends Controller
 {
     use HandlesQuestions;
 
     protected $footballDataService;
+
     protected $openAIService;
+
     protected $groupRoleService;
+
     protected $competitionMapping = [
         'champions' => 2001,  // UEFA Champions League
         'laliga' => 2014,    // La Liga
@@ -41,45 +48,46 @@ class GroupController extends Controller
         'liga-colombia' => 121,
         'chile-campeonato-nacional' => 127,
     ];
+
     protected $questionTemplates = [
         [
             'template' => '¿Qué equipo anotará el primer gol en el partido {home} vs {away}?',
             'options' => [
                 '{home}',
                 '{away}',
-                'Ningún equipo (0-0)'
-            ]
+                'Ningún equipo (0-0)',
+            ],
         ],
         [
             'template' => '¿Habrá más de 2.5 goles en el partido {home} vs {away}?',
             'options' => [
                 'Sí',
-                'No'
-            ]
+                'No',
+            ],
         ],
         [
             'template' => '¿Habrá alguna tarjeta roja en el partido {home} vs {away}?',
             'options' => [
                 'Sí',
-                'No'
-            ]
+                'No',
+            ],
         ],
         [
             'template' => '¿Cuál será el resultado del partido {home} vs {away}?',
             'options' => [
                 'Victoria {home}',
                 'Empate',
-                'Victoria {away}'
-            ]
+                'Victoria {away}',
+            ],
         ],
         [
             'template' => '¿En qué mitad se anotarán más goles en el partido {home} vs {away}?',
             'options' => [
                 'Primera mitad',
                 'Segunda mitad',
-                'Igual cantidad en ambas'
-            ]
-        ]
+                'Igual cantidad en ambas',
+            ],
+        ],
     ];
 
     public function __construct(
@@ -102,16 +110,17 @@ class GroupController extends Controller
                 'competition:id,name,type,crest_url',
                 'users' => function ($query) {
                     $query->select('users.id', 'users.name')
-                          ->with('roles:id,name');
-                }
+                        ->with('roles:id,name');
+                },
             ])
             ->withCount('users')
             ->get();
 
         // Enrich groups with additional data
-        $groups = $groups->map(function($group) use ($user) {
+        $groups = $groups->map(function ($group) use ($user) {
             $group->userRank = $group->getUserRank($user->id);
             $group->pending = $group->hasPendingPredictions($user->id);
+
             return $group;
         });
 
@@ -210,7 +219,7 @@ class GroupController extends Controller
                 'required_if:category,public,quiz',
                 'nullable',
                 'date_format:Y-m-d\TH:i',
-                'after:now'
+                'after:now',
             ],
         ]);
 
@@ -253,12 +262,12 @@ class GroupController extends Controller
                 'expires_at' => ($request->category === 'public' || $request->category === 'quiz') ? $request->expires_at : null,
             ]);
 
-            if (!$group->users()->where('user_id', auth()->id())->exists()) {
+            if (! $group->users()->where('user_id', auth()->id())->exists()) {
                 $group->users()->attach(auth()->id());
             }
 
             // Limpiar cualquier caché relacionada
-            Cache::forget('user_' . auth()->id() . '_groups');
+            Cache::forget('user_'.auth()->id().'_groups');
             Cache::forget('groups_list');
 
             if ($onboardingInvite) {
@@ -294,12 +303,14 @@ class GroupController extends Controller
 
             if ($matches->isEmpty()) {
                 Log::warning('No se encontraron partidos próximos en el calendario');
+
                 return collect();
             }
 
-            $matchesData = collect($matches)->map(function($match) {
-                if (!isset($match['id']) || !isset($match['home_team']) || !isset($match['away_team'])) {
+            $matchesData = collect($matches)->map(function ($match) {
+                if (! isset($match['id']) || ! isset($match['home_team']) || ! isset($match['away_team'])) {
                     Log::warning('Partido con datos incompletos:', ['match' => $match]);
+
                     return null;
                 }
 
@@ -308,12 +319,13 @@ class GroupController extends Controller
                     'home_team' => is_array($match['home_team']) ? $match['home_team']['name'] : $match['home_team'],
                     'away_team' => is_array($match['away_team']) ? $match['away_team']['name'] : $match['away_team'],
                     'date' => $match['date'] ?? now(),
-                    'competition' => $match['competition_id'] ?? null
+                    'competition' => $match['competition_id'] ?? null,
                 ];
             })->filter()->values()->toArray();
 
             if (empty($matchesData)) {
                 Log::warning('No hay partidos válidos después de la validación');
+
                 return collect();
             }
 
@@ -323,7 +335,7 @@ class GroupController extends Controller
             if ($questions->count() > 0) {
                 // Obtener IDs de usuarios ya notificados para evitar N+1 queries
                 $notifiedUserIds = DB::table('notifications')
-                    ->where('type', \App\Notifications\NewPredictiveQuestionsAvailable::class)
+                    ->where('type', NewPredictiveQuestionsAvailable::class)
                     ->where('read_at', null)
                     ->whereRaw("JSON_EXTRACT(data, '$.group_id') = ?", [$group->id])
                     ->pluck('notifiable_id')
@@ -341,8 +353,9 @@ class GroupController extends Controller
         } catch (\Exception $e) {
             Log::error('Error al crear pregunta predictiva:', [
                 'error' => $e->getMessage(),
-                'group_id' => $group->id
+                'group_id' => $group->id,
             ]);
+
             return collect();
         }
     }
@@ -351,7 +364,8 @@ class GroupController extends Controller
     {
         // 🎮 Regenerar sesión para quiz groups para asegurar token CSRF válido
         if ($group->category === 'quiz') {
-            \Illuminate\Support\Facades\Session::regenerate();
+            Session::regenerate();
+
             return $this->showGroupData($group);
         }
 
@@ -369,22 +383,22 @@ class GroupController extends Controller
                 'users' => function ($query) use ($group) {
                     // Phase 4 Optimization: Use cached group_user.points instead of recalculating SUM(answers.points_earned)
                     $query->select('users.id', 'users.name', 'users.avatar')
-                          ->selectRaw('group_user.points as total_points')
-                          ->with([
-                              'answers' => function ($query) use ($group) {
-                                  $query->select('answers.id', 'answers.user_id', 'answers.points_earned', 'answers.question_id')
-                                        ->whereHas('question', function ($questionQuery) use ($group) {
-                                            $questionQuery->where('group_id', $group->id);
-                                        });
-                              }
-                          ]);
+                        ->selectRaw('group_user.points as total_points')
+                        ->with([
+                            'answers' => function ($query) use ($group) {
+                                $query->select('answers.id', 'answers.user_id', 'answers.points_earned', 'answers.question_id')
+                                    ->whereHas('question', function ($questionQuery) use ($group) {
+                                        $questionQuery->where('group_id', $group->id);
+                                    });
+                            },
+                        ]);
                 },
                 'chatMessages' => function ($query) {
                     $query->select('chat_messages.id', 'chat_messages.message', 'chat_messages.user_id', 'chat_messages.group_id', 'chat_messages.created_at')
-                          ->with('user:id,name,avatar')
-                          ->latest()
-                          ->limit(50); // Limitar mensajes de chat para mejor rendimiento
-                }
+                        ->with('user:id,name,avatar')
+                        ->latest()
+                        ->limit(50); // Limitar mensajes de chat para mejor rendimiento
+                },
             ]);
 
             // Asignar roles
@@ -406,18 +420,18 @@ class GroupController extends Controller
                 'quizQuestions' => $quizQuestions,  // 🎮 Pasar preguntas quiz
                 'userAnswers' => $userAnswers,
                 'socialQuestion' => $socialQuestion,
-                'topUsers' => $topUsers  // Pre-sorted top 3 users
+                'topUsers' => $topUsers,  // Pre-sorted top 3 users
             ];
         });
 
-        if (!$cachedData['group']->users->contains('id', auth()->id())) {
+        if (! $cachedData['group']->users->contains('id', auth()->id())) {
             // si es el grupo oficial de la app (config groups.auto_join_group_id; null lo desactiva)
             // O es un grupo de quiz (categoría 'quiz'): AGREGAR al usuario al grupo automáticamente
             $autoJoinGroupId = config('groups.auto_join_group_id');
             if (($autoJoinGroupId !== null && $group->id === (int) $autoJoinGroupId) || $group->category === 'quiz') {
                 $group->users()->attach(auth()->id());
                 // Limpiar caché relacionada
-                Cache::forget('user_' . auth()->id() . '_groups');
+                Cache::forget('user_'.auth()->id().'_groups');
                 Cache::forget('groups_list');
                 // La lista de miembros cacheada ya no vale: sin esto, la siguiente visita
                 // no veria al nuevo miembro e intentaria unirlo otra vez.
@@ -428,22 +442,22 @@ class GroupController extends Controller
                     'users' => function ($query) use ($group) {
                         // Phase 4 Optimization: Use cached group_user.points instead of recalculating SUM(answers.points_earned)
                         $query->select('users.id', 'users.name', 'users.avatar')
-                              ->selectRaw('group_user.points as total_points')
-                              ->with([
-                                  'answers' => function ($query) use ($group) {
-                                      $query->select('answers.id', 'answers.user_id', 'answers.points_earned', 'answers.question_id')
-                                            ->whereHas('question', function ($questionQuery) use ($group) {
-                                                $questionQuery->where('group_id', $group->id);
-                                            });
-                                  }
-                              ]);
+                            ->selectRaw('group_user.points as total_points')
+                            ->with([
+                                'answers' => function ($query) use ($group) {
+                                    $query->select('answers.id', 'answers.user_id', 'answers.points_earned', 'answers.question_id')
+                                        ->whereHas('question', function ($questionQuery) use ($group) {
+                                            $questionQuery->where('group_id', $group->id);
+                                        });
+                                },
+                            ]);
                     },
                     'chatMessages' => function ($query) {
                         $query->select('chat_messages.id', 'chat_messages.message', 'chat_messages.user_id', 'chat_messages.group_id', 'chat_messages.created_at')
-                              ->with('user:id,name,avatar')
-                              ->latest()
-                              ->limit(50);
-                    }
+                            ->with('user:id,name,avatar')
+                            ->latest()
+                            ->limit(50);
+                    },
                 ]);
 
                 $this->groupRoleService->assignRolesToUsers($group, $this->groupRoleService->getGroupRoles($group));
@@ -463,11 +477,11 @@ class GroupController extends Controller
                     'userAnswers' => $userAnswers,
                     'socialQuestion' => $socialQuestion,
                     'topUsers' => $topUsers,  // Pre-sorted top 3 users
-                    'currentMatchday' => null
+                    'currentMatchday' => null,
                 ], $this->rankingPreviewData($group)))->with('success', __('controllers.groups.joined_official_successfully'));
             }
             throw new GroupAccessException(
-                "No tienes acceso a este grupo",
+                'No tienes acceso a este grupo',
                 $group->id,
                 auth()->id()
             );
@@ -496,9 +510,9 @@ class GroupController extends Controller
     protected function showGroupData(Group $group)
     {
         // Auto-agregar usuario a grupo de quiz
-        if (!$group->users->contains('id', auth()->id())) {
+        if (! $group->users->contains('id', auth()->id())) {
             $group->users()->attach(auth()->id());
-            Cache::forget('user_' . auth()->id() . '_groups');
+            Cache::forget('user_'.auth()->id().'_groups');
             Cache::forget('groups_list');
         }
 
@@ -511,22 +525,22 @@ class GroupController extends Controller
             'users' => function ($query) use ($group) {
                 // Phase 4 Optimization: Use cached group_user.points instead of recalculating SUM(answers.points_earned)
                 $query->select('users.id', 'users.name', 'users.avatar')
-                      ->selectRaw('group_user.points as total_points')
-                      ->with([
-                          'answers' => function ($query) use ($group) {
-                              $query->select('answers.id', 'answers.user_id', 'answers.points_earned', 'answers.question_id')
-                                    ->whereHas('question', function ($questionQuery) use ($group) {
-                                        $questionQuery->where('group_id', $group->id);
-                                    });
-                          }
-                      ]);
+                    ->selectRaw('group_user.points as total_points')
+                    ->with([
+                        'answers' => function ($query) use ($group) {
+                            $query->select('answers.id', 'answers.user_id', 'answers.points_earned', 'answers.question_id')
+                                ->whereHas('question', function ($questionQuery) use ($group) {
+                                    $questionQuery->where('group_id', $group->id);
+                                });
+                        },
+                    ]);
             },
             'chatMessages' => function ($query) {
                 $query->select('chat_messages.id', 'chat_messages.message', 'chat_messages.user_id', 'chat_messages.group_id', 'chat_messages.created_at')
-                      ->with('user:id,name,avatar')
-                      ->latest()
-                      ->limit(50);
-            }
+                    ->with('user:id,name,avatar')
+                    ->latest()
+                    ->limit(50);
+            },
         ]);
 
         // Asignar roles
@@ -548,7 +562,7 @@ class GroupController extends Controller
             'userAnswers' => $userAnswers,
             'socialQuestion' => $socialQuestion,
             'topUsers' => $topUsers,  // Pre-sorted top 3 users
-            'currentMatchday' => null
+            'currentMatchday' => null,
         ], $this->rankingPreviewData($group)));
     }
 
@@ -556,7 +570,7 @@ class GroupController extends Controller
     {
         Log::info('Generando preguntas para partidos:', [
             'competition' => $group->competition->type,
-            'total_matches' => count($matches)
+            'total_matches' => count($matches),
         ]);
 
         $questions = collect();
@@ -572,7 +586,7 @@ class GroupController extends Controller
             } catch (\Exception $e) {
                 Log::warning('Error al parsear fecha del partido, usando fecha por defecto', [
                     'date' => $match['date'],
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ]);
                 $availableUntil = now()->addDay();
             }
@@ -602,10 +616,10 @@ class GroupController extends Controller
                 QuestionOption::updateOrCreate(
                     [
                         'question_id' => $question->id,
-                        'text' => $option['text']
+                        'text' => $option['text'],
                     ],
                     [
-                        'is_correct' => $option['is_correct'] ?? false
+                        'is_correct' => $option['is_correct'] ?? false,
                     ]
                 );
             }
@@ -619,6 +633,7 @@ class GroupController extends Controller
     protected function generateQuestionText($match)
     {
         $template = $this->questionTemplates[rand(0, count($this->questionTemplates) - 1)];
+
         return str_replace(
             ['{{home_team}}', '{{away_team}}', '{{ home_team }}', '{{ away_team }}'],
             [$match['home_team'], $match['away_team'], $match['home_team'], $match['away_team']],
@@ -629,6 +644,7 @@ class GroupController extends Controller
     protected function generateOptions($match)
     {
         $template = $this->questionTemplates[rand(0, count($this->questionTemplates) - 1)];
+
         return collect($template['options'])->map(function ($option) use ($match) {
             return [
                 'text' => str_replace(
@@ -636,7 +652,7 @@ class GroupController extends Controller
                     [$match['home_team'], $match['away_team'], $match['home_team'], $match['away_team']],
                     $option
                 ),
-                'is_correct' => $option === $match['home_team'] || $option === $match['away_team']
+                'is_correct' => $option === $match['home_team'] || $option === $match['away_team'],
             ];
         })->toArray();
     }
@@ -668,7 +684,7 @@ class GroupController extends Controller
         // Solo el creador del grupo puede editar
         $this->authorize('update', $group);
 
-        Log::info('GroupController::update iniciado para grupo: ' . $group->id);
+        Log::info('GroupController::update iniciado para grupo: '.$group->id);
         Log::info('Request files:', ['files' => array_keys($request->allFiles()), 'has_cover_image' => $request->hasFile('cover_image')]);
         Log::info('Config cloudflare:', ['enabled' => config('cloudflare.enabled')]);
 
@@ -693,16 +709,16 @@ class GroupController extends Controller
                         if ($group->cover_provider === 'cloudflare' && $group->cover_cloudflare_id) {
                             try {
                                 CloudflareImages::delete($group->cover_cloudflare_id);
-                                Log::info('Imagen de portada anterior de Cloudflare eliminada: ' . $group->cover_cloudflare_id);
+                                Log::info('Imagen de portada anterior de Cloudflare eliminada: '.$group->cover_cloudflare_id);
                             } catch (\Exception $e) {
-                                Log::warning('Error eliminando imagen anterior de Cloudflare: ' . $e->getMessage());
+                                Log::warning('Error eliminando imagen anterior de Cloudflare: '.$e->getMessage());
                             }
                         }
 
                         // Subir nueva imagen a Cloudflare
                         $cloudflareId = CloudflareImages::upload(
                             $file,
-                            'group_cover_' . $group->id
+                            'group_cover_'.$group->id
                         );
 
                         if ($cloudflareId) {
@@ -711,13 +727,13 @@ class GroupController extends Controller
 
                             Log::info('Imagen de portada subida a Cloudflare exitosamente', [
                                 'cloudflare_id' => $cloudflareId,
-                                'group_id' => $group->id
+                                'group_id' => $group->id,
                             ]);
                         } else {
                             throw new Exception('Invalid Cloudflare response');
                         }
                     } catch (\Exception $e) {
-                        Log::warning('Error subiendo a Cloudflare, usando almacenamiento local: ' . $e->getMessage());
+                        Log::warning('Error subiendo a Cloudflare, usando almacenamiento local: '.$e->getMessage());
                         // Fallback a storage local
                         $this->storeCoverImageLocally($file, $group, $data);
                     }
@@ -728,11 +744,12 @@ class GroupController extends Controller
                 }
 
             } catch (\Exception $e) {
-                Log::error('Error procesando imagen de portada: ' . $e->getMessage(), [
+                Log::error('Error procesando imagen de portada: '.$e->getMessage(), [
                     'exception' => $e,
                     'file' => $e->getFile(),
-                    'line' => $e->getLine()
+                    'line' => $e->getLine(),
                 ]);
+
                 return redirect()->route('groups.edit', $group)
                     ->withErrors(['cover_image' => 'Error al procesar la imagen. Por favor intenta de nuevo.']);
             }
@@ -754,11 +771,11 @@ class GroupController extends Controller
      */
     private function storeCoverImageLocally($file, $group, &$data): void
     {
-        $filename = 'cover_' . $group->id . '_' . time() . '.' . $file->extension();
+        $filename = 'cover_'.$group->id.'_'.time().'.'.$file->extension();
 
         // Guardar en storage/app/public/covers
         $path = $file->storeAs('covers', $filename, 'public');
-        Log::info('Imagen de portada guardada localmente en: ' . $path);
+        Log::info('Imagen de portada guardada localmente en: '.$path);
 
         // Guardar el nombre del archivo en la BD
         $data['cover_image'] = $filename;
@@ -769,9 +786,9 @@ class GroupController extends Controller
         if ($group->cover_provider === 'cloudflare' && $group->cover_cloudflare_id) {
             try {
                 CloudflareImages::delete($group->cover_cloudflare_id);
-                Log::info('Imagen anterior de Cloudflare eliminada al cambiar a local: ' . $group->cover_cloudflare_id);
+                Log::info('Imagen anterior de Cloudflare eliminada al cambiar a local: '.$group->cover_cloudflare_id);
             } catch (\Exception $e) {
-                Log::warning('Error eliminando imagen anterior de Cloudflare: ' . $e->getMessage());
+                Log::warning('Error eliminando imagen anterior de Cloudflare: '.$e->getMessage());
             }
         }
     }
@@ -779,23 +796,23 @@ class GroupController extends Controller
     public function join(Request $request)
     {
         $request->validate([
-            'code' => 'required|string|max:10'
+            'code' => 'required|string|max:10',
         ]);
 
         Log::info('Solicitud de unirse a grupo', [
             'code' => $request->code,
             'user_id' => auth()->id(),
             'user_agent' => request()->userAgent(),
-            'ip' => request()->ip()
+            'ip' => request()->ip(),
         ]);
 
         // Buscar el grupo por código
         $group = Group::where('code', $request->code)->first();
 
-        if (!$group) {
+        if (! $group) {
             Log::warning('Intento de unirse a grupo inexistente', [
                 'code' => $request->code,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
             ]);
 
             return redirect()->route('groups.index')
@@ -814,7 +831,7 @@ class GroupController extends Controller
                 Log::info('Usuario ya es miembro del grupo', [
                     'user_id' => auth()->id(),
                     'group_id' => $group->id,
-                    'code' => $request->code
+                    'code' => $request->code,
                 ]);
 
                 if ($request->boolean('onboarding_continue')) {
@@ -840,7 +857,7 @@ class GroupController extends Controller
                 Log::info('Solicitud reciente detectada, evitando duplicado', [
                     'user_id' => auth()->id(),
                     'group_id' => $group->id,
-                    'code' => $request->code
+                    'code' => $request->code,
                 ]);
 
                 if ($request->boolean('onboarding_continue')) {
@@ -854,17 +871,17 @@ class GroupController extends Controller
             // Agregar usuario al grupo
             $group->users()->attach(auth()->id(), [
                 'created_at' => now(),
-                'updated_at' => now()
+                'updated_at' => now(),
             ]);
 
             Log::info('Usuario agregado exitosamente al grupo', [
                 'user_id' => auth()->id(),
                 'group_id' => $group->id,
-                'code' => $request->code
+                'code' => $request->code,
             ]);
 
             // Limpiar caché relacionada (incluida la vista del grupo: su lista de miembros decide el acceso)
-            Cache::forget('user_' . auth()->id() . '_groups');
+            Cache::forget('user_'.auth()->id().'_groups');
             Cache::forget('groups_list');
             Cache::forget("group_{$group->id}_show_data");
 
@@ -880,7 +897,7 @@ class GroupController extends Controller
     public function leave(Group $group)
     {
         // Verificar que el usuario sea miembro del grupo
-        if (!$group->users()->where('user_id', auth()->id())->exists()) {
+        if (! $group->users()->where('user_id', auth()->id())->exists()) {
             return redirect()->route('groups.index')
                 ->with('error', __('controllers.groups.not_member'));
         }
@@ -904,7 +921,7 @@ class GroupController extends Controller
         }
 
         // Verificar que el usuario sea miembro del grupo
-        if (!$group->users()->where('user_id', $user->id)->exists()) {
+        if (! $group->users()->where('user_id', $user->id)->exists()) {
             return redirect()->route('groups.edit', $group)
                 ->with('error', __('El usuario no pertenece a este grupo.'));
         }
@@ -929,13 +946,13 @@ class GroupController extends Controller
 
         // Verificar que sea miembro
         $membership = $group->users()->where('user_id', $user->id)->first();
-        if (!$membership) {
+        if (! $membership) {
             return redirect()->route('groups.edit', $group)
                 ->with('error', __('El usuario no pertenece a este grupo.'));
         }
 
         $isAdmin = (bool) $membership->pivot->is_admin;
-        $group->users()->updateExistingPivot($user->id, ['is_admin' => !$isAdmin]);
+        $group->users()->updateExistingPivot($user->id, ['is_admin' => ! $isAdmin]);
         Cache::forget("group_{$group->id}_show_data");
 
         return redirect()->route('groups.edit', $group)
@@ -978,10 +995,10 @@ class GroupController extends Controller
             ->withCount('users')
             ->first();
 
-        if (!$group) {
+        if (! $group) {
             Log::warning('Invitación con código inexistente', [
                 'code' => $code,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
             ]);
 
             return redirect()->route('groups.index')
@@ -1006,16 +1023,16 @@ class GroupController extends Controller
             'code' => $code,
             'user_id' => auth()->id(),
             'user_agent' => request()->userAgent(),
-            'ip' => request()->ip()
+            'ip' => request()->ip(),
         ]);
 
         // Buscar el grupo por código
         $group = Group::where('code', $code)->first();
 
-        if (!$group) {
+        if (! $group) {
             Log::warning('Intento de unirse a grupo inexistente por invitación', [
                 'code' => $code,
-                'user_id' => auth()->id()
+                'user_id' => auth()->id(),
             ]);
 
             return redirect()->route('groups.index')
@@ -1034,7 +1051,7 @@ class GroupController extends Controller
                 Log::info('Usuario ya es miembro del grupo', [
                     'user_id' => auth()->id(),
                     'group_id' => $group->id,
-                    'code' => $code
+                    'code' => $code,
                 ]);
 
                 return redirect()->route('groups.show', $group)
@@ -1056,7 +1073,7 @@ class GroupController extends Controller
                 Log::info('Solicitud reciente detectada, evitando duplicado', [
                     'user_id' => auth()->id(),
                     'group_id' => $group->id,
-                    'code' => $code
+                    'code' => $code,
                 ]);
 
                 return redirect()->route('groups.show', $group)
@@ -1066,19 +1083,19 @@ class GroupController extends Controller
             // Agregar usuario al grupo
             $group->users()->attach(auth()->id(), [
                 'created_at' => now(),
-                'updated_at' => now()
+                'updated_at' => now(),
             ]);
 
             Log::info('Usuario agregado exitosamente al grupo', [
                 'user_id' => auth()->id(),
                 'group_id' => $group->id,
-                'code' => $code
+                'code' => $code,
             ]);
 
             $this->markInviteOnboarding();
 
             // Limpiar caché relacionada
-            Cache::forget('user_' . auth()->id() . '_groups');
+            Cache::forget('user_'.auth()->id().'_groups');
             Cache::forget('groups_list');
             Cache::forget("group_{$group->id}_show_data");
 
@@ -1109,7 +1126,7 @@ class GroupController extends Controller
     {
         $apiCompetitionId = $this->competitionMapping[$competition->type] ?? null;
 
-        if (!$apiCompetitionId) {
+        if (! $apiCompetitionId) {
             return collect();
         }
 
@@ -1125,7 +1142,8 @@ class GroupController extends Controller
                 ];
             });
         } catch (\Exception $e) {
-            Log::error('Error al obtener partidos de la próxima jornada: ' . $e->getMessage());
+            Log::error('Error al obtener partidos de la próxima jornada: '.$e->getMessage());
+
             return collect();
         }
     }
@@ -1142,22 +1160,22 @@ class GroupController extends Controller
 
         $question = null;
 
-        if (!$socialQuestion) {
+        if (! $socialQuestion) {
             // Obtener una pregunta social aleatoria que no haya sido usada en este grupo
-            $socialQuestion = \App\Models\TemplateQuestion::where('type', 'social')
-            ->where(function ($query) use ($group) {
-                $query->whereNull('used_at')
-                    ->orWhereNotExists(function ($subquery) use ($group) {
-                        $subquery->select(DB::raw(1))
-                            ->from('questions')
-                            ->whereColumn('questions.template_question_id', 'template_questions.id')
-                            ->where('questions.group_id', $group->id);
-                    });
-            })
-            ->inRandomOrder()
-            ->first();
+            $socialQuestion = TemplateQuestion::where('type', 'social')
+                ->where(function ($query) use ($group) {
+                    $query->whereNull('used_at')
+                        ->orWhereNotExists(function ($subquery) use ($group) {
+                            $subquery->select(DB::raw(1))
+                                ->from('questions')
+                                ->whereColumn('questions.template_question_id', 'template_questions.id')
+                                ->where('questions.group_id', $group->id);
+                        });
+                })
+                ->inRandomOrder()
+                ->first();
 
-            if (!$socialQuestion) {
+            if (! $socialQuestion) {
                 Log::warning('No hay plantillas sociales disponibles para crear una pregunta', [
                     'group_id' => $group->id,
                 ]);
@@ -1186,13 +1204,14 @@ class GroupController extends Controller
             }
         } else {
             if ($socialQuestion->id == 42 || $socialQuestion->id == 340) {
-                Log::info('Pregunta social 42: ' . $socialQuestion->text);
+                Log::info('Pregunta social 42: '.$socialQuestion->text);
+
                 return $socialQuestion->load(['options', 'answers.user']);
             }
             // Actualizar opciones si hay nuevos usuarios
             $existingOptions = $socialQuestion->options->pluck('text')->toArray();
-            $newUsers = $group->users->filter(function($user) use ($existingOptions) {
-                return !in_array($user->name, $existingOptions);
+            $newUsers = $group->users->filter(function ($user) use ($existingOptions) {
+                return ! in_array($user->name, $existingOptions);
             });
 
             foreach ($newUsers as $user) {
@@ -1213,6 +1232,7 @@ class GroupController extends Controller
         $group = Group::first();
         $matches = $this->footballDataService->getMatches($group->competition->type);
         $questions = $this->generateMatchQuestions($matches, $group);
+
         return response()->json($questions);
     }
 
@@ -1220,10 +1240,10 @@ class GroupController extends Controller
     {
         Log::info('Generando preguntas para partidos:', [
             'competition' => $group->competition->type,
-            'total_matches' => count($matches)
+            'total_matches' => count($matches),
         ]);
 
-        $predictiveTemplates = \App\Models\TemplateQuestion::where('type', 'predictive')
+        $predictiveTemplates = TemplateQuestion::where('type', 'predictive')
             ->active()
             ->whereNull('used_at')
             ->orderBy('is_featured', 'desc')
@@ -1231,7 +1251,7 @@ class GroupController extends Controller
             ->take(5)
             ->get();
 
-        $socialTemplates = \App\Models\TemplateQuestion::where('type', 'social')
+        $socialTemplates = TemplateQuestion::where('type', 'social')
             ->whereNull('used_at')
             ->orderBy('is_featured', 'desc')
             ->first();
@@ -1248,12 +1268,17 @@ class GroupController extends Controller
                 }
             }
         } else {
-            usort($matches, function($a, $b) {
+            usort($matches, function ($a, $b) {
                 $aFeatured = $a['is_featured'] ?? false;
                 $bFeatured = $b['is_featured'] ?? false;
 
-                if ($aFeatured && !$bFeatured) return -1;
-                if (!$aFeatured && $bFeatured) return 1;
+                if ($aFeatured && ! $bFeatured) {
+                    return -1;
+                }
+                if (! $aFeatured && $bFeatured) {
+                    return 1;
+                }
+
                 return 0;
             });
 
@@ -1288,19 +1313,21 @@ class GroupController extends Controller
     protected function createQuestionFromTemplate($template, $match, $group)
     {
         try {
-            if (!is_object($template)) {
+            if (! is_object($template)) {
                 Log::warning('Template no es un objeto:', [
                     'template' => $template,
-                    'match_id' => $match['id']
+                    'match_id' => $match['id'],
                 ]);
+
                 return null;
             }
 
-            if (!isset($template->text) || !isset($template->type) || !isset($template->options)) {
+            if (! isset($template->text) || ! isset($template->type) || ! isset($template->options)) {
                 Log::warning('Template incompleto:', [
                     'template' => $template,
-                    'match_id' => $match['id']
+                    'match_id' => $match['id'],
                 ]);
+
                 return null;
             }
 
@@ -1311,11 +1338,12 @@ class GroupController extends Controller
             );
 
             $options = collect($template->options)->map(function ($option) use ($match) {
-                if (!isset($option['text'])) {
+                if (! isset($option['text'])) {
                     Log::warning('Opción sin texto:', [
                         'option' => $option,
-                        'match_id' => $match['id']
+                        'match_id' => $match['id'],
                     ]);
+
                     return null;
                 }
 
@@ -1324,9 +1352,10 @@ class GroupController extends Controller
                     [$match['home_team'], $match['away_team'], $match['home_team'], $match['away_team']],
                     $option['text']
                 );
+
                 return [
                     'text' => $optionText,
-                    'is_correct' => $option['is_correct'] ?? false
+                    'is_correct' => $option['is_correct'] ?? false,
                 ];
             })->filter()->toArray();
 
@@ -1345,20 +1374,21 @@ class GroupController extends Controller
                         ['text' => $homeTeamPlayers[$randomHomeKeys[0]]['player']['name'] ?? 'Jugador 1', 'is_correct' => false],
                         ['text' => $homeTeamPlayers[$randomHomeKeys[1] ?? $randomHomeKeys[0]]['player']['name'] ?? 'Jugador 2', 'is_correct' => false],
                         ['text' => $awayTeamPlayers[$randomAwayKeys[0]]['player']['name'] ?? 'Jugador 3', 'is_correct' => false],
-                        ['text' => $awayTeamPlayers[$randomAwayKeys[1] ?? $randomAwayKeys[0]]['player']['name'] ?? 'Jugador 4', 'is_correct' => false]
+                        ['text' => $awayTeamPlayers[$randomAwayKeys[1] ?? $randomAwayKeys[0]]['player']['name'] ?? 'Jugador 4', 'is_correct' => false],
                     ];
 
                     shuffle($options);
                 } catch (\Exception $e) {
                     Log::error('Error al obtener jugadores:', [
                         'error' => $e->getMessage(),
-                        'match' => $match
+                        'match' => $match,
                     ]);
+
                     return null;
                 }
             }
 
-            $availableUntil = \Carbon\Carbon::parse($match['date'])
+            $availableUntil = Carbon::parse($match['date'])
                 ->setTimezone('UTC')
                 ->format('Y-m-d H:i:s');
 
@@ -1380,11 +1410,12 @@ class GroupController extends Controller
                 'template_question_id' => $template->id ?? null,
             ];
 
-            if (!isset($questionData['title']) || !isset($questionData['options'])) {
+            if (! isset($questionData['title']) || ! isset($questionData['options'])) {
                 Log::warning('Datos de pregunta incompletos:', [
                     'question_data' => $questionData,
-                    'match_id' => $match['id']
+                    'match_id' => $match['id'],
                 ]);
+
                 return null;
             }
 
@@ -1392,7 +1423,7 @@ class GroupController extends Controller
                 'title' => $questionData['title'],
                 'group_id' => $questionData['group_id'],
                 'match_id' => $questionData['match_id'],
-                'template_question_id' => $questionData['template_question_id']
+                'template_question_id' => $questionData['template_question_id'],
             ], [
                 'type' => $template->type,
                 'title' => $questionData['title'],
@@ -1403,7 +1434,7 @@ class GroupController extends Controller
                 'available_until' => $availableUntil,
                 'points' => $points,
                 'is_featured' => $isMatchFeatured,
-                'template_question_id' => $questionData['template_question_id']
+                'template_question_id' => $questionData['template_question_id'],
             ]);
 
             if ($template->type === 'predictive' && is_array($questionData['options'])) {
@@ -1411,10 +1442,10 @@ class GroupController extends Controller
                     QuestionOption::updateOrCreate(
                         [
                             'question_id' => $question->id,
-                            'text' => $option['text']
+                            'text' => $option['text'],
                         ],
                         [
-                            'is_correct' => $option['is_correct'] ?? false
+                            'is_correct' => $option['is_correct'] ?? false,
                         ]
                     );
                 }
@@ -1426,10 +1457,10 @@ class GroupController extends Controller
                     QuestionOption::updateOrCreate(
                         [
                             'question_id' => $question->id,
-                            'text' => $member->name
+                            'text' => $member->name,
                         ],
                         [
-                            'is_correct' => false
+                            'is_correct' => false,
                         ]
                     );
                 }
@@ -1438,15 +1469,16 @@ class GroupController extends Controller
             Log::info('Pregunta creada:', [
                 'question_id' => $question->id,
                 'match_id' => $match['id'],
-                'title' => $questionText
+                'title' => $questionText,
             ]);
 
             return $question->load('options');
         } catch (\Exception $e) {
             Log::error('Error al crear pregunta desde template:', [
                 'error' => $e->getMessage(),
-                'match_id' => $match['id']
+                'match_id' => $match['id'],
             ]);
+
             return null;
         }
     }
@@ -1471,7 +1503,7 @@ class GroupController extends Controller
 
         return response()->json([
             'success' => true,
-            'reward_or_penalty' => $group->reward_or_penalty
+            'reward_or_penalty' => $group->reward_or_penalty,
         ]);
     }
 
@@ -1481,9 +1513,9 @@ class GroupController extends Controller
     public function showPredictiveResults(Group $group)
     {
         // Verificar que el usuario sea miembro del grupo
-        if (!$group->users->contains('id', auth()->id())) {
+        if (! $group->users->contains('id', auth()->id())) {
             throw new GroupAccessException(
-                "No tienes acceso a este grupo",
+                'No tienes acceso a este grupo',
                 $group->id,
                 auth()->id()
             );
@@ -1500,7 +1532,7 @@ class GroupController extends Controller
                 'question' => function ($query) {
                     $query->with(['football_match', 'options']);
                 },
-                'questionOption'
+                'questionOption',
             ])
             ->orderBy('created_at', 'desc')
             ->limit(20) // Últimas 20 respuestas
@@ -1518,7 +1550,7 @@ class GroupController extends Controller
             })
             ->with([
                 'user:id,name', // Solo cargar campos necesarios
-                'questionOption:id,text'
+                'questionOption:id,text',
             ])
             ->get()
             ->groupBy('question_id');
@@ -1536,7 +1568,7 @@ class GroupController extends Controller
             'correct_answers' => $predictiveAnswers->where('is_correct', true)->count(),
             'total_points' => $predictiveAnswers->sum('points_earned'),
             'accuracy_percentage' => $predictiveAnswers->count() > 0 ?
-                round(($predictiveAnswers->where('is_correct', true)->count() / $predictiveAnswers->count()) * 100, 1) : 0
+                round(($predictiveAnswers->where('is_correct', true)->count() / $predictiveAnswers->count()) * 100, 1) : 0,
         ];
 
         // Pasar $allVotes a la vista
@@ -1580,7 +1612,7 @@ class GroupController extends Controller
     protected function calculateUserAccuracy($user)
     {
         $totalAnswers = Answer::where('user_id', $user->id)
-            ->whereHas('question', function($q) {
+            ->whereHas('question', function ($q) {
                 $q->whereNotNull('result_verified_at');
             })
             ->count();
@@ -1591,7 +1623,7 @@ class GroupController extends Controller
 
         $correctAnswers = Answer::where('user_id', $user->id)
             ->where('is_correct', true)
-            ->whereHas('question', function($q) {
+            ->whereHas('question', function ($q) {
                 $q->whereNotNull('result_verified_at');
             })
             ->count();
@@ -1620,7 +1652,7 @@ class GroupController extends Controller
     /**
      * Get the featured public group (first active public group)
      *
-     * @return \App\Models\Group|null
+     * @return Group|null
      */
     protected function getFeaturedPublicGroup()
     {
@@ -1643,7 +1675,7 @@ class GroupController extends Controller
      * C6: grupos publicos activos de champions/laliga/premier, el mas reciente de cada
      * competicion, en ese orden, con competition y users_count (consultas fijas).
      */
-    protected function getFeaturedCompetitionGroups(): \Illuminate\Support\Collection
+    protected function getFeaturedCompetitionGroups(): Collection
     {
         $order = ['champions', 'laliga', 'premier'];
 
@@ -1663,7 +1695,7 @@ class GroupController extends Controller
     /**
      * Get the featured quiz group (first active quiz group)
      *
-     * @return \App\Models\Group|null
+     * @return Group|null
      */
     protected function getFeaturedQuizGroup()
     {
@@ -1683,7 +1715,7 @@ class GroupController extends Controller
 
         $unansweredQuestions = Question::whereIn('group_id', $groupIds)
             ->where('available_until', '>', now())
-            ->whereDoesntHave('answers', function($q) use ($user) {
+            ->whereDoesntHave('answers', function ($q) use ($user) {
                 $q->where('user_id', $user->id);
             })
             ->exists();
@@ -1697,32 +1729,32 @@ class GroupController extends Controller
     public function getRanking(Group $group)
     {
         // Verify user has access
-        if (!$group->users->contains('id', auth()->id())) {
+        if (! $group->users->contains('id', auth()->id())) {
             return response()->json([
-                'error' => 'No tienes acceso a este grupo'
+                'error' => 'No tienes acceso a este grupo',
             ], 403);
         }
 
         // Get ranked users with their stats
         $rankedUsers = $group->users()
             ->withCount([
-                'answers as correct_answers' => function($q) use ($group) {
+                'answers as correct_answers' => function ($q) use ($group) {
                     $q->where('is_correct', true)
-                      ->whereHas('question', function($query) use ($group) {
-                          $query->where('group_id', $group->id);
-                      });
-                }
+                        ->whereHas('question', function ($query) use ($group) {
+                            $query->where('group_id', $group->id);
+                        });
+                },
             ])
             ->orderBy('total_points', 'desc')
             ->get()
-            ->map(function($user, $index) {
+            ->map(function ($user, $index) {
                 return [
                     'id' => $user->id,
                     'name' => $user->name,
                     'total_points' => $user->total_points ?? 0,
                     'correct_answers' => $user->correct_answers ?? 0,
                     'rank' => $index + 1,
-                    'is_current_user' => $user->id === auth()->id()
+                    'is_current_user' => $user->id === auth()->id(),
                 ];
             });
 
@@ -1734,8 +1766,8 @@ class GroupController extends Controller
             'stats' => [
                 'total_players' => $rankedUsers->count(),
                 'user_position' => $currentUser['rank'] ?? null,
-                'user_points' => $currentUser['total_points'] ?? 0
-            ]
+                'user_points' => $currentUser['total_points'] ?? 0,
+            ],
         ]);
     }
 
@@ -1755,9 +1787,9 @@ class GroupController extends Controller
     {
         // Verify user has access or group is public
         $isPublicGroup = $group->category === 'quiz';
-        if (!$isPublicGroup && !$group->users->contains('id', auth()->id())) {
+        if (! $isPublicGroup && ! $group->users->contains('id', auth()->id())) {
             return response()->json([
-                'error' => 'No tienes acceso a este grupo'
+                'error' => 'No tienes acceso a este grupo',
             ], 403);
         }
 
@@ -1775,20 +1807,20 @@ class GroupController extends Controller
                     'total_players' => 0,
                     'user_position' => null,
                     'user_points' => 0,
-                    'user_time' => 0
-                ]
+                    'user_time' => 0,
+                ],
             ]);
         }
 
         // 🎯 FIX: Filtrar SOLO respuestas para preguntas de este grupo específico
         $rankedUsers = User::query()
-            ->whereHas('groups', function($q) use ($group) {
+            ->whereHas('groups', function ($q) use ($group) {
                 $q->where('group_id', $group->id);
             })
             ->selectRaw('users.id, users.name, users.avatar, users.avatar_cloudflare_id, users.avatar_provider')
             ->selectRaw('COALESCE(SUM(CASE WHEN answers.is_correct = 1 THEN answers.points_earned ELSE 0 END), 0) as total_points')
             ->selectRaw('COALESCE(TIMESTAMPDIFF(SECOND, MIN(answers.answered_at), MAX(answers.answered_at)), 0) as total_time_seconds')
-            ->leftJoin('answers', function($join) use ($quizQuestions) {
+            ->leftJoin('answers', function ($join) use ($quizQuestions) {
                 $join->on('users.id', '=', 'answers.user_id')
                     ->whereIn('answers.question_id', $quizQuestions);  // 🎮 Solo respuestas de preguntas en este grupo
             })
@@ -1797,7 +1829,7 @@ class GroupController extends Controller
             ->orderBy('total_time_seconds', 'asc')
             ->get()
             ->values()
-            ->map(function($user, $index) {
+            ->map(function ($user, $index) {
                 return [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -1808,7 +1840,7 @@ class GroupController extends Controller
                     'total_time_formatted' => $this->formatSeconds($user->total_time_seconds ?? 0),
                     'rank' => $index + 1,
                     'position' => ['🥇', '🥈', '🥉'][$index] ?? '•',
-                    'is_current_user' => $user->id === auth()->id()
+                    'is_current_user' => $user->id === auth()->id(),
                 ];
             });
 
@@ -1822,8 +1854,8 @@ class GroupController extends Controller
                 'user_position' => $currentUser['rank'] ?? null,
                 'user_points' => $currentUser['total_points'] ?? 0,
                 'user_time' => $currentUser['total_time_seconds'] ?? 0,
-                'user_time_formatted' => $currentUser['total_time_formatted'] ?? '00:00:00'
-            ]
+                'user_time_formatted' => $currentUser['total_time_formatted'] ?? '00:00:00',
+            ],
         ]);
     }
 
@@ -1838,7 +1870,7 @@ class GroupController extends Controller
         }
 
         return view('groups.quiz-ranking', [
-            'group' => $group
+            'group' => $group,
         ]);
     }
 
@@ -1855,7 +1887,7 @@ class GroupController extends Controller
         return sprintf('%02d:%02d:%02d', $hours, $minutes, $secs);
     }
 
-    function getGroupsByMatch($matchId)
+    public function getGroupsByMatch($matchId)
     {
         $match = FootballMatch::findOrFail($matchId);
 
@@ -1871,7 +1903,7 @@ class GroupController extends Controller
             ->with(['users', 'competition'])
             ->withCount(['users as members_count'])
             // Solo grupos donde el usuario es miembro
-            ->whereHas('users', function($q) {
+            ->whereHas('users', function ($q) {
                 $q->where('user_id', auth()->id());
             })
             ->orderBy('members_count', 'desc')
@@ -1881,7 +1913,7 @@ class GroupController extends Controller
             'match' => $match,
             'groups' => $groups,
             'competitionId' => $match->competition_id,
-            'competitionName' => $match->competition->name ?? 'Competition'
+            'competitionName' => $match->competition->name ?? 'Competition',
         ]);
     }
 
@@ -1891,9 +1923,9 @@ class GroupController extends Controller
     public function showPreMatches(Group $group)
     {
         // Verify user is member of the group
-        if (!$group->users->contains('id', auth()->id())) {
+        if (! $group->users->contains('id', auth()->id())) {
             throw new GroupAccessException(
-                "No tienes acceso a este grupo",
+                'No tienes acceso a este grupo',
                 $group->id,
                 auth()->id()
             );
@@ -1905,32 +1937,32 @@ class GroupController extends Controller
                 'match',
                 'creator:id,name,avatar',
                 'propositions.user:id,name,avatar',
-                'propositions.votes'
+                'propositions.votes',
             ])
             ->orderByDesc('created_at')
             ->get();
 
         // Get penalties for this group
-        $groupPenalties = \App\Models\GroupPenalty::where('group_id', $group->id)
+        $groupPenalties = GroupPenalty::where('group_id', $group->id)
             ->with(['user:id,name,avatar', 'preMatch'])
             ->get();
 
         return view('pre-match.group', [
             'group' => $group,
             'preMatches' => $preMatches,
-            'groupPenalties' => $groupPenalties
+            'groupPenalties' => $groupPenalties,
         ]);
     }
 
     /**
      * Show detailed view of a Pre Match
      */
-    public function showPreMatchDetail(Group $group, \App\Models\PreMatch $preMatch)
+    public function showPreMatchDetail(Group $group, PreMatch $preMatch)
     {
         // Verify user is member of the group
-        if (!$group->users->contains('id', auth()->id())) {
+        if (! $group->users->contains('id', auth()->id())) {
             throw new GroupAccessException(
-                "No tienes acceso a este grupo",
+                'No tienes acceso a este grupo',
                 $group->id,
                 auth()->id()
             );
@@ -1952,14 +1984,14 @@ class GroupController extends Controller
                     'votes' => function ($q) {
                         // Load ALL votes (not just current user's) so counters display correctly
                         $q->with('user:id,name,avatar,avatar_cloudflare_id,avatar_provider');
-                    }
+                    },
                 ])->orderByDesc('created_at');
-            }
+            },
         ]);
 
         return view('pre-match.show', [
             'group' => $group,
-            'preMatch' => $preMatch
+            'preMatch' => $preMatch,
         ]);
     }
 }

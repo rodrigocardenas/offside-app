@@ -1,16 +1,20 @@
 <?php
+
 namespace App\Services;
 
+use App\Exceptions\FootballApiException;
+use App\Models\FootballMatch;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
-use App\Models\FootballMatch;
-use App\Exceptions\FootballApiException;
 
 class FootballService
 {
     protected $apiKey;
+
     protected $baseUrl;
+
     protected $leagueMap;
 
     public function __construct()
@@ -50,14 +54,14 @@ class FootballService
             $request = $request->withoutVerifying();
         }
 
-        return $request->get($this->baseUrl . $endpoint, $params);
+        return $request->get($this->baseUrl.$endpoint, $params);
     }
 
     public function getNextMatches(string $competition, int $limit = 5)
     {
         $leagueId = $this->leagueMap[$competition] ?? null;
 
-        if (!$leagueId) {
+        if (! $leagueId) {
             throw new FootballApiException(
                 "Competencia no soportada: $competition",
                 ['competition' => $competition, 'available_competitions' => array_keys($this->leagueMap)]
@@ -66,7 +70,7 @@ class FootballService
 
         $response = Http::withoutVerifying()->withHeaders([
             'x-apisports-key' => $this->apiKey,
-        ])->get($this->baseUrl . 'fixtures', [
+        ])->get($this->baseUrl.'fixtures', [
             'league' => 239,
             'season' => 2025,
             'next' => $limit,
@@ -80,7 +84,7 @@ class FootballService
                     'league_id' => $leagueId,
                     'season' => 2025,
                     'status_code' => $response->status(),
-                    'response_body' => $response->body()
+                    'response_body' => $response->body(),
                 ]
             );
         }
@@ -115,21 +119,21 @@ class FootballService
             $response = Http::withoutVerifying()->withHeaders([
                 'X-Auth-Token' => config('services.football_data.api_key'),
             ])->get("http://api.football-data.org/v4/competitions/{$competitionId}/matches", [
-                'season' => $currentSeason
+                'season' => $currentSeason,
             ]);
 
             // Si no hay datos en la temporada calculada, intentar con la temporada anterior
-            if (!$response->successful() || empty($response->json()['matches'])) {
+            if (! $response->successful() || empty($response->json()['matches'])) {
                 $previousSeason = $currentSeason - 1;
                 Log::info("No se encontraron partidos en temporada $currentSeason, intentando con temporada anterior: $previousSeason");
 
                 $response = Http::withoutVerifying()->withHeaders([
                     'X-Auth-Token' => config('services.football_data.api_key'),
                 ])->get("http://api.football-data.org/v4/competitions/{$competitionId}/matches", [
-                    'season' => $previousSeason
+                    'season' => $previousSeason,
                 ]);
             } else {
-                Log::info("Partidos encontrados en temporada calculada: " . count($response->json()['matches'] ?? []));
+                Log::info('Partidos encontrados en temporada calculada: '.count($response->json()['matches'] ?? []));
             }
 
             if ($response->successful()) {
@@ -175,7 +179,7 @@ class FootballService
             ])->get("http://api.football-data.org/v4/competitions/{$competitionId}/matches", [
                 'season' => $season,
                 'dateFrom' => $date,
-                'dateTo' => $date
+                'dateTo' => $date,
             ]);
 
             if ($response->successful()) {
@@ -193,11 +197,13 @@ class FootballService
                     ];
                 });
 
-                Log::info("Partidos encontrados para fecha $date: " . $matches->count());
+                Log::info("Partidos encontrados para fecha $date: ".$matches->count());
+
                 return $matches;
             }
 
             Log::warning("No se encontraron partidos para fecha $date");
+
             return collect();
         });
     }
@@ -206,19 +212,19 @@ class FootballService
     {
         $response = Http::withoutVerifying()->withHeaders([
             'x-apisports-key' => $this->apiKey,
-        ])->get($this->baseUrl . 'fixtures', [
-            'id' => $matchId
+        ])->get($this->baseUrl.'fixtures', [
+            'id' => $matchId,
         ]);
 
         if ($response->successful()) {
             $fixture = $response->json('response.0');
-            if (!$fixture) {
+            if (! $fixture) {
                 return null;
             }
 
             // Busca el partido en la base de datos
             $match = FootballMatch::find($matchId);
-            if (!$match) {
+            if (! $match) {
                 // Si no existe, puedes crearlo o retornar null
                 return null;
             }
@@ -281,7 +287,7 @@ class FootballService
             $estadisticasString = $this->formatearEstadisticas($estadisticas);
 
             // Crear un objeto con los datos actualizados sin modificar el registro original
-            $updatedMatch = new FootballMatch();
+            $updatedMatch = new FootballMatch;
             $updatedMatch->id = $match->id;
             $updatedMatch->home_team = $fixture['teams']['home']['name'] ?? $match->home_team;
             $updatedMatch->away_team = $fixture['teams']['away']['name'] ?? $match->away_team;
@@ -290,7 +296,7 @@ class FootballService
             $updatedMatch->home_team_score = $fixture['goals']['home'] ?? null;
             $updatedMatch->away_team_score = $fixture['goals']['away'] ?? null;
             $updatedMatch->score = ($fixture['goals']['home'] && $fixture['goals']['away'])
-                ? $fixture['goals']['home'] . ' - ' . $fixture['goals']['away']
+                ? $fixture['goals']['home'].' - '.$fixture['goals']['away']
                 : null;
             $updatedMatch->events = $eventosString;
 
@@ -309,18 +315,18 @@ class FootballService
         usleep($delay);
     }
 
-        /**
+    /**
      * Determina la temporada correcta basada en la fecha del partido
      * Para la mayoría de ligas europeas, la temporada va de agosto a julio
      */
     private function getSeasonForDate($matchDate = null)
     {
-        if (!$matchDate) {
+        if (! $matchDate) {
             $matchDate = now();
         }
 
         if (is_string($matchDate)) {
-            $matchDate = \Carbon\Carbon::parse($matchDate);
+            $matchDate = Carbon::parse($matchDate);
         }
 
         $year = $matchDate->year;
@@ -345,7 +351,7 @@ class FootballService
             // 'chile-campeonato-nacional',
             'liga-argentina',
             'liga-mexicana',
-            'liga-brasilera'
+            'liga-brasilera',
         ];
 
         return in_array($competition, $latinAmericanLeagues);
@@ -358,7 +364,7 @@ class FootballService
     private function getTournamentType($matchDate)
     {
         if (is_string($matchDate)) {
-            $matchDate = \Carbon\Carbon::parse($matchDate);
+            $matchDate = Carbon::parse($matchDate);
         }
 
         $month = $matchDate->month;
@@ -372,7 +378,7 @@ class FootballService
         }
     }
 
-            /**
+    /**
      * Extrae el fixtureId del external_id almacenado
      * El external_id puede tener diferentes formatos:
      * 1. Número directo (fixture ID): "123456"
@@ -385,6 +391,7 @@ class FootballService
         // Si el external_id es directamente un número (fixture ID), retornarlo
         if (is_numeric($externalId)) {
             Log::info("External_id es un número directo: $externalId");
+
             return $externalId;
         }
 
@@ -396,20 +403,20 @@ class FootballService
             $awayTeam = $parts[1];
             $dateString = $parts[2];
 
-            Log::info("Parsing external_id:", [
+            Log::info('Parsing external_id:', [
                 'home_team' => $homeTeam,
                 'away_team' => $awayTeam,
-                'date_string' => $dateString
+                'date_string' => $dateString,
             ]);
 
             try {
                 // Convertir la fecha a formato legible
-                $date = \Carbon\Carbon::parse($dateString);
+                $date = Carbon::parse($dateString);
                 $season = $date->year;
 
-                Log::info("Fecha parseada:", [
+                Log::info('Fecha parseada:', [
                     'date' => $date->toISOString(),
-                    'season' => $season
+                    'season' => $season,
                 ]);
 
                 // Usar la fecha del partido si está disponible, sino usar la fecha del external_id
@@ -424,7 +431,7 @@ class FootballService
                 // Luego agregar las competiciones por defecto
                 $defaultCompetitions = ['liga-colombia', 'champions-league', 'premier-league', 'la-liga', 'bundesliga', 'serie-a', 'fa-cup', 'league-cup', 'copa-del-rey'];
                 foreach ($defaultCompetitions as $comp) {
-                    if (!in_array($comp, $competitions)) {
+                    if (! in_array($comp, $competitions)) {
                         $competitions[] = $comp;
                     }
                 }
@@ -434,6 +441,7 @@ class FootballService
                     $fixtureId = $this->buscarFixtureId($competition, $season, $homeTeam, $awayTeam, $searchDate);
                     if ($fixtureId) {
                         Log::info("Fixture encontrado en $competition: $fixtureId");
+
                         return $fixtureId;
                     }
                 }
@@ -445,12 +453,13 @@ class FootballService
                         $fixtureId = $this->buscarFixtureIdLatinoamericano($competition, $season, $homeTeam, $awayTeam);
                         if ($fixtureId) {
                             Log::info("Fixture encontrado sin filtros en $competition: $fixtureId");
+
                             return $fixtureId;
                         }
                     }
                 }
             } catch (\Exception $e) {
-                Log::error("Error al parsear fecha del external_id: " . $e->getMessage());
+                Log::error('Error al parsear fecha del external_id: '.$e->getMessage());
             }
         } else {
             Log::warning("Formato de external_id no reconocido: $externalId");
@@ -476,13 +485,15 @@ class FootballService
             ?? env('APISPORTS_API_KEY')
             ?? env('API_SPORTS_KEY');
 
-        if (!$apiKey) {
-            Log::error("FOOTBALL_API_KEY no configurada en obtenerFixtureDirecto");
+        if (! $apiKey) {
+            Log::error('FOOTBALL_API_KEY no configurada en obtenerFixtureDirecto');
+
             return null;
         }
 
-        if (!$fixtureId || !is_numeric($fixtureId)) {
+        if (! $fixtureId || ! is_numeric($fixtureId)) {
             Log::error("Fixture ID inválido: $fixtureId");
+
             return null;
         }
 
@@ -494,15 +505,16 @@ class FootballService
                 $response = Http::withoutVerifying()
                     ->withHeaders(['x-apisports-key' => $apiKey])
                     ->timeout(10)
-                    ->get("https://v3.football.api-sports.io/fixtures", [
-                        'id' => $fixtureId
+                    ->get('https://v3.football.api-sports.io/fixtures', [
+                        'id' => $fixtureId,
                     ]);
 
                 if ($response->successful()) {
                     $data = $response->json();
 
-                    if (!isset($data['response']) || !is_array($data['response']) || count($data['response']) === 0) {
+                    if (! isset($data['response']) || ! is_array($data['response']) || count($data['response']) === 0) {
                         Log::warning("No se encontró fixture en API Football para ID: $fixtureId");
+
                         return null;
                     }
 
@@ -513,19 +525,19 @@ class FootballService
                         'fixture' => [
                             'id' => $matchData['fixture']['id'],
                             'date' => $matchData['fixture']['date'],
-                            'status' => $matchData['fixture']['status']['short'] ?? 'TIMED'
+                            'status' => $matchData['fixture']['status']['short'] ?? 'TIMED',
                         ],
                         'teams' => [
                             'home' => [
                                 'id' => $matchData['teams']['home']['id'],
                                 'name' => $matchData['teams']['home']['name'],
-                                'logo' => $matchData['teams']['home']['logo'] ?? null
+                                'logo' => $matchData['teams']['home']['logo'] ?? null,
                             ],
                             'away' => [
                                 'id' => $matchData['teams']['away']['id'],
                                 'name' => $matchData['teams']['away']['name'],
-                                'logo' => $matchData['teams']['away']['logo'] ?? null
-                            ]
+                                'logo' => $matchData['teams']['away']['logo'] ?? null,
+                            ],
                         ],
                         'goals' => [
                             'home' => $matchData['goals']['home'],
@@ -535,15 +547,15 @@ class FootballService
                             'fullTime' => [
                                 'home' => $matchData['goals']['home'],
                                 'away' => $matchData['goals']['away'],
-                            ]
-                        ]
+                            ],
+                        ],
                     ];
 
-                    Log::info("Fixture obtenido exitosamente de API Football PRO", [
+                    Log::info('Fixture obtenido exitosamente de API Football PRO', [
                         'fixture_id' => $fixtureId,
                         'home' => $fixture['teams']['home']['name'],
                         'away' => $fixture['teams']['away']['name'],
-                        'score' => $fixture['goals']['home'] . '-' . $fixture['goals']['away']
+                        'score' => $fixture['goals']['home'].'-'.$fixture['goals']['away'],
                     ]);
 
                     return $fixture;
@@ -556,11 +568,12 @@ class FootballService
                         $delaySeconds *= 2;
                     }
                 } else {
-                    Log::error("Error al obtener fixture de API Football (attempt $attempt): " . $response->status());
+                    Log::error("Error al obtener fixture de API Football (attempt $attempt): ".$response->status());
+
                     return null;
                 }
             } catch (\Exception $e) {
-                Log::error("Exception en obtenerFixtureDirecto (attempt $attempt): " . $e->getMessage());
+                Log::error("Exception en obtenerFixtureDirecto (attempt $attempt): ".$e->getMessage());
                 if ($attempt < $maxRetries) {
                     sleep($delaySeconds);
                 }
@@ -581,7 +594,7 @@ class FootballService
             ?? env('APISPORTS_API_KEY')
             ?? env('API_SPORTS_KEY');
 
-        if (!$apiKey || !is_numeric($fixtureId)) {
+        if (! $apiKey || ! is_numeric($fixtureId)) {
             return null;
         }
 
@@ -589,12 +602,13 @@ class FootballService
             $response = Http::withoutVerifying()
                 ->withHeaders(['x-apisports-key' => $apiKey])
                 ->timeout(10)
-                ->get("https://v3.football.api-sports.io/fixtures/events", [
-                    'fixture' => $fixtureId
+                ->get('https://v3.football.api-sports.io/fixtures/events', [
+                    'fixture' => $fixtureId,
                 ]);
 
-            if (!$response->successful()) {
-                Log::warning("Error al obtener eventos de fixture {$fixtureId}: " . $response->status());
+            if (! $response->successful()) {
+                Log::warning("Error al obtener eventos de fixture {$fixtureId}: ".$response->status());
+
                 return null;
             }
 
@@ -614,10 +628,12 @@ class FootballService
                 ];
             }
 
-            Log::info("Eventos obtenidos del fixture {$fixtureId}: " . count($formattedEvents) . " eventos");
+            Log::info("Eventos obtenidos del fixture {$fixtureId}: ".count($formattedEvents).' eventos');
+
             return $formattedEvents;
         } catch (\Exception $e) {
             Log::warning("Exception al obtener eventos: {$e->getMessage()}");
+
             return null;
         }
     }
@@ -633,7 +649,7 @@ class FootballService
             ?? env('APISPORTS_API_KEY')
             ?? env('API_SPORTS_KEY');
 
-        if (!$apiKey || !is_numeric($fixtureId)) {
+        if (! $apiKey || ! is_numeric($fixtureId)) {
             return null;
         }
 
@@ -641,12 +657,13 @@ class FootballService
             $response = Http::withoutVerifying()
                 ->withHeaders(['x-apisports-key' => $apiKey])
                 ->timeout(10)
-                ->get("https://v3.football.api-sports.io/fixtures/statistics", [
-                    'fixture' => $fixtureId
+                ->get('https://v3.football.api-sports.io/fixtures/statistics', [
+                    'fixture' => $fixtureId,
                 ]);
 
-            if (!$response->successful()) {
-                Log::warning("Error al obtener estadísticas de fixture {$fixtureId}: " . $response->status());
+            if (! $response->successful()) {
+                Log::warning("Error al obtener estadísticas de fixture {$fixtureId}: ".$response->status());
+
                 return null;
             }
 
@@ -655,6 +672,7 @@ class FootballService
 
             if (empty($stats)) {
                 Log::info("No hay estadísticas disponibles para fixture {$fixtureId}");
+
                 return null;
             }
 
@@ -664,7 +682,7 @@ class FootballService
                 'api_verified' => true,
                 'fixture_id' => $fixtureId,
                 'updated_at' => now()->toIso8601String(),
-                'teams' => []
+                'teams' => [],
             ];
 
             foreach ($stats as $teamStats) {
@@ -711,10 +729,12 @@ class FootballService
                 $estadisticas['teams'][$teamName] = $teamStats_formatted;
             }
 
-            Log::info("Estadísticas obtenidas para fixture {$fixtureId}: " . count($estadisticas['teams']) . " equipos");
+            Log::info("Estadísticas obtenidas para fixture {$fixtureId}: ".count($estadisticas['teams']).' equipos');
+
             return $estadisticas;
         } catch (\Exception $e) {
             Log::warning("Exception al obtener estadísticas: {$e->getMessage()}");
+
             return null;
         }
     }
@@ -729,6 +749,7 @@ class FootballService
                 return $stat['value'] ?? null;
             }
         }
+
         return null;
     }
 
@@ -738,7 +759,7 @@ class FootballService
     public function buscarFixtureId($competition, $season, $homeTeam, $awayTeam, $matchDate = null)
     {
         $leagueId = $this->leagueMap[$competition] ?? null;
-        if (!$leagueId) {
+        if (! $leagueId) {
             Log::warning("Competencia no soportada: $competition, usando Champions League como fallback");
             $leagueId = $this->leagueMap['champions-league'];
         }
@@ -750,9 +771,9 @@ class FootballService
         $dateTo = null;
 
         if ($matchDate) {
-            $matchDateObj = \Carbon\Carbon::parse($matchDate);
+            $matchDateObj = Carbon::parse($matchDate);
 
-                        // Para ligas latinoamericanas, usar un rango más amplio para encontrar el partido
+            // Para ligas latinoamericanas, usar un rango más amplio para encontrar el partido
             if ($this->isLatinAmericanLeague($competition)) {
                 $tournamentType = $this->getTournamentType($matchDate);
                 Log::info("Liga latinoamericana detectada, torneo: $tournamentType");
@@ -778,7 +799,7 @@ class FootballService
             $params = [
                 'league' => $leagueId,
                 'season' => $season,
-                'status' => 'FT'
+                'status' => 'FT',
             ];
 
             // Agregar filtros de fecha si están disponibles
@@ -789,9 +810,9 @@ class FootballService
 
             $response = Http::withoutVerifying()->withHeaders([
                 'x-apisports-key' => $this->apiKey,
-            ])->get($this->baseUrl . 'fixtures', $params);
+            ])->get($this->baseUrl.'fixtures', $params);
 
-            Log::info("API Response Status (attempt $attempt): " . $response->status());
+            Log::info("API Response Status (attempt $attempt): ".$response->status());
 
             if ($response->successful()) {
                 break;
@@ -804,31 +825,32 @@ class FootballService
                     $delaySeconds *= 2; // Exponential backoff
                 }
             } else {
-                Log::error("Error en API (attempt $attempt): " . $response->body());
+                Log::error("Error en API (attempt $attempt): ".$response->body());
                 break;
             }
         }
 
-        if (!$response->successful()) {
-            Log::error("Error final en API después de $maxRetries intentos: " . $response->body());
+        if (! $response->successful()) {
+            Log::error("Error final en API después de $maxRetries intentos: ".$response->body());
+
             return null;
         }
 
         $fixtures = $response->json('response') ?? [];
-        if (!is_array($fixtures)) {
-            Log::warning("No se encontraron fixtures o formato incorrecto");
+        if (! is_array($fixtures)) {
+            Log::warning('No se encontraron fixtures o formato incorrecto');
             $fixtures = [];
         }
 
-        Log::info("Fixtures encontrados: " . count($fixtures));
+        Log::info('Fixtures encontrados: '.count($fixtures));
 
-                // Ordenar fixtures por fecha para priorizar el más cercano a la fecha del partido
+        // Ordenar fixtures por fecha para priorizar el más cercano a la fecha del partido
         // Pero solo si tenemos fecha del partido y no es una liga latinoamericana
-        if ($matchDate && !empty($fixtures) && !$this->isLatinAmericanLeague($competition)) {
-            $matchDateObj = \Carbon\Carbon::parse($matchDate);
-            usort($fixtures, function($a, $b) use ($matchDateObj) {
-                $dateA = \Carbon\Carbon::parse($a['fixture']['date']);
-                $dateB = \Carbon\Carbon::parse($b['fixture']['date']);
+        if ($matchDate && ! empty($fixtures) && ! $this->isLatinAmericanLeague($competition)) {
+            $matchDateObj = Carbon::parse($matchDate);
+            usort($fixtures, function ($a, $b) use ($matchDateObj) {
+                $dateA = Carbon::parse($a['fixture']['date']);
+                $dateB = Carbon::parse($b['fixture']['date']);
 
                 $diffA = (int) abs($dateA->diffInDays($matchDateObj));
                 $diffB = (int) abs($dateB->diffInDays($matchDateObj));
@@ -851,10 +873,10 @@ class FootballService
             $match2 = str_contains($home, $awayTeamLower) && str_contains($away, $homeTeamLower);
 
             if ($match1 || $match2) {
-                                // Para ligas latinoamericanas, recolectar todos los partidos y tomar el más reciente
+                // Para ligas latinoamericanas, recolectar todos los partidos y tomar el más reciente
                 if ($this->isLatinAmericanLeague($competition)) {
                     // Si es la primera vez que encontramos un partido, recolectar todos
-                    if (!isset($matchingFixtures)) {
+                    if (! isset($matchingFixtures)) {
                         $matchingFixtures = [];
                     }
 
@@ -862,50 +884,55 @@ class FootballService
                         'fixture' => $fixture,
                         'date' => $fixtureDate,
                         'status' => $fixture['fixture']['status']['long'] ?? 'N/A',
-                        'id' => $fixture['fixture']['id']
+                        'id' => $fixture['fixture']['id'],
                     ];
-                    Log::info("Partido encontrado para liga latinoamericana: ID " . $fixture['fixture']['id'] . ", fecha: $fixtureDate");
+                    Log::info('Partido encontrado para liga latinoamericana: ID '.$fixture['fixture']['id'].", fecha: $fixtureDate");
+
                     continue; // Continuar buscando más partidos
                 }
 
                 // Para otras ligas, verificar que la fecha sea cercana
                 if ($matchDate && $fixtureDate) {
-                    $matchDateObj = \Carbon\Carbon::parse($matchDate);
-                    $fixtureDateObj = \Carbon\Carbon::parse($fixtureDate);
+                    $matchDateObj = Carbon::parse($matchDate);
+                    $fixtureDateObj = Carbon::parse($fixtureDate);
                     $daysDiff = (int) abs($matchDateObj->diffInDays($fixtureDateObj));
 
                     if ($daysDiff <= 3) {
-                        Log::info("¡Fixture encontrado con fecha cercana! ID: " . $fixture['fixture']['id'] . ", diferencia de días: $daysDiff");
+                        Log::info('¡Fixture encontrado con fecha cercana! ID: '.$fixture['fixture']['id'].", diferencia de días: $daysDiff");
+
                         return $fixture['fixture']['id'];
                     } else {
                         Log::info("Fixture encontrado pero fecha muy diferente (diferencia: $daysDiff días), continuando búsqueda...");
+
                         continue;
                     }
                 } else {
-                    Log::info("¡Fixture encontrado! ID: " . $fixture['fixture']['id']);
+                    Log::info('¡Fixture encontrado! ID: '.$fixture['fixture']['id']);
+
                     return $fixture['fixture']['id'];
                 }
             }
         }
 
         // Para ligas latinoamericanas, procesar todos los partidos encontrados
-        if ($this->isLatinAmericanLeague($competition) && isset($matchingFixtures) && !empty($matchingFixtures)) {
+        if ($this->isLatinAmericanLeague($competition) && isset($matchingFixtures) && ! empty($matchingFixtures)) {
             // Ordenar por fecha (más reciente primero)
-            usort($matchingFixtures, function($a, $b) {
-                $dateA = \Carbon\Carbon::parse($a['date']);
-                $dateB = \Carbon\Carbon::parse($b['date']);
+            usort($matchingFixtures, function ($a, $b) {
+                $dateA = Carbon::parse($a['date']);
+                $dateB = Carbon::parse($b['date']);
+
                 return $dateB->timestamp - $dateA->timestamp; // Orden descendente (más reciente primero)
             });
 
             // Tomar el más reciente
             $mostRecent = $matchingFixtures[0];
-            Log::info("Seleccionando el partido más reciente para liga latinoamericana: ID " . $mostRecent['id'] . ", fecha: " . $mostRecent['date'] . ", status: " . $mostRecent['status']);
+            Log::info('Seleccionando el partido más reciente para liga latinoamericana: ID '.$mostRecent['id'].', fecha: '.$mostRecent['date'].', status: '.$mostRecent['status']);
 
             if (count($matchingFixtures) > 1) {
-                Log::info("Se encontraron " . count($matchingFixtures) . " partidos entre estos equipos:");
+                Log::info('Se encontraron '.count($matchingFixtures).' partidos entre estos equipos:');
                 foreach ($matchingFixtures as $index => $match) {
                     $tournamentType = $this->getTournamentType($match['date']);
-                    Log::info("  " . ($index + 1) . ". ID: " . $match['id'] . ", fecha: " . $match['date'] . ", torneo: $tournamentType, status: " . $match['status']);
+                    Log::info('  '.($index + 1).'. ID: '.$match['id'].', fecha: '.$match['date'].", torneo: $tournamentType, status: ".$match['status']);
                 }
             }
 
@@ -915,7 +942,7 @@ class FootballService
         Log::warning("No se encontró fixture para: $homeTeam vs $awayTeam");
 
         // Intentar búsqueda sin filtro de estado
-        Log::info("Intentando búsqueda sin filtro de estado...");
+        Log::info('Intentando búsqueda sin filtro de estado...');
 
         $maxRetries2 = 3;
         $delaySeconds2 = 2;
@@ -926,7 +953,7 @@ class FootballService
 
             $params2 = [
                 'league' => $leagueId,
-                'season' => $season
+                'season' => $season,
             ];
 
             // Agregar filtros de fecha si están disponibles
@@ -937,7 +964,7 @@ class FootballService
 
             $response2 = Http::withoutVerifying()->withHeaders([
                 'x-apisports-key' => $this->apiKey,
-            ])->get($this->baseUrl . 'fixtures', $params2);
+            ])->get($this->baseUrl.'fixtures', $params2);
 
             if ($response2->successful()) {
                 break;
@@ -950,21 +977,21 @@ class FootballService
                     $delaySeconds2 *= 2;
                 }
             } else {
-                Log::error("Error en API sin filtro (attempt $attempt2): " . $response2->body());
+                Log::error("Error en API sin filtro (attempt $attempt2): ".$response2->body());
                 break;
             }
         }
 
         if ($response2->successful()) {
             $fixtures2 = $response2->json('response') ?? [];
-            Log::info("Fixtures sin filtro de estado: " . count($fixtures2));
+            Log::info('Fixtures sin filtro de estado: '.count($fixtures2));
 
-                        // Ordenar fixtures por fecha si tenemos fecha del partido y no es liga latinoamericana
-            if ($matchDate && !empty($fixtures2) && !$this->isLatinAmericanLeague($competition)) {
-                $matchDateObj = \Carbon\Carbon::parse($matchDate);
-                usort($fixtures2, function($a, $b) use ($matchDateObj) {
-                    $dateA = \Carbon\Carbon::parse($a['fixture']['date']);
-                    $dateB = \Carbon\Carbon::parse($b['fixture']['date']);
+            // Ordenar fixtures por fecha si tenemos fecha del partido y no es liga latinoamericana
+            if ($matchDate && ! empty($fixtures2) && ! $this->isLatinAmericanLeague($competition)) {
+                $matchDateObj = Carbon::parse($matchDate);
+                usort($fixtures2, function ($a, $b) use ($matchDateObj) {
+                    $dateA = Carbon::parse($a['fixture']['date']);
+                    $dateB = Carbon::parse($b['fixture']['date']);
 
                     $diffA = (int) abs($dateA->diffInDays($matchDateObj));
                     $diffB = (int) abs($dateB->diffInDays($matchDateObj));
@@ -984,10 +1011,10 @@ class FootballService
                 $match2 = str_contains($home, $awayTeamLower) && str_contains($away, $homeTeamLower);
 
                 if ($match1 || $match2) {
-                                        // Para ligas latinoamericanas, recolectar todos los partidos y tomar el más reciente
+                    // Para ligas latinoamericanas, recolectar todos los partidos y tomar el más reciente
                     if ($this->isLatinAmericanLeague($competition)) {
                         // Si es la primera vez que encontramos un partido, recolectar todos
-                        if (!isset($matchingFixtures2)) {
+                        if (! isset($matchingFixtures2)) {
                             $matchingFixtures2 = [];
                         }
 
@@ -995,27 +1022,31 @@ class FootballService
                             'fixture' => $fixture,
                             'date' => $fixtureDate,
                             'status' => $fixture['fixture']['status']['long'] ?? 'N/A',
-                            'id' => $fixture['fixture']['id']
+                            'id' => $fixture['fixture']['id'],
                         ];
-                        Log::info("Partido encontrado sin filtro para liga latinoamericana: ID " . $fixture['fixture']['id'] . ", fecha: $fixtureDate");
+                        Log::info('Partido encontrado sin filtro para liga latinoamericana: ID '.$fixture['fixture']['id'].", fecha: $fixtureDate");
+
                         continue; // Continuar buscando más partidos
                     }
 
                     // Para otras ligas, verificar que la fecha sea cercana
                     if ($matchDate && $fixtureDate) {
-                        $matchDateObj = \Carbon\Carbon::parse($matchDate);
-                        $fixtureDateObj = \Carbon\Carbon::parse($fixtureDate);
+                        $matchDateObj = Carbon::parse($matchDate);
+                        $fixtureDateObj = Carbon::parse($fixtureDate);
                         $daysDiff = (int) abs($matchDateObj->diffInDays($fixtureDateObj));
 
                         if ($daysDiff <= 3) {
-                            Log::info("¡Fixture encontrado sin filtro de estado con fecha cercana! ID: " . $fixture['fixture']['id'] . " Status: " . $fixture['fixture']['status']['long'] . ", diferencia de días: $daysDiff");
+                            Log::info('¡Fixture encontrado sin filtro de estado con fecha cercana! ID: '.$fixture['fixture']['id'].' Status: '.$fixture['fixture']['status']['long'].", diferencia de días: $daysDiff");
+
                             return $fixture['fixture']['id'];
                         } else {
                             Log::info("Fixture encontrado sin filtro pero fecha muy diferente (diferencia: $daysDiff días), continuando búsqueda...");
+
                             continue;
                         }
                     } else {
-                        Log::info("¡Fixture encontrado sin filtro de estado! ID: " . $fixture['fixture']['id'] . " Status: " . $fixture['fixture']['status']['long']);
+                        Log::info('¡Fixture encontrado sin filtro de estado! ID: '.$fixture['fixture']['id'].' Status: '.$fixture['fixture']['status']['long']);
+
                         return $fixture['fixture']['id'];
                     }
                 }
@@ -1023,23 +1054,24 @@ class FootballService
         }
 
         // Para ligas latinoamericanas, procesar todos los partidos encontrados en la segunda búsqueda
-        if ($this->isLatinAmericanLeague($competition) && isset($matchingFixtures2) && !empty($matchingFixtures2)) {
+        if ($this->isLatinAmericanLeague($competition) && isset($matchingFixtures2) && ! empty($matchingFixtures2)) {
             // Ordenar por fecha (más reciente primero)
-            usort($matchingFixtures2, function($a, $b) {
-                $dateA = \Carbon\Carbon::parse($a['date']);
-                $dateB = \Carbon\Carbon::parse($b['date']);
+            usort($matchingFixtures2, function ($a, $b) {
+                $dateA = Carbon::parse($a['date']);
+                $dateB = Carbon::parse($b['date']);
+
                 return $dateB->timestamp - $dateA->timestamp; // Orden descendente (más reciente primero)
             });
 
             // Tomar el más reciente
             $mostRecent = $matchingFixtures2[0];
-            Log::info("Seleccionando el partido más reciente sin filtro para liga latinoamericana: ID " . $mostRecent['id'] . ", fecha: " . $mostRecent['date'] . ", status: " . $mostRecent['status']);
+            Log::info('Seleccionando el partido más reciente sin filtro para liga latinoamericana: ID '.$mostRecent['id'].', fecha: '.$mostRecent['date'].', status: '.$mostRecent['status']);
 
             if (count($matchingFixtures2) > 1) {
-                Log::info("Se encontraron " . count($matchingFixtures2) . " partidos sin filtro entre estos equipos:");
+                Log::info('Se encontraron '.count($matchingFixtures2).' partidos sin filtro entre estos equipos:');
                 foreach ($matchingFixtures2 as $index => $match) {
                     $tournamentType = $this->getTournamentType($match['date']);
-                    Log::info("  " . ($index + 1) . ". ID: " . $match['id'] . ", fecha: " . $match['date'] . ", torneo: $tournamentType, status: " . $match['status']);
+                    Log::info('  '.($index + 1).'. ID: '.$match['id'].', fecha: '.$match['date'].", torneo: $tournamentType, status: ".$match['status']);
                 }
             }
 
@@ -1056,16 +1088,16 @@ class FootballService
     {
         $response = Http::withoutVerifying()->withHeaders([
             'x-apisports-key' => $this->apiKey,
-        ])->get($this->baseUrl . 'fixtures', [
-            'id' => $fixtureId
+        ])->get($this->baseUrl.'fixtures', [
+            'id' => $fixtureId,
         ]);
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             return null;
         }
 
         $fixture = $response->json('response.0');
-        if (!$fixture) {
+        if (! $fixture) {
             return null;
         }
 
@@ -1142,7 +1174,7 @@ class FootballService
             'eventos' => $eventos,
             'estadisticas' => $estadisticas,
             'eventos_string' => implode(' | ', $eventos),
-            'estadisticas_string' => $this->formatearEstadisticas($estadisticas)
+            'estadisticas_string' => $this->formatearEstadisticas($estadisticas),
         ];
     }
 
@@ -1156,6 +1188,7 @@ class FootballService
                 return $stat['value'] ?? 0;
             }
         }
+
         return 0;
     }
 
@@ -1174,7 +1207,7 @@ class FootballService
             $equipoStats[] = "Tarjetas: 🟨{$stats['tarjetas_amarillas']} 🟥{$stats['tarjetas_rojas']}";
             // $equipoStats[] = "Offsides: {$stats['offsides']}";
 
-            $formato[] = "{$equipo}: " . implode(', ', $equipoStats);
+            $formato[] = "{$equipo}: ".implode(', ', $equipoStats);
         }
 
         return implode(' | ', $formato);
@@ -1187,22 +1220,24 @@ class FootballService
     {
         // 1️⃣ Buscar el partido en base de datos
         $match = FootballMatch::find($localId);
-        if (!$match) {
+        if (! $match) {
             Log::warning("Partido no encontrado en BD: $localId");
+
             return null;
         }
 
         // 2️⃣ Verificar que tenga external_id
-        if (!$match->external_id) {
-            Log::error("El partido no tiene external_id configurado", [
+        if (! $match->external_id) {
+            Log::error('El partido no tiene external_id configurado', [
                 'match_id' => $match->id,
                 'home_team' => $match->home_team,
-                'away_team' => $match->away_team
+                'away_team' => $match->away_team,
             ]);
+
             return null;
         }
 
-        Log::info("Actualizando partido desde API Football PRO:", [
+        Log::info('Actualizando partido desde API Football PRO:', [
             'id' => $match->id,
             'external_id' => $match->external_id,
             'home_team' => $match->home_team,
@@ -1215,27 +1250,29 @@ class FootballService
         $matchDate = $match->date ? $match->date->format('Y-m-d') : null;
         $fixtureId = $this->extraerFixtureIdDelExternalId($match->external_id, $matchDate, $match->league);
 
-        if (!$fixtureId) {
-            Log::warning("No se pudo extraer fixtureId del external_id", [
+        if (! $fixtureId) {
+            Log::warning('No se pudo extraer fixtureId del external_id', [
                 'match_id' => $match->id,
-                'external_id' => $match->external_id
+                'external_id' => $match->external_id,
             ]);
+
             return null;
         }
 
-        Log::info("Fixture ID extraído", [
+        Log::info('Fixture ID extraído', [
             'fixture_id' => $fixtureId,
             'match_date' => $matchDate,
-            'league' => $match->league
+            'league' => $match->league,
         ]);
 
         // 4️⃣ Obtener datos del fixture desde API Football PRO (api-sports.io)
         $fixture = $this->obtenerFixtureDirecto($fixtureId);
-        if (!$fixture) {
-            Log::error("No se pudo obtener fixture de API Football", [
+        if (! $fixture) {
+            Log::error('No se pudo obtener fixture de API Football', [
                 'fixture_id' => $fixtureId,
-                'match_id' => $match->id
+                'match_id' => $match->id,
             ]);
+
             return null;
         }
 
@@ -1272,7 +1309,7 @@ class FootballService
         // Intentar obtener eventos desde API Football
         $events = $this->obtenerEventosFixture($fixtureId);
         if (is_array($events)) {
-            Log::info("Guardando eventos para fixture {$fixtureId}: " . count($events) . " eventos");
+            Log::info("Guardando eventos para fixture {$fixtureId}: ".count($events).' eventos');
             $updateData['events'] = json_encode($events);
         } else {
             Log::warning("No se obtuvieron eventos para fixture {$fixtureId}");
@@ -1286,7 +1323,7 @@ class FootballService
             $estadisticas = $this->obtenerEstadisticasFixture($fixtureId);
 
             if ($estadisticas && isset($estadisticas['teams']) && count($estadisticas['teams']) > 0) {
-                Log::info("✅ Estadísticas obtenidas en intento $attempt para fixture {$fixtureId}: " . count($estadisticas['teams']) . " equipos");
+                Log::info("✅ Estadísticas obtenidas en intento $attempt para fixture {$fixtureId}: ".count($estadisticas['teams']).' equipos');
                 break;
             }
 
@@ -1297,7 +1334,7 @@ class FootballService
         }
 
         if ($estadisticas && isset($estadisticas['teams']) && count($estadisticas['teams']) > 0) {
-            Log::info("Guardando estadísticas reales para fixture {$fixtureId}: " . count($estadisticas['teams']) . " equipos");
+            Log::info("Guardando estadísticas reales para fixture {$fixtureId}: ".count($estadisticas['teams']).' equipos');
             $updateData['statistics'] = json_encode($estadisticas);
         } else {
             Log::warning("❌ No se obtuvieron estadísticas reales para fixture {$fixtureId} después de $maxRetries intentos, guardando metadata");
@@ -1306,7 +1343,7 @@ class FootballService
                 'api_verified' => true,
                 'fixture_id' => $fixtureId,
                 'updated_at' => now()->toIso8601String(),
-                'WARNING' => 'Estadísticas no disponibles del API'
+                'WARNING' => 'Estadísticas no disponibles del API',
             ]);
         }
 
@@ -1318,24 +1355,25 @@ class FootballService
         $updated = $match->update($updateData);
 
         if ($updated) {
-            Log::info("BD actualizada. Verificando columnas...", [
+            Log::info('BD actualizada. Verificando columnas...', [
                 'events_saved' => $match->fresh()->events,
-                'statistics_saved' => $match->fresh()->statistics
+                'statistics_saved' => $match->fresh()->statistics,
             ]);
         }
 
-        if (!$updated) {
-            Log::error("❌ CRÍTICO: No se pudo actualizar partido en BD", [
+        if (! $updated) {
+            Log::error('❌ CRÍTICO: No se pudo actualizar partido en BD', [
                 'match_id' => $match->id,
                 'fixture_id' => $fixtureId,
             ]);
+
             return null;
         }
 
         // 🔄 IMPORTANTE: Recargar el partido desde BD para que el objeto tenga los datos actualizados
         $match->refresh();
 
-        Log::info("✅ Partido actualizado desde API Football PRO", [
+        Log::info('✅ Partido actualizado desde API Football PRO', [
             'match_id' => $match->id,
             'fixture_id' => $fixtureId,
             'score' => $score,
@@ -1344,7 +1382,7 @@ class FootballService
             'away_team' => $fixture['teams']['away']['name'],
             'events_obtained' => is_array($events) ? count($events) : 0,
             'statistics_teams' => $estadisticas && isset($estadisticas['teams']) ? count($estadisticas['teams']) : 0,
-            'source' => 'API Football PRO (api-sports.io)'
+            'source' => 'API Football PRO (api-sports.io)',
         ]);
 
         return $match;
@@ -1357,8 +1395,9 @@ class FootballService
     public function buscarFixtureIdLatinoamericano($competition, $season, $homeTeam, $awayTeam)
     {
         $leagueId = $this->leagueMap[$competition] ?? null;
-        if (!$leagueId) {
+        if (! $leagueId) {
             Log::warning("Competencia no soportada: $competition");
+
             return null;
         }
 
@@ -1371,11 +1410,11 @@ class FootballService
         for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
             $this->applyRateLimitDelay(1, 2);
 
-$response = Http::withoutVerifying()->withHeaders([
+            $response = Http::withoutVerifying()->withHeaders([
                 'x-apisports-key' => $this->apiKey,
-            ])->get($this->baseUrl . 'fixtures', [
+            ])->get($this->baseUrl.'fixtures', [
                 'league' => $leagueId,
-                'season' => $season
+                'season' => $season,
             ]);
 
             if ($response->successful()) {
@@ -1389,18 +1428,19 @@ $response = Http::withoutVerifying()->withHeaders([
                     $delaySeconds *= 2;
                 }
             } else {
-                Log::error("Error en API (attempt $attempt): " . $response->body());
+                Log::error("Error en API (attempt $attempt): ".$response->body());
                 break;
             }
         }
 
-        if (!$response->successful()) {
-            Log::error("Error final en API después de $maxRetries intentos: " . $response->body());
+        if (! $response->successful()) {
+            Log::error("Error final en API después de $maxRetries intentos: ".$response->body());
+
             return null;
         }
 
         $fixtures = $response->json('response') ?? [];
-        Log::info("Fixtures encontrados sin filtros: " . count($fixtures));
+        Log::info('Fixtures encontrados sin filtros: '.count($fixtures));
 
         // Buscar todos los partidos entre estos equipos
         $matchingFixtures = [];
@@ -1421,33 +1461,35 @@ $response = Http::withoutVerifying()->withHeaders([
                     'fixture' => $fixture,
                     'date' => $fixtureDate,
                     'status' => $status,
-                    'id' => $fixture['fixture']['id']
+                    'id' => $fixture['fixture']['id'],
                 ];
-                Log::info("Partido encontrado: ID " . $fixture['fixture']['id'] . ", fecha: $fixtureDate, status: $status");
+                Log::info('Partido encontrado: ID '.$fixture['fixture']['id'].", fecha: $fixtureDate, status: $status");
             }
         }
 
         if (empty($matchingFixtures)) {
             Log::warning("No se encontraron partidos para liga latinoamericana: $homeTeam vs $awayTeam");
+
             return null;
         }
 
-                    // Ordenar por fecha (más reciente primero)
-            usort($matchingFixtures, function($a, $b) {
-                $dateA = \Carbon\Carbon::parse($a['date']);
-                $dateB = \Carbon\Carbon::parse($b['date']);
-                return $dateB->timestamp - $dateA->timestamp; // Orden descendente (más reciente primero)
-            });
+        // Ordenar por fecha (más reciente primero)
+        usort($matchingFixtures, function ($a, $b) {
+            $dateA = Carbon::parse($a['date']);
+            $dateB = Carbon::parse($b['date']);
+
+            return $dateB->timestamp - $dateA->timestamp; // Orden descendente (más reciente primero)
+        });
 
         // Tomar el más reciente
         $mostRecent = $matchingFixtures[0];
-        Log::info("Seleccionando el partido más reciente: ID " . $mostRecent['id'] . ", fecha: " . $mostRecent['date'] . ", status: " . $mostRecent['status']);
+        Log::info('Seleccionando el partido más reciente: ID '.$mostRecent['id'].', fecha: '.$mostRecent['date'].', status: '.$mostRecent['status']);
 
         if (count($matchingFixtures) > 1) {
-            Log::info("Se encontraron " . count($matchingFixtures) . " partidos entre estos equipos:");
+            Log::info('Se encontraron '.count($matchingFixtures).' partidos entre estos equipos:');
             foreach ($matchingFixtures as $index => $match) {
                 $tournamentType = $this->getTournamentType($match['date']);
-                Log::info("  " . ($index + 1) . ". ID: " . $match['id'] . ", fecha: " . $match['date'] . ", torneo: $tournamentType, status: " . $match['status']);
+                Log::info('  '.($index + 1).'. ID: '.$match['id'].', fecha: '.$match['date'].", torneo: $tournamentType, status: ".$match['status']);
             }
         }
 

@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Jobs\BatchGetScoresJob;
 use App\Jobs\BatchExtractEventsJob;
+use App\Jobs\BatchGetScoresJob;
 use App\Jobs\VerifyAllQuestionsJob;
 use App\Models\FootballMatch;
 use App\Models\Question;
@@ -39,13 +39,13 @@ class ForceVerifyQuestionsCommand extends Command
         $dryRun = $this->option('dry-run');
         $reVerify = $this->option('re-verify');
 
-        $this->info("🔍 FORCE VERIFY QUESTIONS");
-        $this->info("═══════════════════════════════════════════════════════════════");
+        $this->info('🔍 FORCE VERIFY QUESTIONS');
+        $this->info('═══════════════════════════════════════════════════════════════');
         $this->info("Days back: $daysBack");
         $this->info("Limit: $limit");
-        $this->info("Match ID: " . ($matchId ?? 'ANY'));
-        $this->info("Re-verify: " . ($reVerify ? 'YES (Asignará puntos nuevamente)' : 'NO'));
-        $this->info("Dry Run: " . ($dryRun ? 'YES' : 'NO'));
+        $this->info('Match ID: '.($matchId ?? 'ANY'));
+        $this->info('Re-verify: '.($reVerify ? 'YES (Asignará puntos nuevamente)' : 'NO'));
+        $this->info('Dry Run: '.($dryRun ? 'YES' : 'NO'));
         $this->info("═══════════════════════════════════════════════════════════════\n");
 
         try {
@@ -60,7 +60,7 @@ class ForceVerifyQuestionsCommand extends Command
             } else {
                 $windowStart = now()->subDays((int) $daysBack);
                 $query->where('date', '>=', $windowStart);
-                $this->info("Buscando matches desde: " . $windowStart->format('Y-m-d H:i') . "\n");
+                $this->info('Buscando matches desde: '.$windowStart->format('Y-m-d H:i')."\n");
             }
 
             // Filtrar por preguntas
@@ -80,12 +80,13 @@ class ForceVerifyQuestionsCommand extends Command
                 ->get();
 
             if ($matches->isEmpty()) {
-                $this->warn("❌ No matches found con criterios especificados");
+                $this->warn('❌ No matches found con criterios especificados');
+
                 return 1;
             }
 
-            $mode = $reVerify ? "RE-VERIFICAR" : "VERIFICAR";
-            $this->info("✅ Encontrados " . $matches->count() . " matches para $mode:\n");
+            $mode = $reVerify ? 'RE-VERIFICAR' : 'VERIFICAR';
+            $this->info('✅ Encontrados '.$matches->count()." matches para $mode:\n");
 
             // Mostrar detalles
             foreach ($matches as $match) {
@@ -95,22 +96,23 @@ class ForceVerifyQuestionsCommand extends Command
 
                 $this->info("  Match #{$match->id}");
                 $this->info("    • {$match->home_team} vs {$match->away_team} ({$match->home_team_score}-{$match->away_team_score})");
-                $this->info("    • Fecha: " . $match->date->format('Y-m-d H:i'));
+                $this->info('    • Fecha: '.$match->date->format('Y-m-d H:i'));
                 $this->info("    • Status: {$match->status}");
                 if ($reVerify) {
                     $this->info("    • Preguntas: $total para re-verificar");
                 } else {
                     $this->info("    • Preguntas: $verified verificadas, $unverified pendientes (total: $total)");
                 }
-                $this->info("");
+                $this->info('');
             }
 
             if ($dryRun) {
-                $this->warn("⚠️  DRY RUN MODE: No se ejecutará la verificación");
+                $this->warn('⚠️  DRY RUN MODE: No se ejecutará la verificación');
                 $this->newLine();
                 $count = $matches->count();
-                $this->info("ℹ️  Para ejecutar realmente, corre sin --dry-run");
+                $this->info('ℹ️  Para ejecutar realmente, corre sin --dry-run');
                 $this->info("php artisan app:force-verify-questions --days=$daysBack --limit=$limit");
+
                 return 0;
             }
 
@@ -133,15 +135,15 @@ class ForceVerifyQuestionsCommand extends Command
                                     ->where('group_id', $question->group_id)
                                     ->where('user_id', $answer->user_id)
                                     ->value('points') ?? 0;
-                                
+
                                 $newPoints = max(0, $currentPoints - $answer->points_earned);
-                                
+
                                 \DB::table('group_user')
                                     ->where('group_id', $question->group_id)
                                     ->where('user_id', $answer->user_id)
                                     ->update(['points' => $newPoints]);
                             }
-                            
+
                             $answer->points_earned = 0;
                             $answer->save();
                         }
@@ -153,12 +155,12 @@ class ForceVerifyQuestionsCommand extends Command
                     'result_verified_at' => null,
                 ]);
 
-                $this->warn("🔄 Reseteando result_verified_at y points_earned para re-verificación...");
+                $this->warn('🔄 Reseteando result_verified_at y points_earned para re-verificación...');
             }
 
-            $this->info("🚀 DISPATCHING VERIFICATION BATCH");
+            $this->info('🚀 DISPATCHING VERIFICATION BATCH');
             $this->info("Batch ID: $batchId");
-            $this->info("Matches: " . count($matchIds));
+            $this->info('Matches: '.count($matchIds));
             $this->newLine();
 
             FootballMatch::whereIn('id', $matchIds)->update([
@@ -169,21 +171,22 @@ class ForceVerifyQuestionsCommand extends Command
                 new BatchGetScoresJob($matchIds, $batchId),
                 new BatchExtractEventsJob($matchIds, $batchId),
             ])
-                ->name('force-verify-' . $batchId)
+                ->name('force-verify-'.$batchId)
                 ->dispatch();
 
             // Dispatch VerifyAllQuestionsJob after batch (with delay to allow batch to complete)
             dispatch(new VerifyAllQuestionsJob($matchIds, $batchId))->delay(now()->addSeconds(60));
 
-            $this->info("✅ Verification batch dispatched successfully");
-            $this->info("📊 Queue will process: BatchGetScoresJob → BatchExtractEventsJob → VerifyAllQuestionsJob");
+            $this->info('✅ Verification batch dispatched successfully');
+            $this->info('📊 Queue will process: BatchGetScoresJob → BatchExtractEventsJob → VerifyAllQuestionsJob');
             $this->info("\n✨ Verificación en proceso. Revisa los logs con:");
             $this->info("   tail -f storage/logs/laravel.log | grep $batchId");
 
             return 0;
         } catch (Throwable $e) {
-            $this->error("❌ Error: " . $e->getMessage());
+            $this->error('❌ Error: '.$e->getMessage());
             $this->error($e->getTraceAsString());
+
             return 1;
         }
     }
