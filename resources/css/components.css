@@ -2699,6 +2699,17 @@ body {
     list-style: none;
 }
 
+/* Con 1 o 2 miembros, el podio se centra con columnas del mismo ancho */
+.gr__podium--n2 {
+    grid-template-columns: repeat(2, minmax(0, calc((100% - 16px) / 3)));
+    justify-content: center;
+}
+
+.gr__podium--n1 {
+    grid-template-columns: minmax(0, calc((100% - 16px) / 3));
+    justify-content: center;
+}
+
 .gr__podium-item {
     display: flex;
     flex-direction: column;

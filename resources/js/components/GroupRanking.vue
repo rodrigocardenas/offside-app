@@ -410,7 +410,7 @@ watch(status, (value) => {
 
             <template v-else>
                 <!-- Podio -->
-                <ol class="gr__podium" :aria-label="t.podium">
+                <ol class="gr__podium" :class="`gr__podium--n${podiumOrdered.length}`" :aria-label="t.podium">
                     <li
                         v-for="user in podiumOrdered"
                         :key="user.user_id"
