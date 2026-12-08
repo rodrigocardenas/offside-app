@@ -39,8 +39,8 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [x] `npm run build`, `php artisan view:cache` y `php -l app/Http/Controllers/GroupController.php` pasan.
 - [x] Estrategia no destructiva: `tests/TestCase.php` aborta si la config está cacheada o la BD no es `offside2_test`; los tests con `RefreshDatabase` solo corren contra la BD de test.
 - [x] Marcada la guía OAuth anterior como histórica; el runtime activo usa Browser/fetch. Android ya fue sincronizado; revisar/sincronizar iOS al llegar a esa fase.
-- [ ] Revisar el tamaño del bundle global (Vite advierte un chunk de aproximadamente 1.65 MB) antes de release; Vue se carga en chunks separados solo cuando está presente la tarjeta.
-- [ ] La instalación npm reportó 25 vulnerabilidades (1 baja, 7 moderadas, 11 altas, 6 críticas); revisar el árbol con auditoría antes de release, sin aplicar fixes automáticos a ciegas.
+- [x] Revisar el tamaño del bundle global: Font Awesome pasa del kit SVG+JS a CSS + webfonts y vendor va en chunk aparte. JS inicial de 1.68 MB (598 kB gzip) a 149 kB (53 kB gzip); Vue sigue cargándose solo con la tarjeta.
+- [x] Auditoría de las 25 vulnerabilidades npm revisada (T36 en `.claude-team/reportes.md`): `package-lock.json` está desincronizado y `npm audit fix` degradaría ~100 paquetes, así que no se aplicó. Pendiente de decisión: regenerar el lock, subir @capacitor/android/ios dentro de 6.x (runtime app) y plan para @capacitor/cli 7.
 
 ## Fase 0 — Baseline local y decisiones
 
@@ -76,7 +76,7 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [x] Mantener la paleta teal ya usada por la app y usar el asset local de Champions con overlay para integrarlo sin perder contraste.
 - [x] Aplicar ajustes visuales sutiles en tarjeta y wizard: jerarquía, espaciado, feedback, estados de acción y tratamiento fullscreen.
 - [x] Añadir animaciones breves de entrada/transición y brillo, respetando `prefers-reduced-motion`.
-- [ ] Comprobar contraste, tamaños móviles, dark mode si aplica y que las animaciones no desplacen contenido.
+- [x] Comprobar contraste, tamaños móviles, dark mode si aplica y que las animaciones no desplacen contenido. (Tarjeta Champions en oscuro a 390px: texto blanco ~15:1.)
 
 **Aceptación:** identidad Champions reconocible sin rediseñar toda la app; la vista es usable con movimiento reducido y en viewport móvil.
 

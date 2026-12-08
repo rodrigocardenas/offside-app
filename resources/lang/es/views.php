@@ -120,7 +120,7 @@ return [
         'onboarding_next_prediction' => 'Siguiente: tu primera predicción',
         'onboarding_next_hint' => '¡Grupo listo! Te queda un paso para terminar la bienvenida.',
         'onboarding_next_close' => 'Cerrar aviso',
-        'expires_in' => 'Expira en',
+        'expires_in' => 'Expira',
         'expired' => 'Expirado',
         'click_to_see_group' => 'Haz clic para ver el grupo',
         'scheduled_expiration' => 'Fecha de Expiración',

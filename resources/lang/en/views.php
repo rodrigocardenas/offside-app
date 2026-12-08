@@ -303,7 +303,7 @@ return [
         'public' => 'Public',
         'join_now' => 'Join now',
         'already_member' => 'Already a member',
-        'expires_in' => 'Expires in',
+        'expires_in' => 'Expires',
         'expired' => 'Expired',
         'click_to_see_group' => 'Click to see the group',
         'scheduled_expiration' => 'Expiration Date',
