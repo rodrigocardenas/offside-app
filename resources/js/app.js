@@ -119,6 +119,8 @@ if (featuredPublicGroupMounts.length > 0) {
                 csrfToken: data.csrfToken,
                 isMember: data.isMember === 'true',
                 isChampions: data.isChampions === 'true',
+                competitionType: data.competitionType || '',
+                coverUrl: data.coverUrl || '',
                 isDark: data.isDark === 'true',
                 publicLabel: data.publicLabel,
                 membersLabel: data.membersLabel,
@@ -171,6 +173,7 @@ if (groupQuestionsMounts.length > 0) {
                 extras: parseJson(data.extras, {}),
                 i18n: parseJson(data.i18n, {}),
                 theme: parseJson(data.theme, {}),
+                backgroundUrl: data.backgroundUrl || '',
                 extraSlide,
                 onReady: () => {
                     if (fallback) {

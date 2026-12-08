@@ -1,5 +1,7 @@
 @props([
     'group' => null,
+    'groups' => null,
+    'memberIds' => [],
     'quizGroup' => null,
     'title' => __('views.groups.featured_public_group')
 ])
@@ -18,9 +20,16 @@
     $componentsBg = $isDark ? '#1a524e' : '#ffffff';
     $shadowDark = '0 8px 24px rgba(0, 222, 176, 0.15)';
     $shadowLight = '0 4px 12px rgba(0, 222, 176, 0.08)';
+
+    // C6: una tarjeta por grupo publico de competicion (champions -> laliga -> premier).
+    // Sin $groups (o vacio) se mantiene lo de antes: solo $group.
+    $usesCompetitionGroups = $groups && count($groups) > 0;
+    $publicCards = $usesCompetitionGroups ? collect($groups)->values() : collect($group ? [$group] : []);
+    $memberIds = array_map('intval', (array) $memberIds);
+    $groupBackground = require resource_path('views/components/groups/group-background.php');
 @endphp
 
-@if($group || $quizGroup)
+@if($publicCards->isNotEmpty() || $quizGroup)
 <div class="mt-2">
     {{-- Título del carrusel --}}
     {{-- <div class="flex items-center gap-2 mb-6 px-4">
@@ -32,19 +41,27 @@
     <div class="relative flex items-center mt-0">
         <!-- Contenedor de scroll con snap-scroll personalizado -->
         <div class="featured-carousel-wrapper" id="featuredGroupsCarousel">
-            {{-- Card de Grupo Público --}}
-            @if($group)
+            {{-- Cards de grupos publicos (una por competicion) --}}
+            @foreach($publicCards as $group)
+                @php
+                    $competitionType = in_array($group->competition?->type, ['champions', 'laliga', 'premier'], true) ? $group->competition->type : '';
+                    $isPublicMember = $usesCompetitionGroups
+                        ? in_array((int) $group->id, $memberIds, true)
+                        : auth()->user()->groups->contains($group->id);
+                @endphp
                 <div
                     class="featured-public-group-mount"
                     data-featured-public-group
                     data-group-name="{{ $group->name }}"
                     data-group-code="{{ $group->code }}"
-                    data-members-count="{{ $group->users_count }}"
+                    data-members-count="{{ $group->users_count ?? $group->users()->count() }}"
                     data-group-url="{{ route('groups.show', $group->id) }}"
                     data-join-url="{{ route('groups.join') }}"
                     data-csrf-token="{{ csrf_token() }}"
-                    data-is-member="{{ auth()->user()->groups->contains($group->id) ? 'true' : 'false' }}"
-                    data-is-champions="{{ $group->competition?->type === 'champions' ? 'true' : 'false' }}"
+                    data-is-member="{{ $isPublicMember ? 'true' : 'false' }}"
+                    data-is-champions="{{ $competitionType === 'champions' ? 'true' : 'false' }}"
+                    data-competition-type="{{ $competitionType }}"
+                    data-cover-url="{{ $groupBackground['competition']($group) ?? '' }}"
                     data-is-dark="{{ $isDark ? 'true' : 'false' }}"
                     data-public-label="{{ __('views.groups.public') }}"
                     data-members-label="{{ __('views.groups.members') }}"
@@ -55,7 +72,7 @@
                 >
                     <a href="{{ route('groups.show', $group->id) }}">{{ $group->name }}</a>
                 </div>
-            @endif
+            @endforeach
 
             {{-- Card de Grupo Quiz (mismo ancho, margen y radius que la de Champions) --}}
             @if($quizGroup)
@@ -84,7 +101,7 @@
     </div>
 
     {{-- Indicadores: solo si hay mas de una tarjeta --}}
-    @php $cardCount = ($group ? 1 : 0) + ($quizGroup ? 1 : 0); @endphp
+    @php $cardCount = $publicCards->count() + ($quizGroup ? 1 : 0); @endphp
     @if($cardCount > 1)
         <div class="featured-carousel-indicators" style="--indicator-idle: {{ $borderColor }}; --indicator-active: {{ $badgeBg }};">
             @for($i = 0; $i < $cardCount; $i++)
