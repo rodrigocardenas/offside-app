@@ -8,9 +8,8 @@
     $borderColor = $isDarkMode ? '#2a4a47' : '#e0e0e0';
     $coverImageUrl = $group->getCoverImageUrl('large');
     $hasImage = $coverImageUrl && !str_contains($coverImageUrl, 'group-default-cover');
-    $groupBackgroundUrl = $hasImage
-        ? $coverImageUrl
-        : (require resource_path('views/components/groups/default-backgrounds.php'))($group->id);
+    // Mismo fondo que el hero del grupo (portada de competicion > portada propia > por defecto)
+    $groupBackgroundUrl = (require resource_path('views/components/groups/group-background.php'))['for']($group);
 @endphp
 
 @props([

@@ -26,6 +26,7 @@
     $usesCompetitionGroups = $groups && count($groups) > 0;
     $publicCards = $usesCompetitionGroups ? collect($groups)->values() : collect($group ? [$group] : []);
     $memberIds = array_map('intval', (array) $memberIds);
+    $groupBackground = require resource_path('views/components/groups/group-background.php');
 @endphp
 
 @if($publicCards->isNotEmpty() || $quizGroup)
@@ -60,6 +61,7 @@
                     data-is-member="{{ $isPublicMember ? 'true' : 'false' }}"
                     data-is-champions="{{ $competitionType === 'champions' ? 'true' : 'false' }}"
                     data-competition-type="{{ $competitionType }}"
+                    data-cover-url="{{ $groupBackground['competition']($group) ?? '' }}"
                     data-is-dark="{{ $isDark ? 'true' : 'false' }}"
                     data-public-label="{{ __('views.groups.public') }}"
                     data-members-label="{{ __('views.groups.members') }}"

@@ -106,6 +106,19 @@
     $groupQuestionsShareTemplate = ($group->is_world_cup ?? false)
         ? route('wc.resultado', ['match' => '__MATCH__'])
         : '';
+
+    // T43: las tarjetas usan el MISMO fondo que el hero del grupo, con scrim oscuro.
+    $groupQuestionsBackground = (require resource_path('views/components/groups/group-background.php'))['for']($group);
+
+    // Paleta del fallback Blade sobre imagen (texto blanco, superficies translucidas). $themeColorsData
+    // ya se calculo arriba con los colores del tema, asi que la pregunta social y el JSON de Vue no cambian.
+    $componentsBackground = "linear-gradient(180deg, rgba(3, 16, 24, 0.78), rgba(3, 16, 24, 0.88)), url('" . e($groupQuestionsBackground) . "') center / cover no-repeat";
+    $textPrimary = '#ffffff';
+    $textSecondary = 'rgba(255, 255, 255, 0.82)';
+    $bgSecondary = 'rgba(255, 255, 255, 0.14)';
+    $borderColor = 'rgba(255, 255, 255, 0.28)';
+    $buttonBgHover = 'rgba(255, 255, 255, 0.24)';
+    $bgTertiary = 'rgba(0, 0, 0, 0.55)';
 @endphp
 <div class="group-questions-mount"
      data-group-questions
@@ -120,7 +133,8 @@
      data-share-url-template="{{ $groupQuestionsShareTemplate }}"
      data-extras='@json($groupQuestionsExtras)'
      data-i18n='@json($groupQuestionsI18n)'
-     data-theme='@json($themeColorsData)'>
+     data-theme='@json($themeColorsData)'
+     data-background-url="{{ $groupQuestionsBackground }}">
 {{-- Fallback sin JS (o si falla la carga): el carrusel Blade de siempre. Vue lo retira al tener datos. --}}
 <div class="mt-1" data-gq-fallback>
     <!-- Título de Preguntas -->
@@ -175,7 +189,7 @@
                                 <img src="{{ (!empty($question->templateQuestion->homeTeam?->crest_url)) ? $question->templateQuestion->homeTeam->crest_url : asset('images/default-crest.png') }}" alt="{{ $question->templateQuestion->homeTeam->name }}" class="w-16 h-16 object-contain" title="{{ $question->templateQuestion->homeTeam?->name }}" onerror="this.src='{{ asset('images/default-crest.png') }}'">
                                 <span class="text-xs font-medium" style="color: {{ $textPrimary }};">{{ Str::limit($question->templateQuestion->homeTeam->name, 20, '') }}</span>
                             </div>
-                                <span class="text-sm font-bold" style="color: {{ $accentDark }};">@userTime($question->football_match->date, 'H:i')</span>
+                                <span class="text-sm font-bold" style="color: {{ $accentColor }};">@userTime($question->football_match->date, 'H:i')</span>
                             <div class="flex flex-col items-center gap-1">
                                 <img src="{{ (!empty($question->templateQuestion->awayTeam?->crest_url)) ? $question->templateQuestion->awayTeam->crest_url : asset('images/default-crest.png') }}" alt="{{ $question->templateQuestion->awayTeam->name }}" class="w-16 h-16 object-contain" title="{{ $question->templateQuestion->awayTeam?->name }}" onerror="this.src='{{ asset('images/default-crest.png') }}'">
                                 <span class="text-xs font-medium" style="color: {{ $textPrimary }};">{{ Str::limit($question->templateQuestion->awayTeam->name, 20, '') }}</span>
@@ -187,7 +201,7 @@
                                 <img src="{{ (!empty($question->football_match->homeTeam?->crest_url)) ? $question->football_match->homeTeam->crest_url : asset('images/default-crest.png') }}" alt="{{ $question->football_match->homeTeam?->name }}" class="w-16 h-16 object-contain" title="{{ $question->football_match->homeTeam?->name }}" onerror="this.src='{{ asset('images/default-crest.png') }}'">
                                 <span class="text-xs font-medium" style="color: {{ $textPrimary }};">{{ Str::limit($question->football_match->homeTeam->name ?? $question->football_match->home_team, 20, '') }}</span>
                             </div>
-                            <span class="text-sm font-bold" style="color: {{ $accentDark }};">@userTime($question->football_match->date, 'H:i')</span>
+                            <span class="text-sm font-bold" style="color: {{ $accentColor }};">@userTime($question->football_match->date, 'H:i')</span>
                             <div class="flex flex-col items-center gap-1">
                                 <img src="{{ (!empty($question->football_match->awayTeam?->crest_url)) ? $question->football_match->awayTeam->crest_url : asset('images/default-crest.png') }}" alt="{{ $question->football_match->awayTeam?->name }}" class="w-16 h-16 object-contain" title="{{ $question->football_match->awayTeam?->name }}" onerror="this.src='{{ asset('images/default-crest.png') }}'">
                                 <span class="text-xs font-medium" style="color: {{ $textPrimary }};">{{ Str::limit($question->football_match->awayTeam->name ?? $question->football_match->away_team, 20, '') }}</span>
@@ -273,10 +287,10 @@
                                     }
                                 } else {
                                     if ($option->is_correct) {
-                                        $optionBg = '#28a745';
+                                        $optionBg = '#1e7e34';
                                         $optionColor = '#ffffff';
                                     } elseif ($userHasAnswered && $userHasAnswered->id == $option->id) {
-                                        $optionBg = '#dc3545';
+                                        $optionBg = '#c82333';
                                         $optionColor = '#ffffff';
                                     }
                                 }

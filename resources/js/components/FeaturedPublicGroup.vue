@@ -11,6 +11,7 @@ const props = defineProps<{
     isMember: boolean;
     isChampions: boolean;
     competitionType?: string;
+    coverUrl?: string;
     isDark: boolean;
     publicLabel: string;
     membersLabel: string;
@@ -22,7 +23,8 @@ const props = defineProps<{
 
 const isSubmitting = ref(false);
 
-// C6: etiqueta, icono y portada por tipo de competicion. Sin tipo conocido se mantiene lo de antes
+// C6: etiqueta, icono y portada por tipo de competicion. La portada real llega en coverUrl
+// (fuente unica: resources/views/components/groups/group-background.php); las de aqui son el respaldo. Sin tipo conocido se mantiene lo de antes
 // (Champions si isChampions; si no, etiqueta "Publico" con la portada de Champions).
 const COMPETITIONS: Record<string, { label: string; icon: string; cover: string; position: string }> = {
     champions: { label: 'UEFA Champions League', icon: 'fas fa-trophy', cover: '/images/championsleague_portada.webp', position: 'center 35%' },
@@ -36,7 +38,7 @@ const competition = computed(() => {
 });
 
 const cardStyle = computed(() => ({
-    '--card-cover': `url('${competition.value?.cover ?? COMPETITIONS.champions.cover}')`,
+    '--card-cover': `url('${props.coverUrl || competition.value?.cover || COMPETITIONS.champions.cover}')`,
     '--card-cover-position': competition.value?.position ?? COMPETITIONS.champions.position,
 }));
 </script>

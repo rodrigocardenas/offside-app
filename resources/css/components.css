@@ -1783,6 +1783,123 @@ body {
     background: var(--gq-accent);
 }
 
+/* T43: tarjeta sobre el fondo del grupo (mismo que el hero), con scrim oscuro.
+   Texto blanco y superficies translucidas: contraste AA en claro y oscuro (la imagen manda). */
+.gq--image .gq-card {
+    color: #fff;
+    background:
+        linear-gradient(180deg, rgb(3 16 24 / 78%), rgb(3 16 24 / 88%)),
+        var(--gq-bg-image) center / cover no-repeat;
+    border-color: rgb(255 255 255 / 18%);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 22%);
+}
+
+.gq--image .gq-card--featured {
+    border-color: var(--gq-accent);
+}
+
+.gq--image .gq-card--dim {
+    opacity: 1;
+}
+
+.gq--image .gq-card--dim .gq-card__options {
+    opacity: 0.88;
+}
+
+.gq--image .gq-card__meta,
+.gq--image .gq-card__share,
+.gq--image .gq-card__reactions button {
+    color: rgb(255 255 255 / 82%);
+}
+
+.gq--image .gq-card__team,
+.gq--image .gq-card__title {
+    color: #fff;
+    text-shadow: 0 1px 6px rgb(0 0 0 / 45%);
+}
+
+.gq--image .gq-card__team img {
+    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 45%));
+}
+
+.gq--image .gq-card__time,
+.gq--image .gq-card__timer,
+.gq--image .gq-card__points--featured {
+    color: var(--gq-accent);
+}
+
+.gq--image .gq-option {
+    color: #fff;
+    background: rgb(255 255 255 / 14%);
+    border-color: rgb(255 255 255 / 28%);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.gq--image .gq-option--interactive:hover {
+    background: rgb(255 255 255 / 24%);
+    border-color: var(--gq-accent);
+}
+
+/* Seleccionada: acento solido con texto oscuro (contraste > 9:1) */
+.gq--image .gq-option--selected,
+.gq--image .gq-option--selected.gq-option--interactive:hover {
+    color: #00261e;
+    background: var(--gq-accent);
+    border-color: var(--gq-accent);
+}
+
+.gq--image .gq-option--selected .gq-option__bar {
+    background: #00261e;
+}
+
+/* Correcta / fallada: verde y rojo oscuros con texto blanco (> 5:1) */
+.gq--image .gq-option--correct {
+    color: #fff;
+    background: #1e7e34;
+    border-color: #6fdc8c;
+}
+
+.gq--image .gq-option--wrong {
+    color: #fff;
+    background: #c82333;
+    border-color: #ff9aa4;
+}
+
+.gq--image .gq-option__bar {
+    background: var(--gq-accent);
+}
+
+.gq--image .gq-card__feedback--saving {
+    color: rgb(255 255 255 / 88%);
+    background: rgb(255 255 255 / 12%);
+}
+
+.gq--image .gq-card__feedback--saved {
+    color: #a7f3c4;
+    background: rgb(30 126 52 / 35%);
+}
+
+.gq--image .gq-card__feedback--error,
+.gq--image .gq-card__feedback--session,
+.gq--image .gq-card__feedback--network {
+    color: #ffd0d4;
+    background: rgb(200 35 51 / 35%);
+}
+
+.gq--image .gq-card__share {
+    background: rgb(255 255 255 / 12%);
+    border-color: rgb(255 255 255 / 28%);
+}
+
+/* Flechas sobre el borde de la tarjeta: fondo oscuro translucido */
+.gq--image .gq__arrow {
+    color: #fff;
+    background: rgb(0 0 0 / 55%);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .gq__track {
         scroll-behavior: auto;
@@ -1964,7 +2081,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px calc(8px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+    /* T43: ~70px a 390px (antes ~89px). Cada item sigue teniendo zona tactil >= 44px */
+    padding: 6px calc(8px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
     border-top: 1px solid var(--border-color, #e0e0e0);
     box-shadow: 0 -2px 4px rgba(0,0,0,0.1);
     z-index: 1000;
@@ -1976,8 +2094,9 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    padding: 8px 12px;
+    gap: 2px;
+    min-height: 48px;
+    padding: 6px 8px;
     cursor: pointer;
     transition: color 0.3s ease;
     color: var(--text-secondary, #666);
@@ -1997,12 +2116,14 @@ body {
 }
 
 .menu-icon {
-    font-size: 20px;
+    font-size: 19px;
+    line-height: 24px;
 }
 
 .menu-label {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 500;
+    line-height: 14px;
     white-space: nowrap;
 }
 
@@ -2048,7 +2169,8 @@ body {
 
 /* ==================== Bottom Navigation ==================== */
 .menu-item {
-    @apply flex flex-col items-center gap-1 px-3 py-2 cursor-pointer transition-colors duration-300 text-gray-600;
+    @apply flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 cursor-pointer transition-colors duration-300 text-gray-600;
+    min-height: 48px;
 }
 
 .menu-item:hover {
@@ -2060,11 +2182,14 @@ body {
 }
 
 .menu-icon {
-    @apply text-xl;
+    font-size: 19px;
+    line-height: 24px;
 }
 
 .menu-label {
-    @apply text-[11px] font-medium;
+    @apply font-medium;
+    font-size: 10.5px;
+    line-height: 14px;
 }
 
 /* ==================== Notification Banner ==================== */

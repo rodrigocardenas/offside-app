@@ -16,6 +16,7 @@ const props = defineProps<{
     extras: Record<string, QuestionExtra>;
     i18n: Record<string, string>;
     theme: Record<string, string>;
+    backgroundUrl?: string;
     extraSlide: HTMLElement | null;
     onReady: () => void;
 }>();
@@ -60,6 +61,8 @@ const themeStyle = computed(() => ({
     '--gq-border': props.theme.borderColor,
     '--gq-accent': props.theme.accentColor,
     '--gq-accent-dark': props.theme.accentDark,
+    // T43: mismo fondo que el hero del grupo
+    ...(props.backgroundUrl ? { '--gq-bg-image': `url('${props.backgroundUrl.replace(/'/g, "%27")}')` } : {}),
 }));
 
 function syncClock(serverTime: string | undefined) {
@@ -305,7 +308,7 @@ declare global {
     <section
         v-show="loaded"
         class="gq mt-1"
-        :class="{ 'gq--dark': isDark }"
+        :class="{ 'gq--dark': isDark, 'gq--image': !!backgroundUrl }"
         :style="themeStyle"
         aria-roledescription="carousel"
         :aria-label="t.carousel_label"
