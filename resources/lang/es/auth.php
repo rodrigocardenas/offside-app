@@ -20,4 +20,8 @@ return [
     'app_description' => 'Tu app de predicciones',
     'confirm_password_label' => 'Confirmar contraseña',
     'register_button' => 'Registrarse',
+    'google_return_title' => 'Login con Google completado',
+    'google_return_text' => 'Volviendo a Offside Club...',
+    'google_return_button' => 'Abrir la app',
+    'google_login_expired' => 'El login con Google ha caducado. Inténtalo de nuevo.',
 ];

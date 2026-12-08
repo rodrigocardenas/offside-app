@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\GoogleAccountService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,8 +21,11 @@ class MobileOAuthController extends Controller
     public function getGoogleAuthUrl(Request $request)
     {
         try {
+            // "state" movil: si la vuelta de Google acaba en el navegador del sistema
+            // (no en la app), el callback web lo reconoce y devuelve a la app
             $url = Socialite::driver('google')
                 ->stateless()
+                ->with(['state' => app(GoogleAccountService::class)->issueMobileState()])
                 ->redirect()
                 ->getTargetUrl();
 
@@ -98,6 +102,24 @@ class MobileOAuthController extends Controller
                 'message' => 'OAuth login failed: ' . $e->getMessage(),
             ], 401);
         }
+    }
+
+    /**
+     * La app canjea en su WebView el token de un solo uso emitido tras el login con
+     * Google en el navegador del sistema (ver GoogleAuthController::mobileCallback).
+     */
+    public function consumeLoginToken(Request $request, GoogleAccountService $accounts)
+    {
+        $user = $accounts->consumeLoginToken($request->query('token'));
+
+        if (! $user) {
+            return redirect('/login')->with('error', __('auth.google_login_expired'));
+        }
+
+        Auth::login($user, remember: true);
+        $request->session()->regenerate();
+
+        return redirect()->route('groups.index');
     }
 
     /**
