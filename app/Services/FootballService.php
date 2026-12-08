@@ -830,8 +830,8 @@ class FootballService
                 $dateA = \Carbon\Carbon::parse($a['fixture']['date']);
                 $dateB = \Carbon\Carbon::parse($b['fixture']['date']);
 
-                $diffA = abs($dateA->diffInDays($matchDateObj));
-                $diffB = abs($dateB->diffInDays($matchDateObj));
+                $diffA = (int) abs($dateA->diffInDays($matchDateObj));
+                $diffB = (int) abs($dateB->diffInDays($matchDateObj));
 
                 return $diffA <=> $diffB;
             });
@@ -872,7 +872,7 @@ class FootballService
                 if ($matchDate && $fixtureDate) {
                     $matchDateObj = \Carbon\Carbon::parse($matchDate);
                     $fixtureDateObj = \Carbon\Carbon::parse($fixtureDate);
-                    $daysDiff = abs($matchDateObj->diffInDays($fixtureDateObj));
+                    $daysDiff = (int) abs($matchDateObj->diffInDays($fixtureDateObj));
 
                     if ($daysDiff <= 3) {
                         Log::info("¡Fixture encontrado con fecha cercana! ID: " . $fixture['fixture']['id'] . ", diferencia de días: $daysDiff");
@@ -966,8 +966,8 @@ class FootballService
                     $dateA = \Carbon\Carbon::parse($a['fixture']['date']);
                     $dateB = \Carbon\Carbon::parse($b['fixture']['date']);
 
-                    $diffA = abs($dateA->diffInDays($matchDateObj));
-                    $diffB = abs($dateB->diffInDays($matchDateObj));
+                    $diffA = (int) abs($dateA->diffInDays($matchDateObj));
+                    $diffB = (int) abs($dateB->diffInDays($matchDateObj));
 
                     return $diffA <=> $diffB;
                 });
@@ -1005,7 +1005,7 @@ class FootballService
                     if ($matchDate && $fixtureDate) {
                         $matchDateObj = \Carbon\Carbon::parse($matchDate);
                         $fixtureDateObj = \Carbon\Carbon::parse($fixtureDate);
-                        $daysDiff = abs($matchDateObj->diffInDays($fixtureDateObj));
+                        $daysDiff = (int) abs($matchDateObj->diffInDays($fixtureDateObj));
 
                         if ($daysDiff <= 3) {
                             Log::info("¡Fixture encontrado sin filtro de estado con fecha cercana! ID: " . $fixture['fixture']['id'] . " Status: " . $fixture['fixture']['status']['long'] . ", diferencia de días: $daysDiff");

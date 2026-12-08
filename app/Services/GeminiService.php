@@ -91,7 +91,7 @@ class GeminiService
 
         if ($result) {
             $ttl = config('gemini.cache.fixtures_ttl', 24 * 60);
-            Cache::put($cacheKey, $result, now()->addMinutes($ttl));
+            Cache::put($cacheKey, $result, now()->addMinutes((int) $ttl));
             Log::info("Fixtures para {$league} obtenidas y cacheadas");
         }
 
@@ -116,7 +116,7 @@ class GeminiService
 
         if ($result) {
             $ttl = config('gemini.cache.results_ttl', 48 * 60);
-            Cache::put($cacheKey, $result, now()->addMinutes($ttl));
+            Cache::put($cacheKey, $result, now()->addMinutes((int) $ttl));
             Log::info("Resultados para {$league} en {$date} obtenidos y cacheados");
         }
 
@@ -140,7 +140,7 @@ class GeminiService
 
         if ($result) {
             $ttl = config('gemini.cache.analysis_ttl', 72 * 60);
-            Cache::put($cacheKey, $result, now()->addMinutes($ttl));
+            Cache::put($cacheKey, $result, now()->addMinutes((int) $ttl));
             Log::info("Análisis de {$homeTeam} vs {$awayTeam} obtenido y cacheado");
         }
 
@@ -188,7 +188,7 @@ class GeminiService
 
                 if ($result && isset($result['home_score']) && isset($result['away_score'])) {
                     $ttl = config('gemini.cache.results_ttl', 48 * 60);
-                    Cache::put($cacheKey, $result, now()->addMinutes($ttl));
+                    Cache::put($cacheKey, $result, now()->addMinutes((int) $ttl));
 
                     Log::info("Resultado obtenido de Gemini", [
                         'home_team' => $homeTeam,
@@ -315,7 +315,7 @@ EOT;
 
                 if ($matchData && isset($matchData['home_goals']) && isset($matchData['away_goals'])) {
                     $ttl = config('gemini.cache.results_ttl', 48 * 60);
-                    Cache::put($cacheKey, $matchData, now()->addMinutes($ttl));
+                    Cache::put($cacheKey, $matchData, now()->addMinutes((int) $ttl));
 
                     Log::info("✅ Datos detallados del partido obtenidos de Gemini", [
                         'home_team' => $homeTeam,

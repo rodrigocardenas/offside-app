@@ -452,8 +452,8 @@ class GeminiBatchService
         }
 
         usort($candidates, function (array $a, array $b) use ($entryDate) {
-            $diffA = $a['date'] ? abs($entryDate->diffInDays($a['date'])) : PHP_INT_MAX;
-            $diffB = $b['date'] ? abs($entryDate->diffInDays($b['date'])) : PHP_INT_MAX;
+            $diffA = $a['date'] ? (int) abs($entryDate->diffInDays($a['date'])) : PHP_INT_MAX;
+            $diffB = $b['date'] ? (int) abs($entryDate->diffInDays($b['date'])) : PHP_INT_MAX;
             return $diffA <=> $diffB;
         });
 

@@ -200,8 +200,8 @@ trait HandlesQuestions
         $userAnswer = $question->answers->where('user_id', auth()->id())->first();
         if ($userAnswer) {
             $question->can_modify = $question->football_match
-                ? $question->football_match->status === 'Not Started' && $userAnswer->created_at->diffInMinutes(now()) <= 5
-                : $question->available_until->isFuture() && $userAnswer->created_at->diffInMinutes(now()) <= 5;
+                ? $question->football_match->status === 'Not Started' && (int) abs($userAnswer->created_at->diffInMinutes(now())) <= 5
+                : $question->available_until->isFuture() && (int) abs($userAnswer->created_at->diffInMinutes(now())) <= 5;
         } else {
             $question->can_modify = $question->football_match
                 ? $question->football_match->status === 'Not Started'

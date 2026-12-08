@@ -58,7 +58,7 @@ class ForceVerifyQuestionsCommand extends Command
                 $query->where('id', $matchId);
                 $this->info("Buscando match específico: #$matchId\n");
             } else {
-                $windowStart = now()->subDays($daysBack);
+                $windowStart = now()->subDays((int) $daysBack);
                 $query->where('date', '>=', $windowStart);
                 $this->info("Buscando matches desde: " . $windowStart->format('Y-m-d H:i') . "\n");
             }

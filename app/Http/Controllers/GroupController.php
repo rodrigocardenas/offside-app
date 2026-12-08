@@ -1561,7 +1561,7 @@ class GroupController extends Controller
 
         foreach ($answers->skip(1) as $answer) {
             $answerDate = $answer->created_at->startOfDay();
-            $dayDiff = $lastDate->diffInDays($answerDate);
+            $dayDiff = (int) abs($lastDate->diffInDays($answerDate)); // Carbon 3: float con signo
 
             if ($dayDiff === 1) {
                 $streak++;

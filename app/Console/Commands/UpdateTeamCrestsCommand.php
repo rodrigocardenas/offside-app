@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use Goutte\Client;
+use Symfony\Component\BrowserKit\HttpBrowser as Client; // T54: sustituye a fabpot/goutte (abandonado, sin soporte de Symfony 7)
 use Illuminate\Console\Command;
 use App\Models\Team;
 use Symfony\Component\HttpClient\HttpClient as SymfonyHttpClient;

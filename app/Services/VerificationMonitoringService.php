@@ -38,7 +38,7 @@ class VerificationMonitoringService
             $durationMs = null;
 
             if ($run->started_at) {
-                $durationMs = $run->started_at->diffInMilliseconds($finishedAt);
+                $durationMs = (int) abs($run->started_at->diffInMilliseconds($finishedAt));
             }
 
             $run->update([

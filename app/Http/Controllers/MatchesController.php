@@ -321,7 +321,7 @@ class MatchesController extends Controller
         try {
             $days = request('days', 7); // Por defecto 7 días, configurable via ?days=3
             $now = now();
-            $endDate = $now->copy()->addDays($days);
+            $endDate = $now->copy()->addDays((int) $days);
 
             $matches = $this->matchesService->getMatchesByDate(
                 $now->format('Y-m-d'),

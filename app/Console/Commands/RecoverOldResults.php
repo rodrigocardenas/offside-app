@@ -49,7 +49,7 @@ class RecoverOldResults extends Command
         // 3. Tengan external_id numérico (de API Football)
         $matches = FootballMatch::whereIn('status', ['Not Started', 'Scheduled', 'In Play', 'Match Finished'])
             ->where('date', '<=', now()->subHours(2))
-            ->where('date', '>=', now()->subDays($days))
+            ->where('date', '>=', now()->subDays((int) $days))
             ->where('external_id', 'REGEXP', '^[0-9]+$') // Solo IDs numéricos de API Football
             ->orderBy('date', 'desc')
             ->get();
