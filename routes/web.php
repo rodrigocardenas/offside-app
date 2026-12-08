@@ -93,7 +93,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/matches/calendar', [MatchesController::class, 'view'])->name('matches.calendar');
 
     // Grupos
-    Route::resource('groups', GroupController::class);
+    // GroupController no tiene destroy: sin except, DELETE /groups/{id} daba 500.
+    Route::resource('groups', GroupController::class)->except(['destroy']);
     Route::post('groups/join', [GroupController::class, 'join'])->name('groups.join');
     Route::delete('groups/{group}/leave', [GroupController::class, 'leave'])->name('groups.leave');
     Route::delete('groups/{group}/members/{user}', [GroupController::class, 'removeMember'])->name('groups.members.remove');

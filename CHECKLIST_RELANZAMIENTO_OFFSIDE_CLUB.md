@@ -81,10 +81,10 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 **Aceptación:** identidad Champions reconocible sin rediseñar toda la app; la vista es usable con movimiento reducido y en viewport móvil.
 
 ### Entrega 1.3: Descubrir y unirse al grupo público Champions
-- [ ] Reutilizar la competición Champions y la funcionalidad de grupos públicos existente donde corresponda; comprobar IDs/datos desde la base local, no codificarlos como supuesto nuevo.
-- [ ] Confirmar que el grupo oficial es creado/administrado por el sistema o admin; los usuarios se unen, no adquieren permisos de administración por ser miembros.
-- [ ] Mostrar el grupo, competencia, estado y acción de unirse; contemplar usuario ya miembro, grupo expirado/no disponible y fallo de red.
-- [ ] Mantener autorización y validaciones en Laravel; revisar rutas/endpoints antes de crear contratos JSON nuevos.
+- [x] Reutilizar la competición Champions y la funcionalidad de grupos públicos existente donde corresponda; comprobar IDs/datos desde la base local, no codificarlos como supuesto nuevo. (Destacado por `competition.type = champions`, sin IDs fijos.)
+- [x] Confirmar que el grupo oficial es creado/administrado por el sistema o admin; los usuarios se unen, no adquieren permisos de administración por ser miembros. (Corregidos: premio/penitencia y pre-match sin autorización; DELETE de grupos daba 500.)
+- [x] Mostrar el grupo, competencia, estado y acción de unirse; contemplar usuario ya miembro, grupo expirado/no disponible y fallo de red. (La unión es un POST de formulario: un fallo de red lo gestiona el navegador.)
+- [x] Mantener autorización y validaciones en Laravel; revisar rutas/endpoints antes de crear contratos JSON nuevos. (Tests en `tests/Feature/Groups/ChampionsPublicGroupTest.php`.)
 
 **Aceptación:** un usuario de prueba puede encontrar y unirse una sola vez; permisos, errores y estados vacíos están cubiertos por pruebas.
 

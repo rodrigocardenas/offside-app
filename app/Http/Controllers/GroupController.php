@@ -1424,6 +1424,9 @@ class GroupController extends Controller
      */
     public function updateRewardOrPenalty(Request $request, Group $group)
     {
+        // Solo el creador del grupo (mismo criterio que la UI en group-chat y que editar el grupo)
+        $this->authorize('update', $group);
+
         $request->validate([
             'reward_or_penalty' => 'required|string|max:1000',
         ]);

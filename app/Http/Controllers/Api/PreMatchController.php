@@ -55,6 +55,15 @@ class PreMatchController extends Controller
             'admin_notes' => 'nullable|string|max:1000',
         ]);
 
+        // Solo miembros del grupo (o admins de la app) pueden crear desafios en el.
+        $isMember = \App\Models\Group::whereKey($validated['group_id'])
+            ->whereHas('users', fn ($query) => $query->where('users.id', auth()->id()))
+            ->exists();
+
+        if (! $isMember && ! auth()->user()->is_admin) {
+            return response()->json(['error' => 'No perteneces a este grupo'], 403);
+        }
+
         $validated['created_by'] = auth()->id();
         $validated['status'] = 'pending';
 
@@ -80,6 +89,11 @@ class PreMatchController extends Controller
      */
     public function update(Request $request, PreMatch $preMatch): JsonResponse
     {
+        // Solo el creador del desafio o un admin de la app (como resolvePreMatch).
+        if ((int) $preMatch->created_by !== (int) auth()->id() && ! auth()->user()->is_admin) {
+            return response()->json(['error' => 'No tienes permiso para modificar este desafío'], 403);
+        }
+
         $validated = $request->validate([
             'status' => 'in:pending,active,completed,cancelled',
             'admin_notes' => 'nullable|string|max:1000',
