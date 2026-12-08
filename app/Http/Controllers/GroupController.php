@@ -128,6 +128,18 @@ class GroupController extends Controller
         $featuredQuizGroup = $this->getFeaturedQuizGroup();
         $featuredMatch = $this->getFeaturedMatch($groups);
 
+        // C6: un grupo publico activo por competicion (champions -> laliga -> premier).
+        $featuredGroups = $this->getFeaturedCompetitionGroups();
+        $featuredGroupMemberIds = $featuredGroups->isEmpty()
+            ? []
+            : DB::table('group_user')
+                ->where('user_id', $user->id)
+                ->whereIn('group_id', $featuredGroups->pluck('id'))
+                ->pluck('group_id')
+                ->map(fn ($id) => (int) $id)
+                ->values()
+                ->all();
+
         // Check for pending predictions
         $hasPendingPredictions = $this->checkPendingPredictions($user, $groups);
 
@@ -143,7 +155,9 @@ class GroupController extends Controller
             'featuredGroup',
             'featuredQuizGroup',
             'featuredMatch',
-            'hasPendingPredictions'
+            'hasPendingPredictions',
+            'featuredGroups',
+            'featuredGroupMemberIds'
         ));
     }
 
@@ -1622,6 +1636,27 @@ class GroupController extends Controller
             ->first();
 
         return $championsGroup ?? $query->latest()->first();
+    }
+
+    /**
+     * C6: grupos publicos activos de champions/laliga/premier, el mas reciente de cada
+     * competicion, en ese orden, con competition y users_count (consultas fijas).
+     */
+    protected function getFeaturedCompetitionGroups(): \Illuminate\Support\Collection
+    {
+        $order = ['champions', 'laliga', 'premier'];
+
+        return Group::public()
+            ->active()
+            ->whereHas('competition', fn ($query) => $query->whereIn('type', $order))
+            ->with('competition')
+            ->withCount('users')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get()
+            ->unique(fn ($group) => $group->competition->type)
+            ->sortBy(fn ($group) => array_search($group->competition->type, $order, true))
+            ->values();
     }
 
     /**
