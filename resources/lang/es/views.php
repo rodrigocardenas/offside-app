@@ -193,6 +193,10 @@ return [
     'wizard' => [
         'welcome' => '¡Bienvenido!',
         'welcome_text' => '¡Prepárate para vivir el fútbol como nunca! Predice resultados, reta a tus amigos y demuestra quién sabe más de fútbol.',
+        'welcome_invite_text' => 'Te uniste a :group. Configura tu perfil y haz tu primera predicción.',
+        'first_prediction_invite_text' => 'Esta es la pregunta abierta de tu grupo que cierra antes.',
+        'no_open_questions_invite' => 'Aún no hay preguntas abiertas en :group. Entra al grupo para ver los próximos partidos y saludar.',
+        'go_to_invite_group' => 'Ir a :group',
         'earn_points' => 'Acierta y gana puntos',
         'correct_300' => '+300 puntos por cada acierto',
         'correct_600' => '+600 puntos por preguntas destacadas',

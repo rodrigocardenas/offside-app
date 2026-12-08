@@ -34,10 +34,10 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [x] Protegida la vista del grupo cuando no hay plantillas sociales disponibles; HTTP de grupo existente vuelve a 200 y conserva auto-open de invitación/completado.
 - [x] `.env.local` ignorado por Git configura `CAPACITOR_SERVER_URL=http://10.0.2.2:8000`; se verificó en la configuración Capacitor generada sin modificar `.env`.
 - [x] `npx cap sync android` y `cd android && ./gradlew assembleDebug` pasan; Android ya no referencia el plugin HTTP retirado.
-- [ ] Inspección visual pendiente: Playwright no se expuso como herramienta y `adb devices` no encontró un emulador conectado.
+- [x] Inspección visual web con Playwright MCP a 360-390px, claro y oscuro (home, grupo, invitación, onboarding). Android en emulador sigue pendiente.
 - [ ] iOS sync/build pendiente para la fase final; los archivos iOS todavía pueden conservar referencias generadas antiguas hasta sincronizar en macOS/Xcode.
 - [x] `npm run build`, `php artisan view:cache` y `php -l app/Http/Controllers/GroupController.php` pasan.
-- [ ] No ejecutar tests que usen `RefreshDatabase`: llaman `migrate:fresh`. Preparar una estrategia de pruebas no destructiva antes de establecer el baseline funcional.
+- [x] Estrategia no destructiva: `tests/TestCase.php` aborta si la config está cacheada o la BD no es `offside2_test`; los tests con `RefreshDatabase` solo corren contra la BD de test.
 - [x] Marcada la guía OAuth anterior como histórica; el runtime activo usa Browser/fetch. Android ya fue sincronizado; revisar/sincronizar iOS al llegar a esa fase.
 - [ ] Revisar el tamaño del bundle global (Vite advierte un chunk de aproximadamente 1.65 MB) antes de release; Vue se carga en chunks separados solo cuando está presente la tarjeta.
 - [ ] La instalación npm reportó 25 vulnerabilidades (1 baja, 7 moderadas, 11 altas, 6 críticas); revisar el árbol con auditoría antes de release, sin aplicar fixes automáticos a ciegas.
@@ -118,8 +118,8 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 - [x] Guiar al usuario a unirse al grupo público destacado de Champions; si ya llegó con una invitación y tiene grupo, no vuelve a mostrar el onboarding inicial.
 - [x] Guiar la creación de un grupo `amateur` propio, separado del grupo público oficial.
 - [x] Abrir el modal existente para compartir enlace/código después de crear el grupo desde el wizard.
-- [ ] Revisar expiración de invitaciones, login intermedio y reuso del enlace al profundizar el flujo de deep links.
-- [ ] Guiar a la primera predicción dentro de un grupo con partidos/preguntas disponibles; dar una alternativa clara si no hay contenido disponible.
+- [x] Revisar expiración de invitaciones, login intermedio y reuso del enlace: el enlace muestra una confirmación (GET) y une solo con POST; expirados no unen; sin sesión vuelve a la invitación tras login; sin membresías duplicadas (tests en `GroupInviteTest`).
+- [x] Guiar a la primera predicción dentro de un grupo con partidos/preguntas disponibles; dar una alternativa clara si no hay contenido disponible. Invitados: onboarding corto (bienvenida, equipo favorito, primera predicción en su grupo).
 
 **Aceptación:** recorrido probado desde registro hasta grupo público, grupo propio con invitación y primera predicción, incluyendo abandono y retorno.
 

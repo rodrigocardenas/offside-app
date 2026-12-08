@@ -77,6 +77,10 @@ return [
     'wizard' => [
         'welcome' => 'Welcome!',
         'welcome_text' => 'Get ready to experience football like never before! Predict results, challenge your friends and prove who knows the most about football.',
+        'welcome_invite_text' => 'You joined :group. Set up your profile and make your first prediction.',
+        'first_prediction_invite_text' => 'This is the open question in your group that closes first.',
+        'no_open_questions_invite' => 'There are no open questions in :group yet. Open the group to see the upcoming matches and say hi.',
+        'go_to_invite_group' => 'Go to :group',
         'earn_points' => 'Get it right and earn points',
         'correct_300' => '+300 points for each correct prediction',
         'correct_600' => '+600 points for featured questions',

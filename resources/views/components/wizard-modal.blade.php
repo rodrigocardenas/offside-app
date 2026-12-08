@@ -18,11 +18,24 @@
     // Sin la clave (datos antiguos) se asume disponible, como en T13.
     $favoriteTeamAvailable = (bool) ($onboarding['favorite_team_available'] ?? true);
     $hasNationalTeams = (bool) ($onboarding['has_national_teams'] ?? true);
-    $visibleSteps = $favoriteTeamAvailable ? [1, 2, 3, 4, 5] : [1, 3, 4, 5];
+    // C1.2: los pasos visibles los manda el backend en `steps` (invitado [1,2,5], normal [1,2,3,4,5]).
+    // Fallback al calculo de C1.1 si no vienen o no son validos.
+    $backendSteps = collect($onboarding['steps'] ?? [])
+        ->map(fn ($step) => (int) $step)
+        ->filter(fn ($step) => $step >= 1 && $step <= $totalSteps)
+        ->unique()
+        ->sort()
+        ->values()
+        ->all();
+    $visibleSteps = $backendSteps ?: ($favoriteTeamAvailable ? [1, 2, 3, 4, 5] : [1, 3, 4, 5]);
+    $isInvitee = ($onboarding['source'] ?? null) === 'invite';
+    $inviteGroup = $isInvitee && is_array($onboarding['invite_group'] ?? null) && ! empty($onboarding['invite_group']['id'])
+        ? $onboarding['invite_group']
+        : null;
     if (! in_array($initialStep, $visibleSteps, true)) {
         $initialStep = collect($visibleSteps)->first(fn ($visible) => $visible > $initialStep) ?? end($visibleSteps);
     }
-    $visiblePosition = fn (int $step) => array_search($step, $visibleSteps, true) + 1;
+    $visiblePosition = fn (int $step) => (int) array_search($step, $visibleSteps, true) + 1;
     $hasFavoriteTeam = (bool) ($onboarding['has_favorite_team'] ?? false);
     $isFeaturedGroupMember = (bool) ($onboarding['is_member_featured'] ?? ($featuredGroup && $currentUser->groups->contains($featuredGroup->id)));
     $hasOwnGroup = (bool) ($onboarding['has_own_group'] ?? false);
@@ -88,7 +101,11 @@
                 <div class="welcome-wizard__icon" aria-hidden="true"><i class="fas fa-futbol"></i></div>
                 <p class="welcome-wizard__eyebrow">Offside Club</p>
                 <h2 id="welcomeWizardTitle">{{ __('views.wizard.welcome') }}</h2>
-                <p class="welcome-wizard__copy">{{ __('views.wizard.welcome_text') }}</p>
+                @if($inviteGroup)
+                    <p class="welcome-wizard__copy">{{ __('views.wizard.welcome_invite_text', ['group' => $inviteGroup['name'] ?? '']) }}</p>
+                @else
+                    <p class="welcome-wizard__copy">{{ __('views.wizard.welcome_text') }}</p>
+                @endif
                 <button class="welcome-wizard__action welcome-wizard__action--inline" type="button" onclick="nextWizardStep()">
                     {{ __('views.wizard.start') }}
                     <i class="fas fa-arrow-right" aria-hidden="true"></i>
@@ -227,7 +244,7 @@
                 <h2>{{ __('views.wizard.first_prediction_title') }}</h2>
 
                 @if($firstPrediction)
-                    <p class="welcome-wizard__copy">{{ __('views.wizard.first_prediction_text') }}</p>
+                    <p class="welcome-wizard__copy">{{ $inviteGroup ? __('views.wizard.first_prediction_invite_text') : __('views.wizard.first_prediction_text') }}</p>
                     <div class="welcome-wizard__group">
                         <strong>{{ $firstPrediction['title'] ?? '' }}</strong>
                         <span><i class="fas fa-users" aria-hidden="true"></i> {{ $firstPrediction['group_name'] ?? '' }}</span>
@@ -242,6 +259,14 @@
                     <a class="welcome-wizard__action" href="{{ $firstPrediction['url'] ?? '#' }}" onclick="completeWizardAndGoTo(event, this.href)">
                         <i class="fas fa-bullseye" aria-hidden="true"></i>
                         {{ __('views.wizard.answer_now') }}
+                    </a>
+                    <button class="welcome-wizard__skip-step" type="button" onclick="completeWizard()">{{ __('views.wizard.finish') }}</button>
+                @elseif($inviteGroup)
+                    {{-- Invitado sin preguntas abiertas: lo llevamos a su grupo --}}
+                    <p class="welcome-wizard__notice">{{ __('views.wizard.no_open_questions_invite', ['group' => $inviteGroup['name'] ?? '']) }}</p>
+                    <a class="welcome-wizard__action" href="{{ route('groups.show', $inviteGroup['id']) }}" onclick="completeWizardAndGoTo(event, this.href)">
+                        <i class="fas fa-users" aria-hidden="true"></i>
+                        {{ __('views.wizard.go_to_invite_group', ['group' => $inviteGroup['name'] ?? '']) }}
                     </a>
                     <button class="welcome-wizard__skip-step" type="button" onclick="completeWizard()">{{ __('views.wizard.finish') }}</button>
                 @else
