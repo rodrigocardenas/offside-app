@@ -53,8 +53,8 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 **Aceptación:** inventario corto con reutilización, brechas y riesgos; no se ha alterado ni reiniciado ninguna base de datos.
 
 ### Entrega 0.2: Decisiones Vue y Capacitor
-- [ ] Definir la integración Vue + Laravel Vite para la SPA completa: entrypoint actual, rutas Blade que se mantienen y alcance del router Vue. La primera tarjeta Vue ya se monta de forma progresiva dentro de Blade.
-- [ ] Decidir autenticación del cliente Vue (sesión/cookies o tokens), CSRF, expiración y tratamiento de errores; conservar las reglas de autorización en Laravel.
+- [x] Integración decidida: islas Vue montadas con `import()` dentro de las vistas Blade (sin router por ahora), con fallback Blade si el chunk o la API fallan. Contratos en `.claude-team/contratos.md` (C5).
+- [x] Autenticación: sesión web de Laravel + CSRF (mismo origen, también en Capacitor por URL remota). 401/419 muestran "sesión caducada" con recargar/iniciar sesión; autorización solo en Laravel.
 - [x] Elegir carga por URL remota durante la migración para conservar el mismo origen/sesión Laravel. `mobile-shell` queda como fallback informativo, no como SPA empaquetada; la interfaz requiere red y servidor.
 - [x] Para Android Emulator local, usar `CAPACITOR_SERVER_URL=http://10.0.2.2:8000` con Laravel escuchando en `127.0.0.1:8000`; el override vive en `.env.local` ignorado. Un dispositivo físico requiere IP LAN y exposición temporal controlada.
 - [x] Alinear CLI, Browser, Core y plataformas a Capacitor 6; sync Android completado con la URL local. Sincronizar iOS al llegar a su fase final.
@@ -91,10 +91,10 @@ Este checklist desglosa el plan de [modernización](prompt_especificaci_n_de_tar
 ## Fase 2 — Migración SPA progresiva
 
 ### Entrega 2.1: Grupos y predicciones
-- [ ] Migrar solo la siguiente ruta priorizada, usando el slice de Champions como patrón y manteniendo las otras vistas Blade.
-- [ ] Reutilizar servicios y puntuación de Laravel; no duplicar evaluación ni reglas de negocio en Vue.
-- [ ] Añadir/adaptar únicamente los endpoints JSON necesarios y documentar request, response, autorización y validación.
-- [ ] Probar guardar/editar predicciones, límites de tiempo, sesión expirada y errores de API.
+- [x] Migrado el carrusel de predicciones del grupo (`GroupQuestions.vue`), manteniendo el resto de la vista en Blade.
+- [x] Reutilizar servicios y puntuación de Laravel; no duplicar evaluación ni reglas de negocio en Vue. (`GroupQuestionsService` reutiliza `getMatchQuestions`; la puntuación no cambia, cubierto por tests.)
+- [x] Endpoints JSON documentados en C5: `GET /groups/{group}/questions` y `POST /questions/{question}/answer` con `Accept: application/json` (403/422/409/423).
+- [x] Probado en navegador: guardar y cambiar predicción sin recargar, % tras responder, cierre por cuenta atrás, pregunta cerrada (423) y sin conexión con rollback y reintento. Sesión expirada cubierta por código (401/419).
 
 **Aceptación:** el flujo migrado completa una predicción de extremo a extremo y no cambia la puntuación calculada por el backend.
 

@@ -132,3 +132,55 @@ if (featuredPublicGroupMounts.length > 0) {
         console.error('No se pudo cargar el grupo destacado:', error);
     });
 }
+
+// Predicciones del grupo (contrato C5): isla Vue con import() solo donde hay [data-group-questions].
+// El carrusel Blade de dentro es el fallback: se retira cuando Vue ya tiene datos (onReady);
+// si el chunk o el GET fallan, se queda y sigue funcionando con su formulario.
+const groupQuestionsMounts = document.querySelectorAll('[data-group-questions]');
+
+if (groupQuestionsMounts.length > 0) {
+    const parseJson = (value, fallback) => {
+        try {
+            return value ? JSON.parse(value) : fallback;
+        } catch (error) {
+            return fallback;
+        }
+    };
+
+    Promise.all([
+        import('vue'),
+        import('./components/GroupQuestions.vue')
+    ]).then(([{ createApp }, { default: GroupQuestions }]) => {
+        groupQuestionsMounts.forEach((element) => {
+            const data = element.dataset;
+            const fallback = element.querySelector('[data-gq-fallback]');
+            const extraSlide = fallback ? fallback.querySelector('[data-gq-extra-slide]') : null;
+            const target = document.createElement('div');
+            element.appendChild(target);
+
+            createApp(GroupQuestions, {
+                questionsUrl: data.questionsUrl,
+                answerUrlTemplate: data.answerUrlTemplate,
+                csrfToken: data.csrfToken,
+                isDark: data.isDark === 'true',
+                timezone: data.timezone || '',
+                locale: data.locale || document.documentElement.lang || 'es',
+                defaultCrest: data.defaultCrest,
+                loginUrl: data.loginUrl,
+                shareUrlTemplate: data.shareUrlTemplate || null,
+                extras: parseJson(data.extras, {}),
+                i18n: parseJson(data.i18n, {}),
+                theme: parseJson(data.theme, {}),
+                extraSlide,
+                onReady: () => {
+                    if (fallback) {
+                        fallback.remove();
+                    }
+                },
+            }).mount(target);
+        });
+    }).catch((error) => {
+        // Se queda el carrusel Blade
+        console.error('No se pudieron cargar las predicciones del grupo:', error);
+    });
+}

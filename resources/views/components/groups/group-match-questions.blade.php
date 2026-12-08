@@ -57,7 +57,72 @@
         @endif
     </div>
 @else
-<div class="mt-1">
+@php
+    // Isla Vue (contrato C5). Datos que el GET no trae y la tarjeta necesita: reacciones y competicion.
+    $groupQuestionsExtras = $predictiveQuestions->mapWithKeys(function ($question) {
+        $reactions = isset($question->templateQuestion) ? $question->templateQuestion->userReactions->where('id', auth()->id()) : collect();
+
+        return [(string) $question->id => [
+            'template_question_id' => $question->template_question_id,
+            'liked' => $reactions->where('pivot.reaction', 'like')->isNotEmpty(),
+            'disliked' => $reactions->where('pivot.reaction', 'dislike')->isNotEmpty(),
+            'competition' => $question->football_match?->competition_name,
+        ]];
+    });
+    $groupQuestionsI18n = [
+        'prediction_of_the_day' => __('views.groups.prediction_of_the_day'),
+        'matchday' => __('views.groups.matchday'),
+        'question_disabled' => __('views.groups.question_disabled'),
+        'match_finished' => __('views.groups.match_finished'),
+        'no_questions' => __('views.groups.no_available_questions'),
+        'points_suffix' => __('views.group_questions.points_suffix'),
+        'closed' => __('views.group_questions.closed'),
+        'closes_in' => __('views.group_questions.closes_in'),
+        'time_up' => __('views.group_questions.time_up'),
+        'saving' => __('views.group_questions.saving'),
+        'saved' => __('views.group_questions.saved'),
+        'your_answer' => __('views.group_questions.your_answer'),
+        'correct_answer' => __('views.group_questions.correct_answer'),
+        'votes_pct' => __('views.group_questions.votes_pct'),
+        'share' => __('views.group_questions.share'),
+        'like' => __('views.group_questions.like'),
+        'dislike' => __('views.group_questions.dislike'),
+        'previous' => __('views.group_questions.previous'),
+        'next' => __('views.group_questions.next'),
+        'carousel_label' => __('views.group_questions.carousel_label'),
+        'slide_label' => __('views.groups.carousel_slide'),
+        'go_to_slide' => __('views.group_questions.go_to_slide'),
+        'error_question_closed' => __('views.group_questions.error_question_closed'),
+        'error_already_answered' => __('views.group_questions.error_already_answered'),
+        'error_not_member' => __('views.group_questions.error_not_member'),
+        'error_invalid_option' => __('views.group_questions.error_invalid_option'),
+        'error_session_expired' => __('views.group_questions.error_session_expired'),
+        'error_network' => __('views.group_questions.error_network'),
+        'error_generic' => __('views.group_questions.error_generic'),
+        'reload' => __('views.group_questions.reload'),
+        'login' => __('views.group_questions.login'),
+        'retry' => __('views.group_questions.retry'),
+    ];
+    $groupQuestionsShareTemplate = ($group->is_world_cup ?? false)
+        ? route('wc.resultado', ['match' => '__MATCH__'])
+        : '';
+@endphp
+<div class="group-questions-mount"
+     data-group-questions
+     data-questions-url="{{ route('groups.questions.index', $group) }}"
+     data-answer-url-template="{{ url('/questions') }}/{id}/answer"
+     data-csrf-token="{{ csrf_token() }}"
+     data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+     data-timezone="{{ $userTimezone }}"
+     data-locale="{{ app()->getLocale() }}"
+     data-default-crest="{{ asset('images/default-crest.png') }}"
+     data-login-url="{{ route('login') }}"
+     data-share-url-template="{{ $groupQuestionsShareTemplate }}"
+     data-extras='@json($groupQuestionsExtras)'
+     data-i18n='@json($groupQuestionsI18n)'
+     data-theme='@json($themeColorsData)'>
+{{-- Fallback sin JS (o si falla la carga): el carrusel Blade de siempre. Vue lo retira al tener datos. --}}
+<div class="mt-1" data-gq-fallback>
     <!-- Título de Preguntas -->
     {{-- <div class="flex items-center gap-2 mb-6 px-4">
         <i class="fas fa-star" style="color: {{ $accentColor }};"></i>
@@ -104,7 +169,7 @@
 
                 <!-- Match Info -->
                 @if($question->football_match)
-                    @if($question->templateQuestion->homeTeam)
+                    @if($question->templateQuestion?->homeTeam)
                         <div class="flex items-center justify-center gap-4 mb-5">
                             <div class="flex flex-col items-center gap-1">
                                 <img src="{{ (!empty($question->templateQuestion->homeTeam?->crest_url)) ? $question->templateQuestion->homeTeam->crest_url : asset('images/default-crest.png') }}" alt="{{ $question->templateQuestion->homeTeam->name }}" class="w-16 h-16 object-contain" title="{{ $question->templateQuestion->homeTeam?->name }}" onerror="this.src='{{ asset('images/default-crest.png') }}'">
@@ -317,7 +382,7 @@
             <!-- Pregunta Social o Invitación de Miembros -->
             @if($hasEnoughMembers && !$group->isPublic())
                 @if($socialQuestion ?? false)
-                    <div class="snap-center flex-none w-full" style="min-width: 300px;">
+                    <div class="snap-center flex-none w-full" style="min-width: 300px;" data-gq-extra-slide>
                         <x-groups.group-social-question :social-question="$socialQuestion" :user-answers="$userAnswers" :theme-colors="$themeColorsData" />
                     </div>
                 @endif
@@ -326,7 +391,7 @@
                 </span> --}}
             @else
                 <!-- Slide de Invitación para Agregar Miembros -->
-                <div class="snap-center flex-none w-full rounded-2xl p-5 border shadow-sm" style="background: {{ $componentsBackground }}; border-color: {{ $borderColor }}; min-width: 300px;">
+                <div data-gq-extra-slide class="snap-center flex-none w-full rounded-2xl p-5 border shadow-sm" style="background: {{ $componentsBackground }}; border-color: {{ $borderColor }}; min-width: 300px;">
                     <div class="text-center mb-5">
                         <div class="inline-block px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider mb-3" style="background: {{ $accentColor }}; color: #000;">
                             {{ __('views.groups.social_questions') }}
@@ -382,6 +447,7 @@
         @endif
     </div>
 </div>
+</div>{{-- /[data-group-questions] --}}
 @endif
 
 {{-- El modal de invitacion (#inviteModal / #inviteMessage / showInviteModal) vive solo en groups/show. --}}
