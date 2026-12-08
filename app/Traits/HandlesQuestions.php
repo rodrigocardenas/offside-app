@@ -264,12 +264,9 @@ trait HandlesQuestions
                 ->exists();
         });
 
-        // 4. Obtener plantillas predictivas
-        $plantillas = \App\Models\TemplateQuestion::where('type', 'predictive')
-            ->orderBy('is_featured', 'desc')
-            ->orderBy('id')
-            ->get();
-        $plantillaIndex = 0;
+        // 4. Rotacion de plantillas (T45): activas, la menos usada en el grupo, sin repetir
+        // en el mismo partido ni en el mismo lote.
+        $selector = app(\App\Services\PredictiveTemplateSelector::class)->startBatch($group);
 
         $nuevas = collect();
         // 5. Crear preguntas para partidos próximos sin pregunta
@@ -277,8 +274,11 @@ trait HandlesQuestions
         // por lo que la priorización ocurre naturalmente sin necesidad de lógica adicional
         foreach ($matchesSinPregunta as $match) {
             if ($faltantes <= 0) break;
-            $plantilla = $plantillas[$plantillaIndex % $plantillas->count()];
-            $plantillaIndex++;
+            $plantilla = $selector->pick($match);
+            if (!$plantilla) {
+                continue;
+            }
+            $selector->markUsed($plantilla);
             $pregunta = $this->createQuestionFromTemplate($plantilla, $match, $group);
             if ($pregunta) {
                 $nuevas->push($pregunta);
@@ -444,7 +444,9 @@ trait HandlesQuestions
             })->filter()->toArray();
 
             // Para preguntas sobre jugadores, usar opciones genéricas ya que no tenemos acceso al FootballDataService
-            if (strpos($questionText, 'jugador') !== false) {
+            // T46: no aplica si la plantilla ya tiene opciones Sí/No ("¿Algún jugador marcará doblete?").
+            $hasYesNoOptions = collect($options)->contains(fn ($option) => in_array(mb_strtolower(trim($option['text'])), ['sí', 'si'], true));
+            if (strpos($questionText, 'jugador') !== false && !$hasYesNoOptions) {
                 $options = [
                     ['text' => 'Jugador Local 1', 'is_correct' => false],
                     ['text' => 'Jugador Local 2', 'is_correct' => false],

@@ -1224,6 +1224,7 @@ class GroupController extends Controller
         ]);
 
         $predictiveTemplates = \App\Models\TemplateQuestion::where('type', 'predictive')
+            ->active()
             ->whereNull('used_at')
             ->orderBy('is_featured', 'desc')
             ->orderBy('id')

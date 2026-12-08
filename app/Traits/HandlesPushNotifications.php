@@ -3,6 +3,7 @@
 namespace App\Traits;
 
 use App\Models\User;
+use App\Support\PushTokenCleaner;
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Factory;
 
@@ -13,6 +14,11 @@ trait HandlesPushNotifications
      */
     protected function getFirebaseMessaging()
     {
+        // T48: un cliente registrado en el contenedor tiene prioridad (tests). En prod no hay ninguno.
+        if (app()->bound(\Kreait\Firebase\Contract\Messaging::class)) {
+            return app(\Kreait\Firebase\Contract\Messaging::class);
+        }
+
         $credentials_path = base_path("storage/app/offside-dd226-firebase-adminsdk-fbsvc-54f29fd43f.json");
 
         if (!file_exists($credentials_path)) {
@@ -150,6 +156,11 @@ trait HandlesPushNotifications
                     'device_token' => substr($subscription->device_token, 0, 20) . '...'
                 ]);
             } catch (\Throwable $e) {
+                // T48: token caducado o no valido -> se borra la suscripcion (info). Otros errores solo se loguean.
+                if (PushTokenCleaner::handleSendFailure($e, $subscription, ['user_id' => $user->id, 'platform' => $subscription->platform])) {
+                    continue;
+                }
+
                 Log::error('Error enviando notificación FCM al usuario: ' . $e->getMessage(), [
                     'user_id' => $user->id,
                     'platform' => $subscription->platform,

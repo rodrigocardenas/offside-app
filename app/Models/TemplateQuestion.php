@@ -14,6 +14,7 @@ class TemplateQuestion extends Model
         'type',
         'options',
         'is_featured',
+        'is_active',
         'competition_id',
         'home_team_id',
         'away_team_id',
@@ -25,6 +26,7 @@ class TemplateQuestion extends Model
     protected $casts = [
         'options' => 'array',
         'is_featured' => 'boolean',
+        'is_active' => 'boolean',
         'match_date' => 'datetime',
         'used_at' => 'datetime'
     ];
@@ -33,6 +35,14 @@ class TemplateQuestion extends Model
         'likes' => 0,
         'dislikes' => 0,
     ];
+
+    /**
+     * Plantillas que se pueden usar para generar preguntas (T45).
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
 
     public function getOptionsAttribute($value)
     {

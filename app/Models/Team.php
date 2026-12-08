@@ -25,10 +25,12 @@ class Team extends Model
         'venue',
         'stadium_id',
         'is_featured',
+        'api_sports_id',
     ];
 
     protected $casts = [
         'founded_year' => 'integer',
+        'api_sports_id' => 'integer',
     ];
 
     public function stadium()

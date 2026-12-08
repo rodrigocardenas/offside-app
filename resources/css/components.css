@@ -2209,6 +2209,68 @@ body {
     @apply bg-red-50 border-red-600 text-red-800;
 }
 
+/* Banner descartable (T47): texto + boton de cerrar; colapso suave al cerrarlo */
+.notification-banner--dismissible {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 4px;
+    overflow: hidden;
+    transition: opacity 0.25s ease, max-height 0.3s ease, margin 0.3s ease, padding 0.3s ease;
+}
+
+.notification-banner__body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.notification-banner__close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: -8px 0;
+    padding: 0;
+    color: inherit; /* mismo color que el texto del banner: contraste en claro y oscuro */
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.notification-banner__close:hover {
+    background: rgb(0 0 0 / 8%);
+}
+
+.dark-theme .notification-banner__close:hover,
+.mobile-dark-theme .notification-banner__close:hover {
+    background: rgb(255 255 255 / 12%);
+}
+
+.notification-banner__close:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.notification-banner--dismissing {
+    opacity: 0;
+    max-height: 0 !important;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notification-banner--dismissible {
+        transition: none;
+    }
+}
+
 /* ==================== Ranking Section ==================== */
 .ranking-list {
     @apply flex gap-2 overflow-x-auto pb-1;

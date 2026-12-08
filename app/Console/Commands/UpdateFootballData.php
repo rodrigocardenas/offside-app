@@ -2,22 +2,68 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Competition;
+use App\Models\FootballMatch;
+use App\Services\Features\FeaturedMatchService;
+use App\Support\ApiTeamResolver;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
-use App\Models\FootballMatch;
-use App\Models\Team;
-use App\Models\Competition;
 use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
-use App\Support\TeamResolver;
 
 class UpdateFootballData extends Command
 {
     /**
-     * Competition codes whose participants are national teams (see $leagueMap).
+     * Competition codes whose participants are national teams (see LEAGUE_IDS).
      * Teams created while importing these competitions get type 'national'.
+     * FR = amistosos internacionales de selecciones (api-sports league 10).
      */
-    public const NATIONAL_TEAM_COMPETITIONS = ['WC', 'CA', 'EURO', 'AFCON', 'AC', 'GC', 'OLY'];
+    public const NATIONAL_TEAM_COMPETITIONS = ['WC', 'CA', 'EURO', 'AFCON', 'AC', 'GC', 'OLY', 'FR'];
+
+    /**
+     * Codigo interno -> league id de api-sports.io. Un codigo que no este aqui es un error:
+     * antes caia en la Premier League (39) e importaba sus partidos con otro codigo.
+     */
+    public const LEAGUE_IDS = [
+        // Ligas Locales
+        'PD' => 140,     // La Liga
+        'PL' => 39,      // Premier League
+        'CL' => 2,       // Champions League
+        'SA' => 135,     // Serie A
+        'CDR' => 143,    // Copa del Rey
+        // Competencias Internacionales
+        'WC' => 1,       // FIFA World Cup
+        'FR' => 10,      // Friendlies (selecciones)
+        'CA' => 131,     // Copa América
+        'EURO' => 4,     // UEFA Euro
+        'AFCON' => 33,   // Africa Cup of Nations
+        'AC' => 45,      // AFC Asian Cup
+        'GC' => 7,       // CONCACAF Gold Cup
+        'OLY' => 56,     // Olympic Tournament
+    ];
+
+    /**
+     * Codigo interno -> competitions.type (para competition_id). Si no esta, se busca type = codigo.
+     */
+    public const COMPETITION_TYPES = [
+        'PD' => 'laliga',
+        'PL' => 'premier',
+        'CL' => 'champions',
+        'SA' => ['serie-a', 'seria-a'], // en produccion el tipo es 'seria-a'
+        'CDR' => 'copa-del-rey',
+    ];
+
+    /**
+     * Competicion por tipo (admite alias) y, si no, por el codigo de liga del modelo
+     * (Competition::LEAGUE_MAPPING por id), que es como se resolvia antes en produccion.
+     */
+    public static function resolveCompetition(string $competitionCode): ?Competition
+    {
+        $types = (array) (self::COMPETITION_TYPES[$competitionCode] ?? $competitionCode);
+
+        return Competition::whereIn('type', $types)->orderBy('id')->first()
+            ?? Competition::all()->first(fn (Competition $competition) => $competition->league_code === $competitionCode);
+    }
 
     protected $signature = 'app:update-football-data {league?} {--days-ahead=7}';
 
@@ -42,7 +88,7 @@ class UpdateFootballData extends Command
                 // 'league-cup' => 'LC',
                 // Competencias Internacionales
                 'world-cup' => 'WC',
-                'friendlies' => 'FR'
+                'friendlies' => 'FR',
             ];
 
             $competitionCode = $competitionMap[$league] ?? $league;
@@ -52,8 +98,9 @@ class UpdateFootballData extends Command
             $this->newLine();
 
         } catch (\Exception $e) {
-            $this->error('Error: ' . $e->getMessage());
+            $this->error('Error: '.$e->getMessage());
             Log::error('UpdateFootballData error', ['error' => $e->getMessage()]);
+
             return Command::FAILURE;
         }
 
@@ -67,33 +114,20 @@ class UpdateFootballData extends Command
 
         $apiKey = $apiKey ? trim($apiKey) : null;
 
-        if (!$apiKey) {
+        if (! $apiKey) {
             throw new \Exception('FOOTBALL_API_KEY no configurada');
         }
 
         Log::info('UpdateFootballData using api-sports.io', [
-            'apiKey' => substr($apiKey, 0, 10) . '...',
+            'apiKey' => substr($apiKey, 0, 10).'...',
             'length' => strlen($apiKey),
         ]);
 
-        // Mapear competitionCode a leagueId de api-sports.io
-        $leagueMap = [
-            // Ligas Locales
-            'PD' => 140,     // La Liga
-            'PL' => 39,      // Premier League
-            'CL' => 2,       // Champions League
-            'SA' => 135,     // Serie A
-            // Competencias Internacionales
-            'WC' => 1,       // FIFA World Cup
-            'CA' => 131,     // Copa América
-            'EURO' => 4,     // UEFA Euro
-            'AFCON' => 33,   // Africa Cup of Nations
-            'AC' => 45,      // AFC Asian Cup
-            'GC' => 7,       // CONCACAF Gold Cup
-            'OLY' => 56,     // Olympic Tournament
-        ];
+        if (! isset(self::LEAGUE_IDS[$competitionCode])) {
+            throw new \Exception("Competicion desconocida: {$competitionCode} (no esta en LEAGUE_IDS)");
+        }
 
-        $leagueId = $leagueMap[$competitionCode] ?? 39;
+        $leagueId = self::LEAGUE_IDS[$competitionCode];
 
         // Determinar season según el inicio de temporada habitual
         $season = now()->month >= 7 ? now()->year : now()->year - 1;
@@ -123,18 +157,21 @@ class UpdateFootballData extends Command
                 'body' => $response->body(),
             ]);
             $error = $response->json()['errors'] ?? $response->json()['message'] ?? $response->body();
-            throw new \Exception("API Error: " . json_encode($error));
+            throw new \Exception('API Error: '.json_encode($error));
         }
 
         $data = $response->json();
         $matches = $data['response'] ?? [];
 
-        $this->line("🔍 Encontrados " . count($matches) . " partidos");
+        $this->line('🔍 Encontrados '.count($matches).' partidos');
         $this->newLine();
 
         $saved = 0;
+        $touched = collect();
+        $resolver = new ApiTeamResolver;
 
-        $competitions = Competition::all();
+        $competition = self::resolveCompetition($competitionCode);
+        $teamType = in_array($competitionCode, self::NATIONAL_TEAM_COMPETITIONS, true) ? 'national' : 'club';
 
         foreach ($matches as $match) {
             try {
@@ -147,33 +184,34 @@ class UpdateFootballData extends Command
                 // Convertir fixture.date a Carbon
                 $date = Carbon::parse($match['fixture']['date'])->utc();
 
-                if (!$homeTeamNameFromApi || !$awayTeamNameFromApi) {
-                    $this->line("⚠ Partido sin equipos válidos");
+                if (! $homeTeamNameFromApi || ! $awayTeamNameFromApi) {
+                    $this->line('⚠ Partido sin equipos válidos');
+
                     continue;
                 }
 
-                $teamType = in_array($competitionCode, self::NATIONAL_TEAM_COMPETITIONS, true) ? 'national' : 'club';
-
-                $homeTeam = $this->resolveTeamFromApi($homeTeamData, $teamType);
-                $awayTeam = $this->resolveTeamFromApi($awayTeamData, $teamType);
+                $homeTeam = $resolver->resolve($homeTeamData, $teamType);
+                $awayTeam = $resolver->resolve($awayTeamData, $teamType);
 
                 // Crear o actualizar partido
                 $status = $this->normalizeMatchStatus($match['fixture']['status']['short'] ?? 'NS');
-
-                $competition = $competitions->first(function ($comp) use ($competitionCode) {
-                    return $comp->type === $competitionCode || $comp->league_code === $competitionCode;
-                });
+                $round = $match['league']['round'] ?? null;
 
                 $attributes = [
+                    // home_team/away_team = api_name: las relaciones homeTeam/awayTeam van por teams.api_name
                     'home_team' => $homeTeam->api_name ?? $homeTeam->name,
                     'away_team' => $awayTeam->api_name ?? $awayTeam->name,
+                    'home_team_id' => $homeTeam->id,
+                    'away_team_id' => $awayTeam->id,
                     'date' => $date,
                     'status' => $status,
                     'home_team_score' => $match['goals']['home'] ?? null,
                     'away_team_score' => $match['goals']['away'] ?? null,
-                    'matchday' => $match['league']['round'] ? preg_replace('/\D/', '', $match['league']['round']) : null,
+                    'matchday' => $round ? (preg_replace('/\D/', '', $round) ?: null) : null,
+                    'stage' => $round,
                     'league' => $competitionCode,
-                    'competition_id' => $competition->id ?? null,
+                    // Sin competicion resuelta no se pisa la que ya tuviera el partido
+                    ...($competition ? ['competition_id' => $competition->id] : []),
                 ];
 
                 if ($competitionCode === 'WC') {
@@ -188,6 +226,7 @@ class UpdateFootballData extends Command
 
                 $homeName = $homeTeam->api_name ?? $homeTeam->name;
                 $awayName = $awayTeam->api_name ?? $awayTeam->name;
+                $touched->push($footballMatch);
 
                 if ($footballMatch->wasRecentlyCreated) {
                     $saved++;
@@ -197,109 +236,54 @@ class UpdateFootballData extends Command
                 }
 
             } catch (\Exception $e) {
-                $this->error("✗ Error: " . $e->getMessage());
-                Log::error("Error procesando partido", ['error' => $e->getMessage(), 'match' => $match['id']]);
+                $this->error('✗ Error: '.$e->getMessage());
+                Log::error('Error procesando partido', ['error' => $e->getMessage(), 'fixture' => $match['fixture']['id'] ?? null]);
+
                 continue;
             }
+        }
+
+        foreach ($resolver->suggestions() as $suggestion) {
+            $this->warn("⚠ Equipo nuevo '{$suggestion['api_name']}' (api {$suggestion['api_id']}) creado como #{$suggestion['created_team_id']}; "
+                ."se parece a #{$suggestion['suggested_team_id']} '{$suggestion['suggested_team_name']}' (NO asignado, revisar con teams:audit-api-mapping)");
+        }
+
+        // Destacados de los partidos importados (y puntos de sus preguntas abiertas).
+        $upcoming = $touched->filter(fn (FootballMatch $m) => $m->date && $m->date->isFuture());
+        if ($upcoming->isNotEmpty()) {
+            app(FeaturedMatchService::class)->updateFeaturedMatches($upcoming);
         }
 
         return $saved;
     }
 
-    /**
-     * @param  string  $teamType  'national' for national-team competitions, 'club' otherwise
-     */
-    private function resolveTeamFromApi(array $teamData, string $teamType = 'club'): Team
-    {
-        $apiName = trim($teamData['name'] ?? '');
-        $externalId = $teamData['id'] ?? null;
-
-        if ($apiName === '') {
-            throw new \InvalidArgumentException('Nombre de equipo no disponible en la respuesta de la API');
-        }
-
-        $team = Team::where(function ($query) use ($apiName) {
-            $query->where('api_name', $apiName)
-                ->orWhere('name', $apiName);
-        })->first();
-
-        if ($team) {
-            $this->fixClearlyWrongTeamType($team, $externalId, $teamType);
-
-            return $team;
-        }
-
-        // Fuzzy match: never touch the type here, the match may be a different team.
-        $team = TeamResolver::findByComparableName($apiName);
-
-        if ($team) {
-            return $team;
-        }
-
-        $team = Team::create([
-            'name' => $apiName,
-            'api_name' => $apiName,
-            'external_id' => $externalId ?? TeamResolver::fallbackExternalId($apiName),
-            'short_name' => TeamResolver::generateShortName($apiName),
-            'type' => $teamType,
-        ]);
-
-        TeamResolver::rememberTeam($team);
-
-        return $team;
-    }
-
-    /**
-     * An existing team is only re-typed when it is clearly the same API team: found by
-     * exact name/api_name AND with the same API id, stored as 'club' (the column default)
-     * while it plays a national-team competition. Clubs are never turned into anything else.
-     */
-    private function fixClearlyWrongTeamType(Team $team, $externalId, string $teamType): void
-    {
-        if ($teamType !== 'national' || $team->type !== 'club' || $externalId === null) {
-            return;
-        }
-
-        if ((string) $team->external_id !== (string) $externalId) {
-            return;
-        }
-
-        $team->type = 'national';
-        $team->save();
-
-        Log::info('UpdateFootballData: equipo corregido a national', [
-            'team_id' => $team->id,
-            'name' => $team->name,
-            'external_id' => $team->external_id,
-        ]);
-    }
-
     private function normalizeMatchStatus(?string $apiStatus): string
     {
-        if (!$apiStatus) {
+        if (! $apiStatus) {
             return 'Not Started';
         }
 
         // Mapear códigos de api-sports.io a estados internos
         $statusMap = [
-            'NS'  => 'Not Started',  // Not Started
+            'NS' => 'Not Started',  // Not Started
             'TBD' => 'Not Started',  // To Be Defined
             'PST' => 'Postponed',    // Postponed
-            '1H'  => 'In Play',      // First Half
-            'HT'  => 'Halftime',     // Halftime
-            '2H'  => 'In Play',      // Second Half
-            'ET'  => 'Extra Time',   // Extra Time
-            'BT'  => 'Penalty',      // Breaktime (before penalties)
-            'P'   => 'Penalty',      // Penalty
-            'FT'  => 'Finished',     // Finished
+            '1H' => 'In Play',      // First Half
+            'HT' => 'Halftime',     // Halftime
+            '2H' => 'In Play',      // Second Half
+            'ET' => 'Extra Time',   // Extra Time
+            'BT' => 'Penalty',      // Breaktime (before penalties)
+            'P' => 'Penalty',      // Penalty
+            'FT' => 'Finished',     // Finished
             'AET' => 'Finished',     // After Extra Time
             'PEN' => 'Finished',     // Penalty
             'ABD' => 'Abandoned',    // Abandoned
             'AWD' => 'Awarded',      // Awarded
-            'WO'  => 'Walkover',     // Walkover
+            'WO' => 'Walkover',     // Walkover
         ];
 
         $status = strtoupper($apiStatus);
+
         return $statusMap[$status] ?? $apiStatus;
     }
 }
