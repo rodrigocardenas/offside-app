@@ -24,8 +24,13 @@ class Kernel extends ConsoleKernel
         $schedule->command('app:update-fixtures-nightly')
             ->dailyAt('23:00')
             ->timezone('UTC')
+            ->name('update-fixtures-nightly')
             ->onFailure(function () {
                 Log::error('Error en la actualización nocturna de fixtures');
+            })
+            // T44: recalcular destacados justo despues de importar (y promover sus preguntas abiertas)
+            ->then(function () {
+                \Illuminate\Support\Facades\Artisan::call('matches:update-featured');
             });
 
         // PIPELINE DIARIO:

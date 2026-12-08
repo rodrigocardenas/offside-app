@@ -2,15 +2,29 @@
 
 namespace App\Services\Features;
 
+use App\Models\Competition;
 use App\Models\FootballMatch;
+use App\Models\Question;
 use App\Models\Team;
+use App\Support\TeamResolver;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Marca partidos destacados (T44). Un partido es destacado si:
+ *  - es del Mundial (league WC: el importador ya los marcaba, se conserva), o
+ *  - ambos equipos son destacados (teams.is_featured), o
+ *  - es un clasico/derbi de la lista, o
+ *  - es una eliminatoria de Champions.
+ * Se quito isTopTeamMatch (marcaba cualquier partido con un grande).
+ * Los equipos se resuelven por home_team_id/away_team_id y, si no hay, por nombre.
+ */
 class FeaturedMatchService
 {
+    public const FEATURED_QUESTION_POINTS = 600;
+
     /**
-     * Lista de clásicos conocidos
-     * Formato: [['home' => 'Equipo Local', 'away' => 'Equipo Visitante']]
+     * Clasicos y derbis (el orden local/visitante da igual).
      */
     protected $classicMatches = [
         ['home' => 'Barcelona', 'away' => 'Real Madrid'],
@@ -21,7 +35,6 @@ class FeaturedMatchService
         ['home' => 'Barcelona', 'away' => 'Sevilla'],
         ['home' => 'Atletico Madrid', 'away' => 'Valencia'],
         ['home' => 'Barcelona', 'away' => 'Valencia'],
-        ['home' => 'Real Madrid', 'away' => 'Barcelona'],
         ['home' => 'Atletico Madrid', 'away' => 'Sevilla'],
         ['home' => 'Athletic Club', 'away' => 'Real Sociedad'],
         ['home' => 'Sevilla', 'away' => 'Real Betis'],
@@ -32,128 +45,123 @@ class FeaturedMatchService
         ['home' => 'Manchester City', 'away' => 'Chelsea'],
         ['home' => 'Manchester City', 'away' => 'Arsenal'],
         ['home' => 'Manchester United', 'away' => 'Liverpool'],
-        ['home' => 'Manchester United', 'away' => 'Manchester City'],
         ['home' => 'Manchester United', 'away' => 'Chelsea'],
         ['home' => 'Manchester United', 'away' => 'Arsenal'],
-        ['home' => 'Liverpool', 'away' => 'Manchester City'],
-        ['home' => 'Liverpool', 'away' => 'Manchester United'],
         ['home' => 'Liverpool', 'away' => 'Chelsea'],
         ['home' => 'Liverpool', 'away' => 'Arsenal'],
-        ['home' => 'Chelsea', 'away' => 'Manchester City'],
-        ['home' => 'Chelsea', 'away' => 'Manchester United'],
-        ['home' => 'Chelsea', 'away' => 'Liverpool'],
         ['home' => 'Chelsea', 'away' => 'Arsenal'],
-        ['home' => 'Arsenal', 'away' => 'Manchester City'],
-        ['home' => 'Arsenal', 'away' => 'Manchester United'],
-        ['home' => 'Arsenal', 'away' => 'Liverpool'],
-        ['home' => 'Arsenal', 'away' => 'Chelsea'],
     ];
 
     /**
-     * Actualiza los partidos destacados basados en varios criterios
+     * Recalcula is_featured. Sin argumento: todos los partidos futuros.
      */
-    public function updateFeaturedMatches()
+    public function updateFeaturedMatches(?iterable $matches = null): bool
     {
         try {
-            // Primero, obtener todos los partidos futuros
-            $upcomingMatches = FootballMatch::where('date', '>=', now())
-                // ->where('date', '<=', now()->addDays(7)) // Solo mirar la próxima semana
-                ->with(['homeTeam', 'awayTeam'])
-                ->get();
+            $matches = $matches !== null
+                ? collect($matches)
+                : FootballMatch::where('date', '>=', now())->get();
 
-            foreach ($upcomingMatches as $match) {
-                $isFeatured = $this->shouldBeFeatured($match);
+            $changed = $this->refresh($matches);
 
-                // Actualizar solo si el estado ha cambiado
-                if ($match->is_featured !== $isFeatured) {
-                    $match->update(['is_featured' => $isFeatured]);
-                }
-            }
+            Log::info('Partidos destacados actualizados correctamente', ['matches' => $matches->count(), 'changed' => $changed]);
 
-            Log::info('Partidos destacados actualizados correctamente');
             return true;
         } catch (\Exception $e) {
-            Log::error('Error al actualizar partidos destacados: ' . $e->getMessage());
+            Log::error('Error al actualizar partidos destacados: '.$e->getMessage());
+
             return false;
         }
     }
 
     /**
-     * Determina si un partido debe ser destacado basado en varios criterios
+     * @return int partidos cuyo is_featured cambio
      */
-    protected function shouldBeFeatured(FootballMatch $match): bool
+    public function refresh(Collection $matches): int
     {
-        // 1. Verificar si ambos equipos son destacados (equipos grandes de su liga)
-        if ($this->areBothTeamsFeatured($match)) {
+        if ($matches->isEmpty()) {
+            return 0;
+        }
+
+        $teams = $this->loadTeams($matches);
+        $championsIds = Competition::where('type', 'champions')->pluck('id')->all();
+        $changed = 0;
+
+        foreach ($matches as $match) {
+            $home = $this->teamFor($match->home_team_id, $match->home_team, $teams);
+            $away = $this->teamFor($match->away_team_id, $match->away_team, $teams);
+
+            $isFeatured = $this->shouldBeFeatured($match, $home, $away, $championsIds);
+
+            if ((bool) $match->is_featured !== $isFeatured) {
+                $match->update(['is_featured' => $isFeatured]);
+                $changed++;
+            }
+
+            if ($isFeatured) {
+                $this->promoteOpenQuestions($match);
+            }
+        }
+
+        return $changed;
+    }
+
+    public function shouldBeFeatured(FootballMatch $match, ?Team $home = null, ?Team $away = null, array $championsIds = []): bool
+    {
+        if ($match->league === 'WC') {
             return true;
         }
 
-        // 2. Verificar si es un clásico o derby
-        if ($this->isClassicMatch($match)) {
+        if ($home && $away && $home->is_featured && $away->is_featured) {
             return true;
         }
 
-        // 3. Verificar si alguno de los equipos está en los primeros puestos
-        if ($this->isTopTeamMatch($match)) {
+        if ($this->isClassicMatch($match, $home, $away)) {
             return true;
         }
 
-        // 4. Verificar si es un partido de fases finales o eliminatorias
-        if ($this->isKnockoutStage($match)) {
-            return true;
-        }
-
-        return false;
+        return $this->isChampionsKnockout($match, $championsIds);
     }
 
     /**
-     * Verifica si ambos equipos son destacados (equipos grandes/importantes)
-     * Busca en la tabla teams si ambos tienen is_featured = true
+     * Preguntas predictivas aun abiertas del partido: 600 puntos y destacadas.
+     * No toca los grupos del Mundial (puntos fijos de 300).
      */
-    protected function areBothTeamsFeatured(FootballMatch $match): bool
+    protected function promoteOpenQuestions(FootballMatch $match): void
     {
-        if (!$match->home_team || !$match->away_team) {
-            return false;
+        $updated = Question::query()
+            ->where('match_id', $match->id)
+            ->where('type', 'predictive')
+            ->where('available_until', '>', now())
+            ->where(function ($query) {
+                $query->where('points', '!=', self::FEATURED_QUESTION_POINTS)
+                    ->orWhereNull('points')
+                    ->orWhere('is_featured', false)
+                    ->orWhereNull('is_featured');
+            })
+            ->whereDoesntHave('group', fn ($group) => $group->where('is_world_cup', true))
+            ->update(['points' => self::FEATURED_QUESTION_POINTS, 'is_featured' => true]);
+
+        if ($updated > 0) {
+            Log::info('FeaturedMatchService: preguntas promovidas a destacadas', ['match_id' => $match->id, 'questions' => $updated]);
         }
-
-        // Buscar ambos equipos por nombre en la tabla teams
-        $homeTeam = Team::where('name', $match->home_team)
-            ->orWhere('api_name', $match->home_team)
-            ->first();
-
-        $awayTeam = Team::where('name', $match->away_team)
-            ->orWhere('api_name', $match->away_team)
-            ->first();
-
-        // Ambos equipos deben existir y estar marcados como destacados
-        if ($homeTeam && $awayTeam && $homeTeam->is_featured && $awayTeam->is_featured) {
-            Log::info('Match is featured: Both teams are featured', [
-                'home_team' => $match->home_team,
-                'away_team' => $match->away_team,
-                'home_team_featured' => $homeTeam->is_featured,
-                'away_team_featured' => $awayTeam->is_featured,
-            ]);
-            return true;
-        }
-
-        return false;
     }
 
-    /**
-     * Verifica si el partido es un clásico o derby
-     */
-    protected function isClassicMatch(FootballMatch $match): bool
+    protected function isClassicMatch(FootballMatch $match, ?Team $home, ?Team $away): bool
     {
-        if (!$match->home_team || !$match->away_team) {
+        $homeNames = $this->comparableNames($match->home_team, $home);
+        $awayNames = $this->comparableNames($match->away_team, $away);
+
+        if ($homeNames === [] || $awayNames === []) {
             return false;
         }
-
-        $homeTeamName = $match->home_team;
-        $awayTeamName = $match->away_team;
 
         foreach ($this->classicMatches as $classic) {
-            if (($homeTeamName === $classic['home'] && $awayTeamName === $classic['away']) ||
-                ($homeTeamName === $classic['away'] && $awayTeamName === $classic['home'])) {
+            $a = $this->normalize($classic['home']);
+            $b = $this->normalize($classic['away']);
+
+            if ((in_array($a, $homeNames, true) && in_array($b, $awayNames, true))
+                || (in_array($b, $homeNames, true) && in_array($a, $awayNames, true))) {
                 return true;
             }
         }
@@ -162,131 +170,75 @@ class FeaturedMatchService
     }
 
     /**
-     * Verifica si alguno de los equipos está en los primeros puestos de su liga
+     * Ronda eliminatoria de Champions (api-sports: "Round of 16", "Quarter-finals", "Semi-finals",
+     * "Final", "Knockout Round Play-offs"). La fase de liga/grupos no cuenta.
+     */
+    protected function isChampionsKnockout(FootballMatch $match, array $championsIds): bool
+    {
+        $isChampions = $match->league === 'CL' || in_array($match->competition_id, $championsIds, false);
+
+        if (! $isChampions) {
+            return false;
+        }
+
+        $round = strtolower((string) ($match->stage ?: $match->group));
+
+        if ($round === '' || preg_match('/league|group/', $round)) {
+            return false;
+        }
+
+        return (bool) preg_match('/round of|quarter|semi|final|play-?off|knockout|1\/8|1\/4/', $round);
+    }
+
+    private function comparableNames(?string $matchName, ?Team $team): array
+    {
+        return collect([$matchName, $team?->name, $team?->api_name])
+            ->filter()
+            ->map(fn ($name) => $this->normalize($name))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * "Atletico de Madrid" == "Atlético Madrid", "Barcelona" == "FC Barcelona".
+     */
+    private function normalize(string $name): string
+    {
+        $simplified = preg_replace('/\bde\b/', ' ', TeamResolver::simplifyName($name));
+
+        return preg_replace('/\s+/', '', (string) $simplified);
+    }
+
+    /**
+     * Carga en 2 consultas los equipos de todos los partidos (por id y por nombre).
      *
-     * Por ahora, consideraremos equipos destacados basados en su reputación
-     * hasta que se implemente un sistema de posiciones de liga
+     * @return array{byId: Collection, byName: Collection}
      */
-    protected function isTopTeamMatch(FootballMatch $match): bool
+    private function loadTeams(Collection $matches): array
     {
-        if (!$match->home_team || !$match->away_team) {
-            return false;
-        }
+        $ids = $matches->pluck('home_team_id')->merge($matches->pluck('away_team_id'))->filter()->unique()->values();
+        $names = $matches->pluck('home_team')->merge($matches->pluck('away_team'))->filter()->unique()->values();
 
-        // Lista de equipos considerados "top" por su reputación
-        $topTeams = [
-            'Real Madrid',
-            'Barcelona',
-            'Atletico de Madrid',
-            // 'Sevilla',
-            // 'Valencia',
-            // 'Villarreal',
-            // 'Athletic Club',
-            // 'Real Sociedad',
-            // 'Real Betis',
-            'Manchester City',
-            'Liverpool',
-            'Chelsea',
-            'Manchester United',
-            'Arsenal',
-            // 'Tottenham',
-            'Bayern Munich',
-            'Borussia Dortmund',
-            // 'RB Leipzig',
-            // 'Bayer Leverkusen',
-            'PSG',
-            // 'Marseille',
-            // 'Lyon',
-            'Juventus',
-            'Inter',
-            'Milan',
-            // 'Napoli',
-            // 'Roma',
-            // 'Ajax',
-            // 'Porto',
-            // 'Benfica',
-            // 'PSV',
-        ];
+        $byId = $ids->isEmpty() ? collect() : Team::whereIn('id', $ids)->get()->keyBy('id');
+        $byName = $names->isEmpty() ? collect() : Team::whereIn('api_name', $names)->orWhereIn('name', $names)
+            ->orderByDesc('is_featured')->orderBy('id')->get();
 
-        // Verificar si alguno de los equipos está en la lista de equipos destacados
-        return in_array($match->home_team, $topTeams) ||
-               in_array($match->away_team, $topTeams);
+        return ['byId' => $byId, 'byName' => $byName];
     }
 
-    /**
-     * Verifica si es un partido de semi final o final
-     */
-    protected function isKnockoutStage(FootballMatch $match): bool
+    private function teamFor(?int $teamId, ?string $teamName, array $teams): ?Team
     {
-        if (empty($match->stage) && empty($match->group)) {
-            return false;
+        if ($teamId && $teams['byId']->has($teamId)) {
+            return $teams['byId']->get($teamId);
         }
 
-        $stage = !empty($match->stage) ? strtoupper($match->stage) : '';
-        $group = !empty($match->group) ? strtoupper($match->group) : '';
-
-        // Variaciones del nombre de semifinal
-        $semiFinalsPatterns = [
-            'SEMI_FINALS',
-            'SEMI_FINAL',
-            'SEMIFINALES',
-            'SEMI-FINAL',
-            'SEMI-FINALS',
-            'SEMIS',
-        ];
-
-        // Variaciones del nombre de final
-        $finalsPatterns = [
-            'FINAL',
-            'FINALES',
-        ];
-
-        // Verificar en stage
-        foreach ($semiFinalsPatterns as $pattern) {
-            if ($stage === $pattern || str_contains($stage, $pattern)) {
-                Log::info('Match is featured: Semi-final detected', [
-                    'home_team' => $match->home_team,
-                    'away_team' => $match->away_team,
-                    'stage' => $match->stage,
-                ]);
-                return true;
-            }
+        if (! $teamName) {
+            return null;
         }
 
-        foreach ($finalsPatterns as $pattern) {
-            if ($stage === $pattern || str_contains($stage, $pattern)) {
-                Log::info('Match is featured: Final detected', [
-                    'home_team' => $match->home_team,
-                    'away_team' => $match->away_team,
-                    'stage' => $match->stage,
-                ]);
-                return true;
-            }
-        }
-
-        // Verificar en group
-        foreach ($semiFinalsPatterns as $pattern) {
-            if ($group === $pattern || str_contains($group, $pattern)) {
-                Log::info('Match is featured: Semi-final detected in group', [
-                    'home_team' => $match->home_team,
-                    'away_team' => $match->away_team,
-                    'group' => $match->group,
-                ]);
-                return true;
-            }
-        }
-
-        foreach ($finalsPatterns as $pattern) {
-            if ($group === $pattern || str_contains($group, $pattern)) {
-                Log::info('Match is featured: Final detected in group', [
-                    'home_team' => $match->home_team,
-                    'away_team' => $match->away_team,
-                    'group' => $match->group,
-                ]);
-                return true;
-            }
-        }
-
-        return false;
+        return $teams['byName']->first(fn (Team $team) => $team->api_name === $teamName)
+            ?? $teams['byName']->first(fn (Team $team) => $team->name === $teamName);
     }
 }
