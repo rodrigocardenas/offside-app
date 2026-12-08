@@ -119,6 +119,7 @@ if (featuredPublicGroupMounts.length > 0) {
                 csrfToken: data.csrfToken,
                 isMember: data.isMember === 'true',
                 isChampions: data.isChampions === 'true',
+                competitionType: data.competitionType || '',
                 isDark: data.isDark === 'true',
                 publicLabel: data.publicLabel,
                 membersLabel: data.membersLabel,

@@ -40,9 +40,11 @@
         />
 
         {{-- 4. GRUPOS DESTACADOS (CARRUSEL: Público + Quiz) --}}
-        @if($featuredGroup || $featuredQuizGroup)
+        @if($featuredGroup || $featuredQuizGroup || (isset($featuredGroups) && count($featuredGroups) > 0))
             <x-groups.featured-group
                 :group="$featuredGroup"
+                :groups="$featuredGroups ?? null"
+                :member-ids="$featuredGroupMemberIds ?? []"
                 :quiz-group="$featuredQuizGroup"
                 title="{{ __('views.groups.featured_public_group') }}"
             />

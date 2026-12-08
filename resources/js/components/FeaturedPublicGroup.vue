@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps<{
     groupName: string;
@@ -10,6 +10,7 @@ const props = defineProps<{
     csrfToken: string;
     isMember: boolean;
     isChampions: boolean;
+    competitionType?: string;
     isDark: boolean;
     publicLabel: string;
     membersLabel: string;
@@ -20,6 +21,24 @@ const props = defineProps<{
 }>();
 
 const isSubmitting = ref(false);
+
+// C6: etiqueta, icono y portada por tipo de competicion. Sin tipo conocido se mantiene lo de antes
+// (Champions si isChampions; si no, etiqueta "Publico" con la portada de Champions).
+const COMPETITIONS: Record<string, { label: string; icon: string; cover: string; position: string }> = {
+    champions: { label: 'UEFA Champions League', icon: 'fas fa-trophy', cover: '/images/championsleague_portada.webp', position: 'center 35%' },
+    laliga: { label: 'LaLiga', icon: 'fas fa-futbol', cover: '/images/laliga_portada.webp', position: 'center 40%' },
+    premier: { label: 'Premier League', icon: 'fas fa-futbol', cover: '/images/premier_portada.webp', position: 'center 30%' },
+};
+
+const competition = computed(() => {
+    const type = props.competitionType || (props.isChampions ? 'champions' : '');
+    return COMPETITIONS[type] ?? null;
+});
+
+const cardStyle = computed(() => ({
+    '--card-cover': `url('${competition.value?.cover ?? COMPETITIONS.champions.cover}')`,
+    '--card-cover-position': competition.value?.position ?? COMPETITIONS.champions.position,
+}));
 </script>
 
 <template>
@@ -27,13 +46,15 @@ const isSubmitting = ref(false);
         class="featured-public-card"
         :class="{
             'featured-public-card--dark': props.isDark,
-            'featured-public-card--champions': props.isChampions
+            'featured-public-card--champions': props.isChampions,
+            [`featured-public-card--${props.competitionType}`]: !!props.competitionType
         }"
+        :style="cardStyle"
     >
         <div class="featured-public-card__heading">
             <p class="featured-public-card__eyebrow">
-                <i :class="props.isChampions ? 'fas fa-trophy' : 'fas fa-globe'" aria-hidden="true"></i>
-                <span>{{ props.isChampions ? 'UEFA Champions League' : props.publicLabel }}</span>
+                <i :class="competition ? competition.icon : 'fas fa-globe'" aria-hidden="true"></i>
+                <span>{{ competition ? competition.label : props.publicLabel }}</span>
             </p>
             <span class="featured-public-card__badge">{{ props.publicLabel }}</span>
         </div>
@@ -99,9 +120,9 @@ const isSubmitting = ref(false);
     color: #fff;
     background-color: #02101e;
     background-image:
-        linear-gradient(180deg, rgb(4 20 40 / 10%) 0%, rgb(4 20 40 / 45%) 45%, rgb(2 14 28 / 92%) 100%),
-        url('/images/championsleague_portada.webp');
-    background-position: center, center 35%;
+        var(--card-scrim, linear-gradient(180deg, rgb(4 20 40 / 10%) 0%, rgb(4 20 40 / 45%) 45%, rgb(2 14 28 / 92%) 100%)),
+        var(--card-cover, url('/images/championsleague_portada.webp'));
+    background-position: center, var(--card-cover-position, center 35%);
     background-size: cover;
     background-repeat: no-repeat;
     border: 1px solid rgb(255 255 255 / 14%);
@@ -305,5 +326,16 @@ const isSubmitting = ref(false);
     .featured-public-card__action:hover:not(:disabled) {
         transform: none;
     }
+}
+
+/* Premier: cielo claro arriba y logo blanco grande -> scrim mas oscuro arriba y en el centro
+   para que las etiquetas y el nombre (texto blanco) mantengan el contraste */
+.featured-public-card--premier {
+    --card-scrim: linear-gradient(180deg, rgb(4 20 40 / 62%) 0%, rgb(4 20 40 / 55%) 45%, rgb(2 14 28 / 94%) 100%);
+}
+
+/* LaLiga: portada oscura con logo blanco al centro -> refuerzo suave en la mitad */
+.featured-public-card--laliga {
+    --card-scrim: linear-gradient(180deg, rgb(4 20 40 / 20%) 0%, rgb(4 20 40 / 55%) 50%, rgb(2 14 28 / 94%) 100%);
 }
 </style>
