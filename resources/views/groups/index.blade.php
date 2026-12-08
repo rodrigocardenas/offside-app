@@ -25,11 +25,16 @@
             alt-text="Offside Club"
         />
 
+        @php
+            // "Mis Grupos" cuenta solo los grupos de la lista (oficiales + amateur, no publicos)
+            $myGroupsCount = $officialGroups->count() + $amateurGroups->count();
+        @endphp
+
         {{-- 2. BARRA DE ESTADÍSTICAS --}}
         <x-groups.stats-bar
             :streak="$userStreak"
             :accuracy="$userAccuracy"
-            :groups-count="$totalGroups"
+            :groups-count="$myGroupsCount"
         />
 
         {{-- 3. BANNER DE NOTIFICACIONES --}}
@@ -37,6 +42,8 @@
             :show="$hasPendingPredictions"
             message="{{ __('views.groups.pending_predictions') }}"
             type="warning"
+            :dismissible="true"
+            dismiss-key="pending-predictions"
         />
 
         {{-- 4. GRUPOS DESTACADOS (CARRUSEL: Público + Quiz) --}}
@@ -55,7 +62,7 @@
             <div class="section-title">
                 <span class="section-title__icon" aria-hidden="true"><i class="fas fa-users"></i></span>
                 <span class="section-title__label">{{ __('views.groups.my_groups') }}</span>
-                <span class="section-title__count" aria-label="{{ $totalGroups }}">{{ $totalGroups }}</span>
+                <span class="section-title__count" aria-label="{{ $myGroupsCount }}">{{ $myGroupsCount }}</span>
             </div>
 
             {{-- Official Groups --}}

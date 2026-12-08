@@ -278,6 +278,7 @@ return [
         'created_at' => 'Created at',
         'my_rank' => 'My Position',
         'pending_predictions' => 'You have pending predictions in some groups',
+        'dismiss_notice' => 'Dismiss notice',
         'featured_match' => 'Featured Match of the Day',
         'official_groups' => 'Official Groups',
         'amateur_groups' => 'Amateur Groups',
