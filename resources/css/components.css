@@ -13,6 +13,17 @@
     color: #333 !important;
 }
 
+/* ==================== Safe areas (edge-to-edge / notch) ====================
+   Con viewport-fit=cover el contenido llega bajo la barra de estado y la de navegacion.
+   El header fijo crece env(safe-area-inset-top) y el body desplaza el contenido lo mismo,
+   asi los offsets propios de cada vista (60px / 3.75rem / mt-16) siguen valiendo.
+   Abajo, la barra inferior crece env(safe-area-inset-bottom) y el body lo compensa.
+   Sin notch (escritorio, moviles sin insets o la app con padding nativo) env() = 0: nada cambia. */
+body {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* ==================== Main Container ==================== */
 .main-container {
     max-width: 414px;
@@ -26,13 +37,14 @@
 
 /* ==================== Header ==================== */
 .header {
-    padding: 10px 16px;
+    /* Safe area (notch / barra de estado en edge-to-edge): env() vale 0 sin notch */
+    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 10px calc(16px + env(safe-area-inset-left, 0px));
     display: flex;
     justify-content: space-between;
     align-items: center;
     border-bottom: 1px solid #e0e0e0;
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    height: 60px;
+    height: calc(60px + env(safe-area-inset-top, 0px));
     width: 100%;
     position: fixed;
     top: 0;
@@ -1942,6 +1954,7 @@
 
 /* ==================== Bottom Menu ==================== */
 .bottom-menu {
+    box-sizing: border-box;
     position: fixed;
     bottom: 0;
     left: 0;
@@ -1951,11 +1964,11 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 8px;
+    padding: 12px calc(8px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
     border-top: 1px solid var(--border-color, #e0e0e0);
     box-shadow: 0 -2px 4px rgba(0,0,0,0.1);
     z-index: 1000;
-    min-height: 70px;
+    min-height: calc(70px + env(safe-area-inset-bottom, 0px));
 }
 
 .menu-item {

@@ -2,7 +2,9 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{ auth()->user()->theme_mode === 'light' ? 'light-theme' : 'dark-theme' }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {{-- Fondo del header: lo usa el navegador y MainActivity (Android) para pintar la barra de estado --}}
+    <meta name="theme-color" content="{{ auth()->user()->theme_mode === 'light' ? '#ffffff' : '#0f3d3a' }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{{ config('app.name', 'Offside Club') }}</title>
@@ -172,8 +174,9 @@
             display: flex !important;
             justify-content: space-between !important;
             align-items: center !important;
-            padding: 10px 16px !important;
-            height: 60px !important;
+            /* Safe area (notch / barra de estado en edge-to-edge): env() vale 0 sin notch */
+            padding: calc(10px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 10px calc(16px + env(safe-area-inset-left, 0px)) !important;
+            height: calc(60px + env(safe-area-inset-top, 0px)) !important;
             width: 100% !important;
             position: fixed !important;
             top: 0 !important;
