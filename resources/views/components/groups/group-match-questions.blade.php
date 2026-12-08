@@ -221,7 +221,7 @@
                 @endphp
 
                 <!-- Options (Answers) -->
-                @if((!isset($userHasAnswered) && $question->available_until->setTimezone($userTimezone)->addHours(4) > $nowUser && !$question->is_disabled && !$matchHasStarted) || (isset($userHasAnswered) && $userHasAnswered->updated_at->setTimezone($userTimezone)->diffInMinutes($nowUser) <= 5 && $question->can_modify && !$matchHasStarted))
+                @if((!isset($userHasAnswered) && $question->available_until->setTimezone($userTimezone)->addHours(4) > $nowUser && !$question->is_disabled && !$matchHasStarted) || (isset($userHasAnswered) && (int) abs($userHasAnswered->updated_at->setTimezone($userTimezone)->diffInMinutes($nowUser)) <= 5 && $question->can_modify && !$matchHasStarted))
                     <form action="{{ route('questions.answer', $question) }}" method="POST" class="group-question-form">
                         @csrf
                         <div class="grid grid-cols-2 gap-3 mb-5">

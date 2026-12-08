@@ -13,6 +13,7 @@ use App\Traits\HandlesQuestions;
 use Database\Seeders\NewVerifiableTemplatesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -124,9 +125,7 @@ class NewVerifiableTemplatesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider allActiveTemplates
-     */
+    #[DataProvider('allActiveTemplates')]
     public function test_every_active_template_routes_to_its_own_evaluator(string $text, string $evaluator): void
     {
         $this->assertSame($evaluator, $this->service->resolveEvaluator($text));

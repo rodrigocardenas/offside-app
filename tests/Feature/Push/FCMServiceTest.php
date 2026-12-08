@@ -12,6 +12,7 @@ use Kreait\Firebase\Contract\Messaging;
 use Kreait\Firebase\Exception\Messaging\NotFound;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -45,9 +46,7 @@ class FCMServiceTest extends TestCase
         return ['android' => ['android', 'android'], 'ios' => ['ios', 'apns'], 'web' => ['web', 'webpush']];
     }
 
-    /**
-     * @dataProvider platforms
-     */
+    #[DataProvider('platforms')]
     public function test_sends_a_message_that_kreait_accepts(string $platform, string $platformKey): void
     {
         $sent = null;
