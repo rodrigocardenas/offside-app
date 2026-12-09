@@ -104,6 +104,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('groups/{group}/ranking-quiz', [GroupController::class, 'showQuizRanking'])->name('groups.ranking-quiz');  // 🎮 Quiz Ranking View
     Route::get('groups/{group}/quiz-ranking', [GroupController::class, 'getQuizRanking'])->name('groups.quiz-ranking');  // 🎮 Quiz Ranking API
     Route::get('groups/{group}/pre-matches', [GroupController::class, 'showPreMatches'])->name('groups.pre-matches');  // 🔥 Pre Matches
+    Route::get('groups/{group}/pre-matches/data', [GroupController::class, 'preMatchesData'])->name('groups.pre-matches.data'); // C9 (antes de {preMatch})
     Route::get('groups/{group}/pre-matches/{preMatch}', [GroupController::class, 'showPreMatchDetail'])->name('groups.pre-matches.show');  // 🔥 Ver detalle
     Route::get('groups/{group}/summary', [\App\Http\Controllers\GroupSummaryController::class, 'show'])->name('groups.summary');  // 📊 Group Summary
 

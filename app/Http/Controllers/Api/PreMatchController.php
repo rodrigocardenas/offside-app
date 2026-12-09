@@ -3,17 +3,27 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\GroupPenalty;
 use App\Models\PreMatch;
 use App\Models\PreMatchProposition;
 use App\Models\PreMatchVote;
-use App\Models\PreMatchResolution;
-use App\Models\GroupPenalty;
 use App\Services\PreMatchEventService;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class PreMatchController extends Controller
 {
+    /**
+     * Relaciones de index/show con columnas acotadas: del usuario solo id, nombre y avatar
+     * (nunca email, google_id ni tokens) y del grupo sin el codigo de invitacion.
+     */
+    private const SAFE_RELATIONS = [
+        'match',
+        'group:id,name,category',
+        'creator:id,name,avatar',
+        'propositions.votes',
+    ];
+
     /**
      * GET /api/pre-matches
      * Listar todos los desafíos Pre Match de un grupo
@@ -22,18 +32,26 @@ class PreMatchController extends Controller
     {
         $groupId = $request->query('group_id');
         $status = $request->query('status'); // pending, active, completed
+        $user = $request->user();
 
         $query = PreMatch::query();
 
         if ($groupId) {
-            $query->where('group_id', $groupId);
+            $group = \App\Models\Group::find($groupId);
+            if (! $group || ! $group->isMemberOrAdmin($user)) {
+                return response()->json(['error' => 'not_member', 'message' => __('controllers.questions.not_member')], 403);
+            }
+            $query->where('group_id', $group->id);
+        } elseif (! $user->is_admin) {
+            // Sin group_id: solo los grupos del usuario (antes listaba los de todos los grupos).
+            $query->whereIn('group_id', $user->groups()->select('groups.id'));
         }
 
         if ($status) {
             $query->where('status', $status);
         }
 
-        $preMatches = $query->with(['match', 'group', 'creator', 'propositions.votes'])
+        $preMatches = $query->with(self::SAFE_RELATIONS)
             ->orderByDesc('created_at')
             ->paginate(15);
 
@@ -74,10 +92,14 @@ class PreMatchController extends Controller
      * GET /api/pre-matches/{id}
      * Obtener detalle de desafío Pre Match
      */
-    public function show(PreMatch $preMatch): JsonResponse
+    public function show(Request $request, PreMatch $preMatch): JsonResponse
     {
+        if (! $preMatch->group || ! $preMatch->group->isMemberOrAdmin($request->user())) {
+            return response()->json(['error' => 'not_member', 'message' => __('controllers.questions.not_member')], 403);
+        }
+
         return response()->json(
-            $preMatch->load('match', 'group', 'creator', 'propositions.votes')
+            $preMatch->load(self::SAFE_RELATIONS)
         );
     }
 
@@ -213,16 +235,16 @@ class PreMatchController extends Controller
             'rejection_count' => $rejectionVotes->count(),
             'total_votes' => $totalVotes,
             'approval_percentage' => round($proposition->approval_percentage),
-            'approvers' => $approvalVotes->map(fn($v) => [
+            'approvers' => $approvalVotes->map(fn ($v) => [
                 'id' => $v->user->id,
                 'name' => $v->user->name,
                 'avatar' => $v->user->getAvatarUrl('small'),
             ]),
-            'rejectors' => $rejectionVotes->map(fn($v) => [
+            'rejectors' => $rejectionVotes->map(fn ($v) => [
                 'id' => $v->user->id,
                 'name' => $v->user->name,
                 'avatar' => $v->user->getAvatarUrl('small'),
-            ])
+            ]),
         ]);
     }
 
@@ -290,7 +312,7 @@ class PreMatchController extends Controller
                     $newPoints = max(0, $currentPoints - $penaltyPoints);
 
                     $preMatch->group->users()->updateExistingPivot($loserId, [
-                        'points' => $newPoints
+                        'points' => $newPoints,
                     ]);
                 }
             }
@@ -329,7 +351,7 @@ class PreMatchController extends Controller
     public function getPenalties(PreMatch $preMatch): JsonResponse
     {
         $penalties = $preMatch->penalties()->with('user', 'group')->paginate(20);
+
         return response()->json($penalties);
     }
 }
-

@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\NewPredictiveQuestionsAvailable;
 use App\Services\FootballDataService;
 use App\Services\FootballService;
+use App\Services\GroupPreMatchesService;
 use App\Services\GroupRankingPreviewService;
 use App\Services\GroupRoleService;
 use App\Services\OnboardingStateService;
@@ -1952,6 +1953,21 @@ class GroupController extends Controller
             'preMatches' => $preMatches,
             'groupPenalties' => $groupPenalties,
         ]);
+    }
+
+    /**
+     * Contrato C9: lista de Pre Match del grupo en JSON (isla Vue).
+     */
+    public function preMatchesData(Group $group, GroupPreMatchesService $service)
+    {
+        if (! $group->isMemberOrAdmin(auth()->user())) {
+            return response()->json([
+                'error' => 'not_member',
+                'message' => __('controllers.questions.not_member'),
+            ], 403);
+        }
+
+        return response()->json($service->forGroup($group, auth()->user()));
     }
 
     /**

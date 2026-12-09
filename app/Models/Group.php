@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Facades\CloudflareImages;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
-use App\Facades\CloudflareImages;
 
 class Group extends Model
 {
@@ -77,8 +77,7 @@ class Group extends Model
      * Get the group's cover image URL.
      * Supports both Cloudflare Images and local storage.
      *
-     * @param string $size Size preset: small, medium, large (default is medium)
-     * @return string
+     * @param  string  $size  Size preset: small, medium, large (default is medium)
      */
     /**
      * Background image for the group: its own cover, or the default background
@@ -116,13 +115,13 @@ class Group extends Model
         // Fallback to local storage - safely access cover_image attribute
         $coverImage = $this->getAttribute('cover_image');
         if ($coverImage) {
-            if (Storage::disk('public')->exists('covers/' . $coverImage)) {
-                return asset('storage/covers/' . $coverImage);
+            if (Storage::disk('public')->exists('covers/'.$coverImage)) {
+                return asset('storage/covers/'.$coverImage);
             }
 
-            $directPath = storage_path('app/public/covers/' . $coverImage);
+            $directPath = storage_path('app/public/covers/'.$coverImage);
             if (file_exists($directPath)) {
-                return asset('storage/covers/' . $coverImage);
+                return asset('storage/covers/'.$coverImage);
             }
 
             // Clean up if file doesn't exist
@@ -135,8 +134,6 @@ class Group extends Model
 
     /**
      * Get responsive srcset for cover image (Cloudflare only)
-     *
-     * @return string
      */
     public function getCoverImageSrcset(): string
     {
@@ -150,6 +147,7 @@ class Group extends Model
                 return '';
             }
         }
+
         return '';
     }
 
@@ -169,7 +167,7 @@ class Group extends Model
     /**
      * Get user's rank in the group
      *
-     * @param int $userId
+     * @param  int  $userId
      * @return int|null
      */
     public function getUserRank($userId)
@@ -179,9 +177,9 @@ class Group extends Model
             ->select('users.id')
             ->selectRaw('COALESCE(SUM(answers.points_earned), 0) as total_points')
             ->leftJoin('answers', 'users.id', '=', 'answers.user_id')
-            ->leftJoin('questions', function($join) {
+            ->leftJoin('questions', function ($join) {
                 $join->on('answers.question_id', '=', 'questions.id')
-                     ->where('questions.group_id', '=', $this->id);
+                    ->where('questions.group_id', '=', $this->id);
             })
             ->groupBy('users.id')
             ->orderBy('total_points', 'desc')
@@ -196,14 +194,14 @@ class Group extends Model
     /**
      * Check if user has pending predictions in this group
      *
-     * @param int $userId
+     * @param  int  $userId
      * @return bool
      */
     public function hasPendingPredictions($userId)
     {
         return $this->questions()
             ->where('available_until', '>', now())
-            ->whereDoesntHave('answers', function($q) use ($userId) {
+            ->whereDoesntHave('answers', function ($q) use ($userId) {
                 $q->where('user_id', $userId);
             })
             ->exists();
@@ -229,8 +227,6 @@ class Group extends Model
 
     /**
      * Check if the group has expired
-     *
-     * @return bool
      */
     public function isExpired(): bool
     {
@@ -239,12 +235,22 @@ class Group extends Model
 
     /**
      * Check if the group is public
-     *
-     * @return bool
      */
     public function isPublic(): bool
     {
         return $this->category === 'public';
+    }
+
+    /**
+     * Miembro del grupo o admin de la app (is_admin). Una query como maximo.
+     */
+    public function isMemberOrAdmin(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return (bool) $user->is_admin || $this->users()->where('users.id', $user->id)->exists();
     }
 
     /**
@@ -267,8 +273,6 @@ class Group extends Model
 
     /**
      * Check if this is the World Cup group
-     *
-     * @return bool
      */
     public function isWorldCup(): bool
     {
@@ -290,9 +294,9 @@ class Group extends Model
      */
     public function scopeActive($query)
     {
-        return $query->where(function($q) {
+        return $query->where(function ($q) {
             $q->whereNull('expires_at')
-              ->orWhere('expires_at', '>', now());
+                ->orWhere('expires_at', '>', now());
         });
     }
 
@@ -309,8 +313,8 @@ class Group extends Model
     /**
      * Scope: Order groups by total_points
      *
-     * @param \Illuminate\Database\Eloquent\Builder $query
-     * @param string $direction Ascending or descending
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  string  $direction  Ascending or descending
      * @return \Illuminate\Database\Eloquent\Builder
      */
     public function scopeOrderByTotalPoints($query, $direction = 'desc')

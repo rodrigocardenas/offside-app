@@ -2,7 +2,9 @@
     :logo-url="asset('images/logo_alone.png')"
     alt-text="Offside Club"
 >
-    {{-- Sin navigation-title ni navigation-actions: el header queda con logo y avatar. El nombre y las acciones van en el hero. --}}
+    {{-- El nombre y las acciones van en el hero; el titulo del header solo aparece cuando el slider superior sale de pantalla (T60). --}}
+    @section('navigation-title', $group->name)
+    @section('navigation-title-reveal', '.group-top-carousel')
     @php
         // C4: en grupos publicos solo un admin de la app crea desafios; en el resto, cualquier miembro (o admin).
         $canCreatePreMatch = $group->canCreatePreMatch(auth()->user());

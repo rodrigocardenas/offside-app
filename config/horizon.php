@@ -190,6 +190,10 @@ return [
             'maxJobs' => 0,
             'memory' => 128,
             'tries' => 3,  // BUG #7 FIX: Allow job retries
+            // Timeout por defecto del worker, solo para jobs SIN $timeout propio (listeners,
+            // notificaciones en cola...). Los jobs con $timeout (hasta 900 s) usan el suyo.
+            // Tanto este valor como cualquier $timeout deben ser menores que
+            // queue.connections.redis.retry_after (REDIS_QUEUE_RETRY_AFTER, 960 por defecto).
             'timeout' => 60,
             'nice' => 0,
         ],
