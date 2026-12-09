@@ -1,4 +1,10 @@
 apply plugin: 'com.android.application'
+
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
 apply plugin: 'com.google.gms.google-services'
 
 android {
@@ -19,11 +25,15 @@ android {
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
+        // Firma release: credenciales en android/keystore.properties (gitignored, ver keystore.properties.example).
+        // Sin ese fichero el bloque queda vacio y bundleRelease/assembleRelease fallan con un mensaje claro (abajo).
         release {
-            storeFile file("C:/Users/rodri/offside.jks")
-            storePassword "123456"
-            keyAlias "key0"
-            keyPassword "123456"
+            if (keystoreProperties['storeFile']) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
         }
     }
 
@@ -99,5 +109,13 @@ android.applicationVariants.all { variant ->
             println "Inyectando Android App Links en manifest..."
             // Los intent-filters ya están en AndroidManifest.xml, solo validamos que se usen
         }
+    }
+}
+
+// Falla pronto y con mensaje claro si se intenta un build release sin android/keystore.properties
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.project == project && it.name.toLowerCase().contains('release') && (it.name.startsWith('bundle') || it.name.startsWith('assemble') || it.name.startsWith('package')) }
+    if (wantsRelease && !keystorePropertiesFile.exists()) {
+        throw new GradleException("Falta android/keystore.properties con la firma release. Copia android/keystore.properties.example y rellenalo (ver docs/ANDROID_BUILD.md).")
     }
 }
