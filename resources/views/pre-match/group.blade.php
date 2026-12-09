@@ -222,12 +222,8 @@
     @endif
 
     <script>
-        let allPreMatches = @json($preMatches);
-        let currentFilter = 'ALL';
-
+        // Fallback Blade (T62/T68): las pestanas solo marcan la seleccion; el filtrado real lo hace la isla Vue
         function filterMatches(status) {
-            currentFilter = status;
-
             // Update button styles
             const buttons = {
                 'ALL': document.getElementById('filterAll'),
@@ -248,7 +244,6 @@
                 buttons[status].style.color = '{{ $accentColor }}';
             }
 
-            // Filter cards (placeholder - actual filtering can be done with JS or server-side)
         }
     </script>
 
