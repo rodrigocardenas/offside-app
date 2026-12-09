@@ -96,22 +96,87 @@ class GroupQuestionsService
             ->get()
             ->keyBy('question_id');
 
+        // C8: los votantes solo se muestran si el usuario ya respondio o la pregunta no esta abierta.
+        $visibleIds = $questions
+            ->filter(fn (Question $question) => $myAnswers->has($question->id) || $this->statusOf($question)[1] !== 'open')
+            ->keys();
+        $voters = $this->votersFor($visibleIds);
+
         return $ids
             ->map(fn ($id) => $questions->get($id))
             ->filter()
             ->map(fn (Question $question) => $this->questionToArray(
                 $question,
                 $votes->get($question->id, collect()),
-                $myAnswers->get($question->id)
+                $myAnswers->get($question->id),
+                $visibleIds->contains($question->id),
+                $voters
             ))
             ->values()
             ->all();
     }
 
-    private function questionToArray(Question $question, Collection $votes, ?Answer $myAnswer): array
+    /**
+     * C8: hasta 3 votantes por opcion (miembros del grupo, respuesta mas reciente primero),
+     * con dos queries fijas: top 3 por opcion (ROW_NUMBER, MySQL 8) y los usuarios.
+     *
+     * @return Collection<int, Collection<int, array{user_id: int, name: string, avatar_url: string|null}>> por option_id
+     */
+    private function votersFor(Collection $questionIds): Collection
+    {
+        if ($questionIds->isEmpty()) {
+            return collect();
+        }
+
+        $ranked = Answer::query()
+            ->join('questions', 'questions.id', '=', 'answers.question_id')
+            ->join('group_user', function ($join) {
+                $join->on('group_user.group_id', '=', 'questions.group_id')
+                    ->on('group_user.user_id', '=', 'answers.user_id');
+            })
+            ->whereIn('answers.question_id', $questionIds)
+            ->select(
+                'answers.question_option_id',
+                'answers.user_id',
+                DB::raw('ROW_NUMBER() OVER (PARTITION BY answers.question_option_id ORDER BY answers.updated_at DESC, answers.id DESC) as voter_rank')
+            )
+            ->toBase();
+
+        $rows = DB::query()
+            ->fromSub($ranked, 'ranked')
+            ->where('voter_rank', '<=', 3)
+            ->orderBy('question_option_id')
+            ->orderBy('voter_rank')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+
+        $users = User::whereIn('id', $rows->pluck('user_id')->unique())
+            ->get(['id', 'name', 'avatar', 'avatar_provider', 'avatar_cloudflare_id'])
+            ->keyBy('id');
+
+        return $rows
+            ->filter(fn ($row) => $users->has($row->user_id))
+            ->groupBy('question_option_id')
+            ->map(fn (Collection $optionRows) => $optionRows->map(function ($row) use ($users) {
+                $voter = $users->get($row->user_id);
+
+                return [
+                    'user_id' => $voter->id,
+                    'name' => $voter->name,
+                    'avatar_url' => ($voter->avatar || $voter->avatar_cloudflare_id) ? $voter->getAvatarUrl('small') : null,
+                ];
+            })->values());
+    }
+
+    /**
+     * @return array{0: bool, 1: string} [is_disabled, status]
+     */
+    private function statusOf(Question $question): array
     {
         $match = $question->football_match;
-        $closesAt = $this->closesAt($question);
 
         // Mismo criterio que HandlesQuestions::processQuestions.
         $isDisabled = $match
@@ -123,6 +188,15 @@ class GroupQuestionsService
             $this->isClosed($question) || $isDisabled => 'closed',
             default => 'open',
         };
+
+        return [$isDisabled, $status];
+    }
+
+    private function questionToArray(Question $question, Collection $votes, ?Answer $myAnswer, bool $showVoters, Collection $voters): array
+    {
+        $match = $question->football_match;
+        $closesAt = $this->closesAt($question);
+        [$isDisabled, $status] = $this->statusOf($question);
 
         $totalVotes = (int) $votes->sum('total');
         $votesByOption = $votes->pluck('total', 'question_option_id');
@@ -151,6 +225,8 @@ class GroupQuestionsService
                 'id' => $option->id,
                 'text' => $option->text,
                 'votes_pct' => $totalVotes > 0 ? (int) round(100 * (int) ($votesByOption[$option->id] ?? 0) / $totalVotes) : 0,
+                'votes_count' => $showVoters ? (int) ($votesByOption[$option->id] ?? 0) : 0,
+                'voters' => $showVoters ? $voters->get($option->id, collect())->all() : [],
                 'is_correct' => $status === 'finished' ? (bool) $option->is_correct : null,
             ])->values()->all(),
             'my_answer' => $myAnswer ? [
