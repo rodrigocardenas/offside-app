@@ -66,7 +66,11 @@ return [
             'driver' => 'redis',
             'connection' => 'default',
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => 90,
+            // Segundos tras los que un job en curso se vuelve a entregar a otro worker.
+            // Debe ser MAYOR que el $timeout mas alto de los jobs (hoy 900 s: VerifyAllQuestionsJob,
+            // BatchExtractEventsJob, VerifyFinishedMatchesHourlyJob); si no, un job largo se ejecuta
+            // dos veces en paralelo. Lo comprueba tests/Unit/QueueRetryAfterTest.php.
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 960),
             'block_for' => null,
             'after_commit' => false,
         ],
