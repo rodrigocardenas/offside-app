@@ -120,7 +120,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('feedback', [\App\Http\Controllers\FeedbackController::class, 'store'])->name('feedback.store');
 
     // Chat
-    Route::post('/groups/{group}/chat', [ChatController::class, 'store'])->name('chat.store');
+    Route::get('/groups/{group}/chat/messages', [ChatController::class, 'messages'])->name('chat.messages'); // C11
+    Route::post('/groups/{group}/chat', [ChatController::class, 'store'])->middleware('throttle:20,1')->name('chat.store');
     Route::post('/groups/{group}/chat/mark-as-read', [ChatController::class, 'markAsRead'])->name('chat.mark-as-read');
     Route::get('/groups/{group}/chat/unread-count', [ChatController::class, 'getUnreadCount'])->name('chat.unread-count');
 
