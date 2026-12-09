@@ -26,4 +26,5 @@ return [
     'google_login_expired' => 'El login con Google ha caducado. Inténtalo de nuevo.',
     'google_login_failed' => 'No se pudo completar el login con Google. Inténtalo de nuevo.',
     'name_login_protected' => 'Esta cuenta está protegida: entra con Google.',
+    'name_login_other_device' => 'Ese nombre ya está en uso en otro dispositivo. Elige otro nombre o entra con Google.',
 ];

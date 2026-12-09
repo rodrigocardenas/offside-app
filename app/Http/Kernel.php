@@ -38,6 +38,7 @@ class Kernel extends HttpKernel
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\ApplyTheme::class,
             \App\Http\Middleware\SetLocale::class,
+            \App\Http\Middleware\BindUserDevice::class, // C12: login por nombre ligado al dispositivo
         ],
 
         'api' => [

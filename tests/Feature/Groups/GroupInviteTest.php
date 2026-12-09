@@ -112,7 +112,11 @@ class GroupInviteTest extends TestCase
 
         // The test client does not carry the session cookie between requests:
         // hand the stored intended URL to the login request explicitly.
+        // C12 (T77): una cuenta existente solo entra por nombre desde su dispositivo.
+        $token = app(\App\Services\UserDeviceService::class)->issue($user);
+
         $this->withSession(['url.intended' => session('url.intended')])
+            ->withUnencryptedCookie(\App\Services\UserDeviceService::COOKIE, $token)
             ->post('/login', ['name' => 'invitado_test'])
             ->assertRedirect($inviteUrl);
 

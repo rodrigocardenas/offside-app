@@ -26,4 +26,5 @@ return [
     'google_login_expired' => 'The Google sign-in has expired. Please try again.',
     'google_login_failed' => 'Google sign-in could not be completed. Please try again.',
     'name_login_protected' => 'This account is protected: sign in with Google.',
+    'name_login_other_device' => 'That name is already in use on another device. Choose another name or sign in with Google.',
 ];
