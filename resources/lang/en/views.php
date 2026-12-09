@@ -48,6 +48,8 @@ return [
         'your_answer' => 'your prediction',
         'correct_answer' => 'correct answer',
         'votes_pct' => ':pct% of votes',
+        'voted_by' => 'Voted by :names',
+        'voters_more' => 'and :count more',
         'share' => 'Share prediction',
         'like' => 'Like',
         'dislike' => 'Dislike',

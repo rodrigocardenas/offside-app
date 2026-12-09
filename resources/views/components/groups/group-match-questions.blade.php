@@ -84,6 +84,8 @@
         'your_answer' => __('views.group_questions.your_answer'),
         'correct_answer' => __('views.group_questions.correct_answer'),
         'votes_pct' => __('views.group_questions.votes_pct'),
+        'voted_by' => __('views.group_questions.voted_by'),
+        'voters_more' => __('views.group_questions.voters_more'),
         'share' => __('views.group_questions.share'),
         'like' => __('views.group_questions.like'),
         'dislike' => __('views.group_questions.dislike'),

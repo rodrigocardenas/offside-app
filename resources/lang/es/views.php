@@ -165,6 +165,8 @@ return [
         'your_answer' => 'tu predicción',
         'correct_answer' => 'respuesta correcta',
         'votes_pct' => ':pct% de los votos',
+        'voted_by' => 'Votada por :names',
+        'voters_more' => 'y :count más',
         'share' => 'Compartir predicción',
         'like' => 'Me gusta',
         'dislike' => 'No me gusta',

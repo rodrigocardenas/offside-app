@@ -1,11 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+
+export interface QuestionVoter {
+    user_id: number;
+    name: string;
+    avatar_url: string | null;
+}
 
 export interface QuestionOption {
     id: number;
     text: string;
     votes_pct: number;
     is_correct: boolean | null;
+    // C8: solo con datos tras responder o con la pregunta cerrada; si no, [] y 0
+    votes_count?: number;
+    voters?: QuestionVoter[];
 }
 
 export interface TeamInfo {
@@ -135,10 +144,53 @@ function optionState(option: QuestionOption): 'correct' | 'wrong' | 'selected' |
     return myOptionId.value === option.id ? 'selected' : 'idle';
 }
 
+// C8: avatares de quien voto cada opcion (max 3 del backend) + "+N" con el resto
+function optionVoters(option: QuestionOption): QuestionVoter[] {
+    return showPercentages.value ? (option.voters ?? []).slice(0, 3) : [];
+}
+
+function extraVoters(option: QuestionOption): number {
+    return Math.max(0, (option.votes_count ?? 0) - optionVoters(option).length);
+}
+
+function votersLabel(option: QuestionOption): string {
+    const voters = optionVoters(option);
+    if (voters.length === 0) {
+        return '';
+    }
+    let label = (props.t.voted_by ?? ':names').replace(':names', voters.map((voter) => voter.name).join(', '));
+    const extra = extraVoters(option);
+    if (extra > 0) {
+        label += ` ${(props.t.voters_more ?? '+:count').replace(':count', String(extra))}`;
+    }
+    return label;
+}
+
+function initials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? '?').slice(0, 2);
+    return letters.toUpperCase();
+}
+
+// Avatares cuya imagen fallo al cargar: se pintan con iniciales
+const brokenAvatars = ref(new Set<string>());
+
+function avatarKey(option: QuestionOption, voter: QuestionVoter): string {
+    return `${option.id}-${voter.user_id}`;
+}
+
+function onAvatarError(option: QuestionOption, voter: QuestionVoter) {
+    brokenAvatars.value = new Set(brokenAvatars.value).add(avatarKey(option, voter));
+}
+
 function optionLabel(option: QuestionOption): string {
     const parts = [option.text];
     if (showPercentages.value) {
         parts.push(props.t.votes_pct.replace(':pct', String(option.votes_pct)));
+        const voters = votersLabel(option);
+        if (voters) {
+            parts.push(voters);
+        }
     }
     const state = optionState(option);
     if (state === 'correct') {
@@ -234,6 +286,25 @@ function onCrestError(event: Event) {
                 @click="select(option)"
             >
                 <span class="gq-option__text">{{ option.text }}</span>
+                <span
+                    v-if="optionVoters(option).length > 0"
+                    class="gq-option__voters"
+                    :title="votersLabel(option)"
+                    aria-hidden="true"
+                >
+                    <span v-for="voter in optionVoters(option)" :key="voter.user_id" class="gq-voter">
+                        <img
+                            v-if="voter.avatar_url && !brokenAvatars.has(avatarKey(option, voter))"
+                            :src="voter.avatar_url"
+                            alt=""
+                            class="gq-voter__img"
+                            loading="lazy"
+                            @error="onAvatarError(option, voter)"
+                        >
+                        <template v-else>{{ initials(voter.name) }}</template>
+                    </span>
+                    <span v-if="extraVoters(option) > 0" class="gq-voter gq-voter--more">+{{ extraVoters(option) }}</span>
+                </span>
                 <span v-if="pendingOptionId === option.id" class="gq-option__spinner" aria-hidden="true"></span>
                 <span v-else-if="showPercentages" class="gq-option__pct" aria-hidden="true">{{ option.votes_pct }}%</span>
                 <span
