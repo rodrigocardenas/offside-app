@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Group;
 use App\Models\GroupPenalty;
 use App\Models\PreMatch;
 use App\Models\PreMatchProposition;
@@ -23,6 +24,40 @@ class PreMatchController extends Controller
         'creator:id,name,avatar',
         'propositions.votes',
     ];
+
+    /**
+     * 403 JSON comun (como C5/C7/C9).
+     */
+    private function forbidden(string $error = 'not_member', ?string $message = null): JsonResponse
+    {
+        return response()->json([
+            'error' => $error,
+            'message' => $message ?? __('controllers.questions.not_member'),
+        ], 403);
+    }
+
+    /**
+     * Miembro real del grupo (sin excepcion para is_admin): para proponer, votar y borrar
+     * propuestas, que cuentan para la unanimidad del grupo.
+     */
+    private function isGroupMember(?Group $group): bool
+    {
+        return $group !== null && $group->users()->where('users.id', auth()->id())->exists();
+    }
+
+    /**
+     * Gestionar el desafio (update/resolve): admin de la app, o su creador si sigue siendo miembro.
+     */
+    private function canManage(PreMatch $preMatch): bool
+    {
+        $user = auth()->user();
+
+        if ($user->is_admin) {
+            return true;
+        }
+
+        return (int) $preMatch->created_by === (int) $user->id && $this->isGroupMember($preMatch->group);
+    }
 
     /**
      * GET /api/pre-matches
@@ -85,7 +120,7 @@ class PreMatchController extends Controller
 
         $preMatch = PreMatch::create($validated);
 
-        return response()->json($preMatch->load('match', 'group', 'creator'), 201);
+        return response()->json($preMatch->load(['match', 'group:id,name,category', 'creator:id,name,avatar']), 201);
     }
 
     /**
@@ -109,9 +144,9 @@ class PreMatchController extends Controller
      */
     public function update(Request $request, PreMatch $preMatch): JsonResponse
     {
-        // Solo el creador del desafio o un admin de la app (como resolvePreMatch).
-        if ((int) $preMatch->created_by !== (int) auth()->id() && ! auth()->user()->is_admin) {
-            return response()->json(['error' => 'No tienes permiso para modificar este desafío'], 403);
+        // Solo el creador del desafio (si sigue en el grupo) o un admin de la app.
+        if (! $this->canManage($preMatch)) {
+            return $this->forbidden('forbidden', 'No tienes permiso para modificar este desafío');
         }
 
         $validated = $request->validate([
@@ -130,6 +165,10 @@ class PreMatchController extends Controller
      */
     public function addProposition(Request $request, PreMatch $preMatch): JsonResponse
     {
+        if (! $this->isGroupMember($preMatch->group)) {
+            return $this->forbidden();
+        }
+
         $validated = $request->validate([
             'action' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
@@ -158,7 +197,8 @@ class PreMatchController extends Controller
         // ✨ GENERAR EVENTO: Nueva proposición creada
         PreMatchEventService::propositionCreated($proposition);
 
-        return response()->json($proposition, 201);
+        // Sin relaciones cargadas (user/preMatch.group.users llevarian email y code).
+        return response()->json($proposition->withoutRelations(), 201);
     }
 
     /**
@@ -167,6 +207,10 @@ class PreMatchController extends Controller
      */
     public function voteOnProposition(Request $request, PreMatchProposition $proposition): JsonResponse
     {
+        if (! $this->isGroupMember($proposition->preMatch?->group)) {
+            return $this->forbidden();
+        }
+
         $validated = $request->validate([
             'approved' => 'required|boolean',
         ]);
@@ -230,7 +274,7 @@ class PreMatchController extends Controller
             ->get();
 
         return response()->json([
-            'proposition' => $proposition,
+            'proposition' => $proposition->withoutRelations(),
             'approval_count' => $approvalVotes->count(),
             'rejection_count' => $rejectionVotes->count(),
             'total_votes' => $totalVotes,
@@ -254,9 +298,13 @@ class PreMatchController extends Controller
      */
     public function deleteProposition(PreMatchProposition $proposition): JsonResponse
     {
-        // Solo el creador puede eliminar
-        if ($proposition->user_id !== auth()->id()) {
-            return response()->json(['error' => 'No tienes permiso para eliminar esta propuesta'], 403);
+        if (! $this->isGroupMember($proposition->preMatch?->group)) {
+            return $this->forbidden();
+        }
+
+        // Solo el autor puede eliminar
+        if ((int) $proposition->user_id !== (int) auth()->id()) {
+            return $this->forbidden('forbidden', 'No tienes permiso para eliminar esta propuesta');
         }
 
         // Contar miembros del grupo
@@ -285,9 +333,9 @@ class PreMatchController extends Controller
      */
     public function resolvePreMatch(Request $request, PreMatch $preMatch): JsonResponse
     {
-        // Authorize - only creator or admin
-        if ($preMatch->created_by !== auth()->id()) {
-            return response()->json(['error' => 'No tienes permiso para resolver este desafío'], 403);
+        // Solo el creador (si sigue en el grupo) o un admin de la app.
+        if (! $this->canManage($preMatch)) {
+            return $this->forbidden('forbidden', 'No tienes permiso para resolver este desafío');
         }
 
         $validated = $request->validate([
@@ -340,7 +388,7 @@ class PreMatchController extends Controller
 
         return response()->json([
             'message' => 'Desafío resuelto exitosamente',
-            'pre_match' => $preMatch,
+            'pre_match' => $preMatch->withoutRelations(),
         ]);
     }
 
@@ -348,9 +396,15 @@ class PreMatchController extends Controller
      * GET /api/pre-matches/{id}/penalties
      * Listar penalizaciones asociadas
      */
-    public function getPenalties(PreMatch $preMatch): JsonResponse
+    public function getPenalties(Request $request, PreMatch $preMatch): JsonResponse
     {
-        $penalties = $preMatch->penalties()->with('user', 'group')->paginate(20);
+        if (! $preMatch->group || ! $preMatch->group->isMemberOrAdmin($request->user())) {
+            return $this->forbidden();
+        }
+
+        $penalties = $preMatch->penalties()
+            ->with(['user:id,name,avatar', 'group:id,name,category'])
+            ->paginate(20);
 
         return response()->json($penalties);
     }
