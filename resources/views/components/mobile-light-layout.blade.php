@@ -19,6 +19,7 @@
     <!-- Font Awesome -->
     {{-- Font Awesome 6.7.2 llega con Vite (app.js importa su CSS); sin CDN 6.0.0 duplicado (T36) --}}
 
+    @include('partials.island-boot')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     @stack('styles')

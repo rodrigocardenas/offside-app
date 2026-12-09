@@ -770,7 +770,7 @@ onBeforeUnmount(() => {
                                 <p v-else-if="!hasMore && messages.length" class="gc-older">{{ t.start_of_chat }}</p>
 
                                 <div v-if="messages.length === 0" class="gc-empty">
-                                    <span aria-hidden="true">💬</span>
+                                    <span aria-hidden="true"><i class="fas fa-comments"></i></span>
                                     <p>{{ t.empty_long }}</p>
                                 </div>
 

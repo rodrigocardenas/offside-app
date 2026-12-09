@@ -408,3 +408,52 @@ if (groupChatMounts.length > 0) {
     });
 }
 
+// Perfil (contrato C13, T80): isla Vue en [data-profile-view]; el formulario Blade de dentro es el fallback.
+const profileViewMounts = document.querySelectorAll('[data-profile-view]');
+
+if (profileViewMounts.length > 0) {
+    Promise.all([
+        import('vue'),
+        import('./components/ProfileView.vue')
+    ]).then(([{ createApp }, { default: ProfileView }]) => {
+        profileViewMounts.forEach((element) => {
+            const data = element.dataset;
+            const fallback = element.querySelector('[data-pf-fallback]');
+            const target = document.createElement('div');
+            element.prepend(target);
+
+            let i18n = {};
+            try {
+                i18n = data.i18n ? JSON.parse(data.i18n) : {};
+            } catch (error) {
+                i18n = {};
+            }
+
+            createApp(ProfileView, {
+                dataUrl: data.dataUrl,
+                updateUrl: data.updateUrl,
+                deleteUrl: data.deleteUrl,
+                loginUrl: data.loginUrl,
+                isDark: data.isDark === 'true',
+                locale: data.locale || document.documentElement.lang || 'es',
+                i18n,
+                onFallback: (show) => {
+                    setIslandFailed(element, show);
+                    if (fallback) {
+                        fallback.hidden = !show;
+                    }
+                },
+                onReady: () => {
+                    if (fallback) {
+                        fallback.remove();
+                    }
+                },
+            }).mount(target);
+            markIslandMounted(element);
+        });
+    }).catch((error) => {
+        profileViewMounts.forEach((element) => setIslandFailed(element, true));
+        // Se queda el formulario Blade
+        console.error('No se pudo cargar el perfil:', error);
+    });
+}
