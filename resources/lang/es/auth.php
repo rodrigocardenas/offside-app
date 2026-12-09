@@ -27,4 +27,11 @@ return [
     'google_login_failed' => 'No se pudo completar el login con Google. Inténtalo de nuevo.',
     'name_login_protected' => 'Esta cuenta está protegida: entra con Google.',
     'name_login_other_device' => 'Ese nombre ya está en uso en otro dispositivo. Elige otro nombre o entra con Google.',
+    // T78 (C12): ayuda en el login por nombre
+    'name_login_other_device_ios' => 'Ese nombre ya está en uso en otro dispositivo. Prueba con otro nombre.',
+    'name_login_protected_ios' => 'Esa cuenta está protegida y no se puede usar con el nombre. Prueba con otro nombre.',
+    'name_login_with_google' => 'Entrar con Google',
+    'name_login_choose_other' => 'Elegir otro nombre',
+    'name_device_hint' => 'Tu cuenta queda guardada en este dispositivo. Vincula Google para usarla en otros.',
+    'name_device_hint_ios' => 'Tu cuenta queda guardada en este dispositivo.',
 ];

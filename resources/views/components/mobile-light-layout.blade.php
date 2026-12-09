@@ -92,8 +92,9 @@
             @endif
 
             @if($errors->any())
+                {{-- T78: si la pagina ya muestra el error en linea ([data-errors-inline], p. ej. login C12), sin toast duplicado --}}
                 @foreach($errors->all() as $error)
-                    if (typeof window.showErrorToast === 'function') {
+                    if (typeof window.showErrorToast === 'function' && !document.querySelector('[data-errors-inline]')) {
                         window.showErrorToast('{{ addslashes($error) }}');
                     }
                 @endforeach
