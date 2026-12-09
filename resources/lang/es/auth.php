@@ -25,4 +25,5 @@ return [
     'google_return_button' => 'Abrir la app',
     'google_login_expired' => 'El login con Google ha caducado. Inténtalo de nuevo.',
     'google_login_failed' => 'No se pudo completar el login con Google. Inténtalo de nuevo.',
+    'name_login_protected' => 'Esta cuenta está protegida: entra con Google.',
 ];
