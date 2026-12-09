@@ -26,4 +26,12 @@ return [
     'google_login_expired' => 'The Google sign-in has expired. Please try again.',
     'google_login_failed' => 'Google sign-in could not be completed. Please try again.',
     'name_login_protected' => 'This account is protected: sign in with Google.',
+    'name_login_other_device' => 'That name is already in use on another device. Choose another name or sign in with Google.',
+    // T78 (C12): name login help
+    'name_login_other_device_ios' => 'That name is already in use on another device. Try another name.',
+    'name_login_protected_ios' => 'That account is protected and cannot be used with the name. Try another name.',
+    'name_login_with_google' => 'Sign in with Google',
+    'name_login_choose_other' => 'Choose another name',
+    'name_device_hint' => 'Your account is saved on this device. Link Google to use it on others.',
+    'name_device_hint_ios' => 'Your account is saved on this device.',
 ];

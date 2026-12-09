@@ -6,7 +6,9 @@ use App\Facades\CloudflareImages;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Competition;
 use App\Models\Team;
+use App\Services\ProfileDataService;
 use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,9 +46,17 @@ class ProfileController extends Controller
     }
 
     /**
+     * C13: GET profile.data.
+     */
+    public function data(Request $request, ProfileDataService $profile): JsonResponse
+    {
+        return response()->json($profile->forUser($request->user()));
+    }
+
+    /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, ProfileDataService $profile): RedirectResponse|JsonResponse
     {
         Log::info('ProfileController::update iniciado');
 
@@ -121,6 +131,10 @@ class ProfileController extends Controller
         $user->update($data);
         Log::info('Perfil actualizado exitosamente');
 
+        if ($request->wantsJson()) {
+            return response()->json(['user' => $profile->userToArray($user->fresh())]);
+        }
+
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
 
@@ -176,7 +190,7 @@ class ProfileController extends Controller
     /**
      * Soft-delete the authenticated user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request): RedirectResponse|JsonResponse
     {
         $request->validate([
             'confirm_delete' => ['required', 'in:DELETE'],
@@ -192,6 +206,10 @@ class ProfileController extends Controller
         $request->session()->regenerateToken();
 
         Log::info('User account soft-deleted', ['user_id' => $user->id]);
+
+        if ($request->wantsJson()) {
+            return response()->json(['redirect' => '/']);
+        }
 
         return Redirect::to('/')->with('status', 'account-deleted');
     }

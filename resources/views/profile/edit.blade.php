@@ -28,6 +28,20 @@
             </div>
         @endif
 
+        {{-- C13 / T80: isla Vue (ProfileView) con el formulario Blade de abajo como fallback --}}
+        <div
+            class="profile-island"
+            data-island
+            data-profile-view
+            data-data-url="{{ route('profile.data') }}"
+            data-update-url="{{ route('profile.update') }}"
+            data-delete-url="{{ route('profile.destroy') }}"
+            data-login-url="{{ route('login') }}"
+            data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+            data-locale="{{ app()->getLocale() }}"
+            data-i18n='@json(__('views.profile_view'))'
+        >
+        <div data-pf-fallback>
         {{-- PROFILE FORM --}}
         <div class="profile-section">
             {{-- <div class="section-title mt-8 mb-4" style="display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 24px; margin-bottom: 16px;">
@@ -200,6 +214,8 @@
                 </button>
             </div>
         </div>
+        </div>{{-- /data-pf-fallback --}}
+        </div>{{-- /data-profile-view --}}
         {{-- BOTTOM NAVIGATION --}}
         <x-layout.bottom-navigation active-item="profile" />
     </div>

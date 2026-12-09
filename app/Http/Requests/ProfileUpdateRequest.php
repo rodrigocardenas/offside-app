@@ -24,7 +24,11 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($this->user()->id)],
+            // C13: las cuentas "solo nombre" (email ficticio) no inventan un email aqui: se ignora
+            // (si no, podrian quedarse el email de otra persona y recibir su login con Google).
+            'email' => $this->user()->hasPlaceholderEmail()
+                ? ['exclude']
+                : ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($this->user()->id)],
             'avatar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:102400'],
             'favorite_competition_id' => ['nullable', 'exists:competitions,id'],
             'favorite_club_id' => ['nullable', 'exists:teams,id'],

@@ -19,6 +19,7 @@ const props = defineProps<{
     backgroundUrl?: string;
     extraSlide: HTMLElement | null;
     onReady: () => void;
+    onFallback?: () => void;
 }>();
 
 const t = props.i18n;
@@ -269,6 +270,7 @@ onMounted(async () => {
     } catch (error) {
         // Sin datos: se queda el carrusel Blade (fallback), que sigue funcionando con su formulario
         console.error('No se pudieron cargar las predicciones del grupo:', error);
+        props.onFallback?.();
         return;
     }
 

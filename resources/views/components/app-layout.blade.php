@@ -18,6 +18,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png">
 
     <!-- Scripts and Styles -->
+    @include('partials.island-boot')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 

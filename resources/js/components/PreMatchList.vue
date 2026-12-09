@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import PreMatchHowTo from './PreMatchHowTo.vue';
+import { usePreMatchCover } from './usePreMatchCover';
 
 /*
  * Lista de Pre Match del grupo (contrato C9). Isla Vue sobre GET /groups/{group}/pre-matches/data.
@@ -74,6 +75,7 @@ const props = defineProps<{
     locale: string;
     i18n: Record<string, string>;
     howtoI18n: Record<string, string>;
+    coverUrl?: string;
     onReady?: () => void;
     onFallback?: (show: boolean) => void;
 }>();
@@ -81,6 +83,9 @@ const props = defineProps<{
 const t = new Proxy(props.i18n, {
     get: (target, key: string) => target[key] ?? key,
 });
+
+// T75: portada del grupo como fondo de la cabecera (con scrim); si no carga, degradado de siempre
+const { coverReady, coverStyle } = usePreMatchCover(() => props.coverUrl);
 
 const HOWTO_KEY = 'offside.prematch.howto.seen';
 const PENALTIES_PREVIEW = 3;
@@ -313,13 +318,13 @@ onMounted(() => {
 <template>
     <section class="pml" :class="{ 'pml--dark': isDark }" :aria-busy="status === 'loading' ? 'true' : 'false'" :aria-label="t.title">
         <!-- Cabecera compacta -->
-        <header class="pml__hero">
+        <header class="pml__hero" :class="{ 'pml__hero--image': coverReady }" :style="coverStyle">
             <div class="pml__hero-top">
                 <a class="pml__back" :href="groupUrl" :aria-label="t.back" :title="t.back">
                     <i class="fas fa-arrow-left" aria-hidden="true"></i>
                 </a>
                 <div class="pml__hero-text">
-                    <h1 class="pml__title"><span class="pml__fire" aria-hidden="true">🔥</span> {{ t.title }}</h1>
+                    <h1 class="pml__title"><i class="fas fa-fire pml__fire" aria-hidden="true"></i> {{ t.title }}</h1>
                     <p class="pml__subtitle">{{ t.subtitle }}</p>
                 </div>
             </div>
@@ -375,7 +380,7 @@ onMounted(() => {
         <template v-else>
             <!-- Vacio -->
             <div v-if="visibleItems.length === 0" class="pml__empty">
-                <span class="pml__empty-icon" aria-hidden="true">{{ totalCount === 0 ? '🏟️' : '📭' }}</span>
+                <span class="pml__empty-icon" aria-hidden="true"><i class="fas" :class="totalCount === 0 ? 'fa-fire' : 'fa-inbox'"></i></span>
                 <p>{{ emptyText }}</p>
                 <button v-if="totalCount === 0 && data?.can_create" type="button" class="pml__create pml__create--inline" @click="openCreate">
                     <i class="fas fa-fire" aria-hidden="true"></i> {{ t.create_first }}
@@ -418,7 +423,7 @@ onMounted(() => {
                         </div>
                         <div class="pml-card__foot" aria-hidden="true">
                             <span class="pml-card__penalty" :class="`pml-card__penalty--${item.penalty.type.toLowerCase()}`">
-                                {{ item.penalty.type === 'POINTS' ? '💔' : '📝' }} {{ penaltyLabel(item.penalty) }}
+                                <i class="fas" :class="item.penalty.type === 'POINTS' ? 'fa-heart-crack' : 'fa-person-running'" aria-hidden="true"></i> {{ penaltyLabel(item.penalty) }}
                             </span>
                             <span v-if="item.propositions_count > 0" class="pml-card__progress">
                                 <i class="fas fa-lightbulb" aria-hidden="true"></i>{{ progressLabel(item) }}
@@ -443,7 +448,7 @@ onMounted(() => {
 
             <!-- Castigos recientes -->
             <section v-if="penalties.length" class="pml__penalties" :aria-label="t.penalties_title">
-                <h2 class="pml__section-title"><span aria-hidden="true">⚖️</span> {{ t.penalties_title }}</h2>
+                <h2 class="pml__section-title"><i class="fas fa-scale-balanced" aria-hidden="true"></i> {{ t.penalties_title }}</h2>
                 <ul class="pml__penalty-list">
                     <li v-for="penalty in visiblePenalties" :key="penalty.id" class="pml-penalty">
                         <span class="pml-avatar pml-avatar--lg" aria-hidden="true">

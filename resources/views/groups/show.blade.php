@@ -341,9 +341,8 @@
             <svg xmlns="http://www.w3.org/2000/svg" style="height: 24px; width: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
-            <span id="unreadCount" style="position: absolute; top: -4px; right: -4px; background: #ef4444; color: white; font-size: 0.75rem; border-radius: 50%; height: 20px; width: 20px; display: flex; align-items: center; justify-content: center;">
-                {{ $group->chatMessages()->count() }}
-            </span>
+            {{-- T72: badge = mensajes sin leer (lo rellena el chat Vue o, si no carga, el contador antiguo); oculto hasta saberlo --}}
+            <span id="unreadCount" aria-hidden="true" style="position: absolute; top: -4px; right: -4px; background: #ef4444; color: white; font-size: 0.75rem; border-radius: 999px; min-width: 20px; height: 20px; padding: 0 5px; display: none; align-items: center; justify-content: center;"></span>
         </button>
     @endif
 
@@ -902,18 +901,19 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Función para actualizar el contador de mensajes no leídos
+        // T72: con el chat Vue activo (window.groupChatIsland) estos manejadores antiguos no actuan
         function updateUnreadCount() {
-            fetch(`{{ route('chat.unread-count', $group) }}`)
+            if (window.groupChatIsland) return;
+            fetch(`{{ route('chat.unread-count', $group) }}`, { headers: { 'Accept': 'application/json' } })
                 .then(response => response.json())
                 .then(data => {
+                    if (window.groupChatIsland) return;
                     const unreadCount = document.getElementById('unreadCount');
-                    if (data.unread_count > 0) {
-                        unreadCount.textContent = data.unread_count;
-                        unreadCount.classList.remove('hidden');
-                    } else {
-                        unreadCount.classList.add('hidden');
-                    }
-                });
+                    if (!unreadCount) return;
+                    unreadCount.textContent = data.unread_count > 99 ? '99+' : data.unread_count;
+                    unreadCount.style.display = data.unread_count > 0 ? 'flex' : 'none';
+                })
+                .catch(() => {});
         }
 
         // Actualizar el contador cada 30 segundos
@@ -923,6 +923,7 @@
         const chatToggle = document.getElementById('chatToggle');
         if (chatToggle) {
             chatToggle.addEventListener('click', function() {
+                if (window.groupChatIsland) return;
                 fetch(`{{ route('chat.mark-as-read', $group) }}`, {
                     method: 'POST',
                     headers: {
@@ -932,8 +933,8 @@
                 })
                 .then(response => response.json())
                 .then(data => {
-                    if (data.success) {
-                        document.getElementById('unreadCount').classList.add('hidden');
+                    if (data.success || data.unread_count === 0) {
+                        document.getElementById('unreadCount').style.display = 'none';
                     }
                 });
             });
@@ -943,7 +944,7 @@
         const chatSection = document.getElementById('chatSection');
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
-                if (entry.isIntersecting) {
+                if (entry.isIntersecting && !window.groupChatIsland) {
                     fetch(`{{ route('chat.mark-as-read', $group) }}`, {
                         method: 'POST',
                         headers: {
@@ -953,8 +954,8 @@
                     })
                     .then(response => response.json())
                     .then(data => {
-                        if (data.success) {
-                            document.getElementById('unreadCount').classList.add('hidden');
+                        if (data.success || data.unread_count === 0) {
+                            document.getElementById('unreadCount').style.display = 'none';
                         }
                     });
                 }
@@ -1038,6 +1039,7 @@
             });
         });
         $('#chatToggle').on('click', function() {
+            if (window.groupChatIsland || !$('#chatSection').length) return; // T72: el chat Vue abre su panel
             $('html, body').animate({
                 scrollTop: $('#chatSection').offset().top - 20
             }, 500);

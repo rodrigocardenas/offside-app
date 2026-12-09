@@ -51,11 +51,57 @@
                             value="{{ old('name') }}"
                             required
                             autofocus
-                            style="width: 100%; border: 1px solid {{ $borderColor }}; border-radius: 8px; padding: 12px; font-size: 14px; color: {{ $textColor }}; background: {{ $bgInput }}; box-sizing: border-box; font-family: inherit;"
+                            autocomplete="username"
+                            aria-describedby="name-hint{{ $errors->has('name') ? ' name-error' : '' }}"
+                            @error('name') aria-invalid="true" @enderror
+                            style="width: 100%; border: 1px solid {{ $errors->has('name') ? '#dc3545' : $borderColor }}; border-radius: 8px; padding: 12px; font-size: 14px; color: {{ $textColor }}; background: {{ $bgInput }}; box-sizing: border-box; font-family: inherit;"
                             placeholder="tu_nickname">
                         @error('name')
-                            <p style="color: #dc3545; font-size: 12px; margin-top: 6px; margin: 6px 0 0 0;">{{ $message }}</p>
+                            @php
+                                // C12 / T78: nombre ligado a otro dispositivo o cuenta protegida -> explicar y ofrecer salida
+                                $nameBlockedKind = match ($message) {
+                                    __('auth.name_login_other_device') => 'other_device',
+                                    __('auth.name_login_protected') => 'protected',
+                                    default => null,
+                                };
+                            @endphp
+                            @if ($nameBlockedKind)
+                                <div id="name-error" class="login-name-blocked" role="alert" data-errors-inline>
+                                    {{-- Con Google disponible (todo salvo iOS) --}}
+                                    <p class="login-name-blocked__msg" data-hide-on-ios>
+                                        <i class="fas fa-lock" aria-hidden="true"></i>
+                                        <span>{{ $message }}</span>
+                                    </p>
+                                    {{-- iOS: sin Google (App Store 4.8), solo la sugerencia de otro nombre --}}
+                                    <p class="login-name-blocked__msg" data-show-on-ios>
+                                        <i class="fas fa-lock" aria-hidden="true"></i>
+                                        <span>{{ $nameBlockedKind === 'protected' ? __('auth.name_login_protected_ios') : __('auth.name_login_other_device_ios') }}</span>
+                                    </p>
+                                    <div class="login-name-blocked__actions">
+                                        <button type="button" class="login-name-blocked__btn login-name-blocked__btn--google" data-hide-on-ios onclick="handleGoogleLogin()">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                                                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                                                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                                                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                                            </svg>
+                                            {{ __('auth.name_login_with_google') }}
+                                        </button>
+                                        <button type="button" class="login-name-blocked__btn" onclick="chooseAnotherName()">
+                                            <i class="fas fa-pen" aria-hidden="true"></i>
+                                            {{ __('auth.name_login_choose_other') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            @else
+                                <p id="name-error" style="color: #dc3545; font-size: 12px; margin: 6px 0 0 0;">{{ $message }}</p>
+                            @endif
                         @enderror
+                        <p id="name-hint" class="login-name-hint">
+                            <i class="fas fa-mobile-screen" aria-hidden="true"></i>
+                            <span data-hide-on-ios>{{ __('auth.name_device_hint') }}</span>
+                            <span data-show-on-ios>{{ __('auth.name_device_hint_ios') }}</span>
+                        </p>
                     </div>
 
                     <!-- Botón Iniciar Sesión -->
@@ -243,6 +289,80 @@
     </div>
 
     <style>
+        /* T78 (C12): ayuda y error del login por nombre */
+        [data-show-on-ios] { display: none !important; }
+        html.platform-ios [data-show-on-ios] { display: revert !important; }
+
+        .login-name-hint {
+            display: flex;
+            gap: 6px;
+            margin: 6px 0 0;
+            color: #6b7c76;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .login-name-hint i {
+            margin-top: 2px;
+            color: {{ $accentColor }};
+        }
+
+        .login-name-blocked {
+            margin-top: 8px;
+            padding: 10px 12px;
+            background: #fdecea;
+            border: 1px solid #f5c2c0;
+            border-radius: 10px;
+        }
+
+        .login-name-blocked__msg {
+            display: flex;
+            gap: 8px;
+            margin: 0;
+            color: #a12a20;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .login-name-blocked__msg i {
+            margin-top: 2px;
+        }
+
+        .login-name-blocked__actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .login-name-blocked__btn {
+            display: inline-flex;
+            flex: 1 1 auto;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 38px;
+            padding: 8px 12px;
+            color: #173a30;
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .login-name-blocked__btn i {
+            color: #0b7a63;
+        }
+
+        .login-name-blocked__btn:focus-visible {
+            outline: 3px solid {{ $accentColor }};
+            outline-offset: 2px;
+        }
+
         .main-container input[type="text"]:focus,
         .main-container input[type="password"]:focus {
             outline: none;
@@ -319,6 +439,16 @@
     <script>
         // ---- PRIVACY MODAL ----
         const PRIVACY_ACCEPTED_KEY = 'offsideclub_privacy_accepted_v1';
+
+        // T78: "Elegir otro nombre" -> foco en el campo con el texto seleccionado
+        function chooseAnotherName() {
+            const nameInput = document.getElementById('name');
+            if (!nameInput) {
+                return;
+            }
+            nameInput.focus();
+            nameInput.select();
+        }
 
         function handlePlayNow() {
             const nameInput = document.getElementById('name');

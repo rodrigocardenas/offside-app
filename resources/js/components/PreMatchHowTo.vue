@@ -20,10 +20,10 @@ const t = new Proxy(props.i18n, {
 });
 
 const steps = computed(() => [
-    { icon: '🔥', anim: 'pop', title: t.step1_title, text: t.step1_text, tip: t.step1_tip },
-    { icon: '💡', anim: 'glow', title: t.step2_title, text: t.step2_text, tip: t.step2_tip },
-    { icon: '🗳️', anim: 'drop', title: t.step3_title, text: t.step3_text, tip: t.step3_tip },
-    { icon: '⚖️', anim: 'swing', title: t.step4_title, text: t.step4_text, tip: t.step4_tip },
+    { icon: 'fa-fire', anim: 'pop', title: t.step1_title, text: t.step1_text, tip: t.step1_tip },
+    { icon: 'fa-lightbulb', anim: 'glow', title: t.step2_title, text: t.step2_text, tip: t.step2_tip },
+    { icon: 'fa-check-to-slot', anim: 'drop', title: t.step3_title, text: t.step3_text, tip: t.step3_tip },
+    { icon: 'fa-scale-balanced', anim: 'swing', title: t.step4_title, text: t.step4_text, tip: t.step4_tip },
 ]);
 
 const current = ref(0);
@@ -179,12 +179,12 @@ onBeforeUnmount(() => {
                                 >
                                     <div class="pmh__art" :class="`pmh__art--${steps[current].anim}`" aria-hidden="true">
                                         <span class="pmh__ring"></span>
-                                        <span class="pmh__icon">{{ steps[current].icon }}</span>
+                                        <span class="pmh__icon"><i class="fas" :class="steps[current].icon" aria-hidden="true"></i></span>
                                         <span class="pmh__num">{{ current + 1 }}</span>
                                     </div>
                                     <h3 class="pmh__step-title">{{ steps[current].title }}</h3>
                                     <p class="pmh__step-text">{{ steps[current].text }}</p>
-                                    <p class="pmh__tip"><span aria-hidden="true">👉</span> {{ steps[current].tip }}</p>
+                                    <p class="pmh__tip"><i class="fas fa-circle-info" aria-hidden="true"></i> {{ steps[current].tip }}</p>
                                 </article>
                             </Transition>
                         </div>

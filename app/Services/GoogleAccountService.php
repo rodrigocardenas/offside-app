@@ -21,6 +21,15 @@ class GoogleAccountService
 {
     public const MOBILE_STATE_PREFIX = 'mobile.';
 
+    /** C13: state del flujo web para vincular Google a la cuenta con sesion. */
+    public const LINK_STATE_PREFIX = 'link.';
+
+    public const LINK_RESULT_LINKED = 'linked';
+
+    public const LINK_RESULT_ALREADY_USED = 'already_used';
+
+    public const LINK_RESULT_ALREADY_LINKED = 'already_linked';
+
     private const NONCE_TTL_SECONDS = 600;
 
     private const LOGIN_TOKEN_TTL_SECONDS = 120;
@@ -119,6 +128,67 @@ class GoogleAccountService
         return $user;
     }
 
+    /** C13: state "link.<nonce>" de un solo uso (10 min) ligado al usuario que lo pidio. */
+    public function issueLinkState(User $user): string
+    {
+        $nonce = Str::random(40);
+        Cache::put($this->linkNonceKey($nonce), $user->id, self::NONCE_TTL_SECONDS);
+
+        return self::LINK_STATE_PREFIX.$nonce;
+    }
+
+    public function isLinkState(?string $state): bool
+    {
+        return is_string($state) && str_starts_with($state, self::LINK_STATE_PREFIX);
+    }
+
+    /** Consume el state de vinculacion: devuelve el user_id que lo pidio o null. */
+    public function consumeLinkState(string $state): ?int
+    {
+        $nonce = substr($state, strlen(self::LINK_STATE_PREFIX));
+        $userId = $nonce !== '' ? Cache::pull($this->linkNonceKey($nonce)) : null;
+
+        return $userId ? (int) $userId : null;
+    }
+
+    /**
+     * C13: vincula Google a una cuenta existente (nunca crea cuenta ni cambia de sesion).
+     * Si ese Google (o su email) ya es de otra cuenta activa, no vincula.
+     */
+    public function linkGoogle(User $user, $googleUser): string
+    {
+        if ($user->google_id) {
+            return self::LINK_RESULT_ALREADY_LINKED;
+        }
+
+        $taken = User::where('id', '!=', $user->id)
+            ->where(fn ($query) => $query->where('google_id', $googleUser->id)->orWhere('email', $googleUser->email))
+            ->exists();
+
+        if ($taken) {
+            return self::LINK_RESULT_ALREADY_USED;
+        }
+
+        // Cuentas borradas (antes de T56) que aun conserven ese email o google_id.
+        $this->releaseDeletedAccountsUsing($googleUser);
+
+        $updates = [
+            'google_id' => $googleUser->id,
+            'google_email' => $googleUser->email,
+            'auth_provider' => 'google',
+        ];
+        if ($user->hasPlaceholderEmail()) {
+            $updates['email'] = $googleUser->email;
+        }
+        if (! $user->avatar && ! $user->avatar_cloudflare_id && $googleUser->avatar) {
+            $updates['avatar'] = $googleUser->avatar;
+        }
+
+        $user->forceFill($updates)->save();
+
+        return self::LINK_RESULT_LINKED;
+    }
+
     private function releaseDeletedAccountsUsing($googleUser): void
     {
         User::onlyTrashed()
@@ -130,6 +200,11 @@ class GoogleAccountService
     private function nonceKey(string $nonce): string
     {
         return 'oauth:mobile:nonce:'.hash('sha256', $nonce);
+    }
+
+    private function linkNonceKey(string $nonce): string
+    {
+        return 'oauth:link:nonce:'.hash('sha256', $nonce);
     }
 
     private function loginTokenKey(string $token): string

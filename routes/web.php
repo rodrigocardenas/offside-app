@@ -138,6 +138,8 @@ Route::middleware(['auth'])->group(function () {
 
     // Rutas de perfil
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/profile/data', [ProfileController::class, 'data'])->name('profile.data'); // C13
+    Route::get('/profile/google/link', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'link'])->middleware('throttle:10,1')->name('profile.google.link'); // C13
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     Route::get('/profile/clubs/{competitionId}', [ProfileController::class, 'getClubsByCompetition'])->name('profile.clubs');

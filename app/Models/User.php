@@ -208,6 +208,15 @@ class User extends Authenticatable
     /** Dominio reservado (.invalid, RFC 2606) para los emails de cuentas borradas. */
     public const DELETED_EMAIL_DOMAIN = 'deleted.offsideclub.invalid';
 
+    /** C12/C13: dominio del email ficticio de las cuentas creadas solo con nombre. */
+    public const PLACEHOLDER_EMAIL_DOMAIN = '@offsideclub.com';
+
+    /** Cuenta sin Google cuyo email es el ficticio "<nombre>@offsideclub.com". */
+    public function hasPlaceholderEmail(): bool
+    {
+        return ! $this->google_id && str_ends_with(strtolower((string) $this->email), self::PLACEHOLDER_EMAIL_DOMAIN);
+    }
+
     public function hasReleasedIdentifiers(): bool
     {
         return str_ends_with((string) $this->email, '@'.self::DELETED_EMAIL_DOMAIN)

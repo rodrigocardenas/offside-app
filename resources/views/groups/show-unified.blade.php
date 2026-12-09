@@ -62,6 +62,7 @@
             <div id="ranking-tab" class="tab-content active">
                 {{-- Isla Vue del ranking (contrato C7): el bloque Blade de dentro es el fallback --}}
                 <div
+                    data-island
                     data-group-ranking
                     data-endpoint="{{ route('groups.ranking.data', $group) }}"
                     data-login-url="{{ route('login') }}"

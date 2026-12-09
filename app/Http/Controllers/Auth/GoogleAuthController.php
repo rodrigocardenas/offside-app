@@ -25,6 +25,11 @@ class GoogleAuthController extends Controller
      */
     public function callback(Request $request, GoogleAccountService $accounts)
     {
+        // C13: vincular Google a la cuenta con sesion (flujo web)
+        if ($accounts->isLinkState($request->input('state'))) {
+            return $this->linkCallback($request, $accounts);
+        }
+
         // Login desde la app: la vuelta de Google ha llegado al navegador del sistema
         if ($accounts->isMobileState($request->input('state'))) {
             return $this->mobileCallback($request, $accounts);
@@ -49,6 +54,55 @@ class GoogleAuthController extends Controller
         Auth::login($user, remember: true);
 
         return redirect('/')->with('success', 'Logged in with Google!');
+    }
+
+    /**
+     * C13: GET /profile/google/link. Solo cuentas sin Google; state "link.<nonce>" propio
+     * (stateless: el state de Socialite en sesion no se usa).
+     */
+    public function link(Request $request, GoogleAccountService $accounts)
+    {
+        if ($request->user()->google_id) {
+            return redirect('/profile?google='.GoogleAccountService::LINK_RESULT_ALREADY_LINKED);
+        }
+
+        return Socialite::driver('google')
+            ->stateless()
+            ->with(['state' => $accounts->issueLinkState($request->user())])
+            ->redirect();
+    }
+
+    /**
+     * Vuelta de Google al vincular: el state debe ser de un solo uso, no caducado y del mismo
+     * usuario que tiene la sesion. Nunca crea cuenta ni cambia la sesion.
+     */
+    private function linkCallback(Request $request, GoogleAccountService $accounts)
+    {
+        $userId = $accounts->consumeLinkState($request->input('state'));
+
+        if (! $userId) {
+            return redirect('/profile?google=expired');
+        }
+
+        if (! Auth::check() || (int) Auth::id() !== $userId) {
+            Log::warning('Vinculacion de Google rechazada: la sesion no es del usuario que la pidio', [
+                'state_user_id' => $userId,
+                'session_user_id' => Auth::id(),
+            ]);
+
+            return Auth::check() ? redirect('/profile?google=failed') : redirect('/login');
+        }
+
+        try {
+            $googleUser = Socialite::driver('google')->stateless()->user();
+            $result = $accounts->linkGoogle(Auth::user(), $googleUser);
+        } catch (\Throwable $e) {
+            $this->logOAuthFailure('Google link callback failed', 'link', $e);
+
+            return redirect('/profile?google=failed');
+        }
+
+        return redirect('/profile?google='.$result);
     }
 
     /**
