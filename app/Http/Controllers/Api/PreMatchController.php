@@ -347,7 +347,7 @@ class PreMatchController extends Controller
         }
 
         $validated = $request->validate([
-            'loser_ids' => 'required|array',
+            'loser_ids' => 'present|array', // T73: [] = todos cumplieron (completed sin penalizaciones)
             'loser_ids.*' => 'exists:users,id',
             'penalty_points' => 'required|numeric|min:0',
         ]);

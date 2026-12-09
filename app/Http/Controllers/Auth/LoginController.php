@@ -63,6 +63,13 @@ class LoginController extends Controller
             ]);
 
             $wasCreated = true;
+        } elseif ($user->is_admin || $user->google_id) {
+            // Seguridad (hotfix 9 dic): con solo el nombre no se puede entrar en cuentas de admin
+            // ni en cuentas vinculadas a Google; esas entran con Google.
+            Log::warning('Login por nombre bloqueado en cuenta protegida', ['user_id' => $user->id]);
+
+            return back()->withInput($request->only('name'))
+                ->withErrors(['name' => __('auth.name_login_protected')]);
         } else {
             // Si el usuario existe, SIEMPRE actualizar el timezone si viene en la request
             // Esto asegura que se actualice aunque ya tenga un valor

@@ -2,15 +2,61 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendChatPushNotification;
 use App\Models\ChatMessage;
 use App\Models\Group;
+use App\Services\GroupChatService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Jobs\SendChatPushNotification;
 
+/**
+ * Chat del grupo (contrato C11). Todas las acciones exigen ser miembro REAL del grupo.
+ */
 class ChatController extends Controller
 {
+    public function __construct(private GroupChatService $chat) {}
+
+    private function notMember(): JsonResponse
+    {
+        return response()->json([
+            'error' => 'not_member',
+            'message' => __('controllers.questions.not_member'),
+        ], 403);
+    }
+
+    /**
+     * GET chat.messages (C11).
+     */
+    public function messages(Request $request, Group $group): JsonResponse
+    {
+        if (! $this->chat->isMember($group, $request->user())) {
+            return $this->notMember();
+        }
+
+        $validated = $request->validate([
+            'limit' => 'nullable|integer|min:1|max:'.GroupChatService::MAX_LIMIT,
+            'before_id' => 'nullable|integer|min:1|prohibits:after_id',
+            'after_id' => 'nullable|integer|min:0',
+        ]);
+
+        return response()->json($this->chat->messages(
+            $group,
+            $request->user(),
+            (int) ($validated['limit'] ?? GroupChatService::DEFAULT_LIMIT),
+            isset($validated['before_id']) ? (int) $validated['before_id'] : null,
+            isset($validated['after_id']) ? (int) $validated['after_id'] : null,
+        ));
+    }
+
     public function store(Request $request, Group $group)
     {
+        if (! $this->chat->isMember($group, $request->user())) {
+            if ($request->expectsJson()) {
+                return $this->notMember();
+            }
+            abort(403, __('controllers.questions.not_member'));
+        }
+
         $request->validate([
             'message' => 'required|string|max:1000',
         ]);
@@ -23,13 +69,16 @@ class ChatController extends Controller
             ->first();
 
         if ($existingMessage) {
-            if ($request->ajax()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Por favor, espera antes de enviar el mismo mensaje nuevamente.'
-                ], 429);
+            $text = 'Por favor, espera antes de enviar el mismo mensaje nuevamente.';
+
+            if ($request->wantsJson()) {
+                return response()->json(['error' => 'duplicate', 'message' => $text], 429);
             }
-            return back()->with('error', 'Por favor, espera antes de enviar el mismo mensaje nuevamente.');
+            if ($request->ajax()) {
+                return response()->json(['success' => false, 'message' => $text], 429);
+            }
+
+            return back()->with('error', $text);
         }
 
         $message = ChatMessage::create([
@@ -41,27 +90,30 @@ class ChatController extends Controller
         // Marcar el mensaje como leído por el remitente
         $message->markAsRead(auth()->user());
 
-        // Limpiar todas las claves de caché relacionadas con el grupo
-        $cacheKeys = [
-            "group_{$group->id}_show_data",
-            "group_{$group->id}_roles",
-            "group_{$group->id}_social_question",
-            "group.{$group->id}.chat_messages",
-            "group.{$group->id}.unread_messages"
-        ];
-
-        foreach ($cacheKeys as $key) {
-            cache()->forget($key);
-        }
+        $this->chat->forgetCaches($group);
 
         // Enviar notificación push
         SendChatPushNotification::dispatch($message->id);
 
+        $message->load('user:id,name,avatar,avatar_provider,avatar_cloudflare_id');
+        $payload = $this->chat->messageToArray($message, $request->user());
+
+        // C11: cliente JSON (Accept: application/json).
+        if ($request->wantsJson()) {
+            return response()->json(['message' => $payload], 201);
+        }
+
+        // Ajax antiguo de group-chat.blade.php (X-Requested-With): misma forma que antes
+        // (message.message y message.user.name), pero sin serializar el modelo User completo.
         if ($request->ajax()) {
             return response()->json([
                 'success' => true,
-                'message' => $message,
-                'html' => view('partials.chat-message', ['message' => $message])->render()
+                'message' => $payload + [
+                    'message' => $message->message,
+                    'group_id' => $message->group_id,
+                    'user_id' => $message->user_id,
+                ],
+                'html' => view('partials.chat-message', ['message' => $message])->render(),
             ]);
         }
 
@@ -70,47 +122,38 @@ class ChatController extends Controller
             ->withFragment('chatForm');
     }
 
-    public function markAsRead(Group $group)
+    public function markAsRead(Request $request, Group $group): JsonResponse
     {
-        $unreadMessages = $group->chatMessages()
-            ->whereDoesntHave('seenBy', function($query) {
-                $query->where('user_id', auth()->id());
-            })
-            ->get();
-
-        foreach ($unreadMessages as $message) {
-            $message->markAsRead(auth()->user());
+        if (! $this->chat->isMember($group, $request->user())) {
+            return $this->notMember();
         }
 
-        // Limpiar todas las claves de caché relacionadas con el grupo
-        $cacheKeys = [
-            "group_{$group->id}_show_data",
-            "group_{$group->id}_roles",
-            "group_{$group->id}_social_question",
-            "group.{$group->id}.chat_messages",
-            "group.{$group->id}.unread_messages"
-        ];
+        $validated = $request->validate([
+            'up_to_id' => 'nullable|integer|min:1',
+        ]);
 
-        foreach ($cacheKeys as $key) {
-            cache()->forget($key);
-        }
+        $unread = $this->chat->markAsRead(
+            $group,
+            $request->user(),
+            isset($validated['up_to_id']) ? (int) $validated['up_to_id'] : null
+        );
+
+        $this->chat->forgetCaches($group);
 
         return response()->json([
             'success' => true,
-            'unread_count' => 0
+            'unread_count' => $unread,
         ]);
     }
 
-    public function getUnreadCount(Group $group)
+    public function getUnreadCount(Request $request, Group $group): JsonResponse
     {
-        $unreadCount = $group->chatMessages()
-            ->whereDoesntHave('seenBy', function($query) {
-                $query->where('user_id', auth()->id());
-            })
-            ->count();
+        if (! $this->chat->isMember($group, $request->user())) {
+            return $this->notMember();
+        }
 
         return response()->json([
-            'unread_count' => $unreadCount
+            'unread_count' => $this->chat->unreadCount($group, $request->user()),
         ]);
     }
 }

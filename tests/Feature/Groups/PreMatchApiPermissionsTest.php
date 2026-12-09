@@ -188,6 +188,35 @@ class PreMatchApiPermissionsTest extends TestCase
         $this->assertSame('completed', $this->preMatch->fresh()->status);
     }
 
+    public function test_resolve_without_losers_completes_without_penalties(): void
+    {
+        $url = "/api/pre-matches/{$this->preMatch->id}/resolve";
+
+        $this->actingAs($this->creator)->putJson($url, ['loser_ids' => [], 'penalty_points' => 200])
+            ->assertOk()
+            ->assertJsonPath('pre_match.status', 'completed');
+
+        $this->assertSame(0, GroupPenalty::count());
+        $this->assertSame(1000, (int) DB::table('group_user')->where('user_id', $this->member->id)->value('points'));
+        $this->assertSame('completed', $this->preMatch->fresh()->status);
+
+        // Sigue sin poder resolverse dos veces, y loser_ids sigue siendo obligatorio.
+        $this->actingAs($this->creator)->putJson($url, ['loser_ids' => [], 'penalty_points' => 200])
+            ->assertStatus(422)->assertJsonPath('error', 'pre_match_closed');
+    }
+
+    public function test_resolve_still_requires_the_loser_ids_field(): void
+    {
+        $this->actingAs($this->creator)
+            ->putJson("/api/pre-matches/{$this->preMatch->id}/resolve", ['penalty_points' => 200])
+            ->assertStatus(422)->assertJsonValidationErrors('loser_ids');
+
+        $this->actingAs($this->member)
+            ->putJson("/api/pre-matches/{$this->preMatch->id}/resolve", ['loser_ids' => [], 'penalty_points' => 200])
+            ->assertForbidden();
+        $this->assertSame('pending', $this->preMatch->fresh()->status);
+    }
+
     public function test_resolve_with_a_non_member_loser_is_rejected_without_side_effects(): void
     {
         $this->actingAs($this->creator)

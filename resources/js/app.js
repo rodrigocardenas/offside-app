@@ -285,3 +285,53 @@ if (preMatchListMounts.length > 0) {
         console.error('No se pudo cargar la lista de Pre Match:', error);
     });
 }
+
+// Detalle de Pre Match (contrato C10, T70): misma estrategia que la lista. Al retirar el fallback
+// ([data-pmd-fallback]) el polling Blade de la pagina se detiene solo (ver pre-match/show.blade.php).
+const preMatchDetailMounts = document.querySelectorAll('[data-pre-match-detail]');
+
+if (preMatchDetailMounts.length > 0) {
+    Promise.all([
+        import('vue'),
+        import('./components/PreMatchDetail.vue')
+    ]).then(([{ createApp }, { default: PreMatchDetail }]) => {
+        preMatchDetailMounts.forEach((element) => {
+            const data = element.dataset;
+            const fallback = element.querySelector('[data-pmd-fallback]');
+            const target = document.createElement('div');
+            element.prepend(target);
+
+            const parse = (value) => {
+                try {
+                    return value ? JSON.parse(value) : {};
+                } catch (error) {
+                    return {};
+                }
+            };
+
+            createApp(PreMatchDetail, {
+                endpoint: data.endpoint,
+                loginUrl: data.loginUrl,
+                listUrl: data.listUrl,
+                isDark: data.isDark === 'true',
+                locale: data.locale || document.documentElement.lang || 'es',
+                i18n: parse(data.i18n),
+                howtoI18n: parse(data.howtoI18n),
+                onFallback: (show) => {
+                    if (fallback) {
+                        fallback.hidden = !show;
+                    }
+                },
+                onReady: () => {
+                    if (fallback) {
+                        fallback.remove();
+                    }
+                },
+            }).mount(target);
+        });
+    }).catch((error) => {
+        // Se queda la vista Blade
+        console.error('No se pudo cargar el detalle de Pre Match:', error);
+    });
+}
+

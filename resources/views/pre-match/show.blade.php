@@ -39,6 +39,18 @@
     @endphp
 
     <div class="min-h-screen p-1 md:p-6 pb-24" style="background: {{ $bgPrimary }}; color: {{ $textPrimary }}; margin-top: 3.75rem;">
+        {{-- C10 / T70: isla Vue (PreMatchDetail) con la vista Blade de abajo como fallback (se retira al cargar la API) --}}
+        <div
+            data-pre-match-detail
+            data-endpoint="{{ route('groups.pre-matches.detail-data', [$group, $preMatch]) }}"
+            data-login-url="{{ route('login') }}"
+            data-list-url="{{ route('groups.pre-matches', $group) }}"
+            data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+            data-locale="{{ app()->getLocale() }}"
+            data-i18n='@json(__('views.pre_match_detail'))'
+            data-howto-i18n='@json(__('views.pre_match_howto'))'
+        >
+        <div data-pmd-fallback>
 
         <!-- Back Button & Header -->
         <div class="ml-1 mr-1 mb-6">
@@ -328,6 +340,8 @@
                 @endif
             </div>
         </div>
+        </div>{{-- /data-pmd-fallback --}}
+        </div>{{-- /data-pre-match-detail --}}
     </div>
 
     <!-- Responsive Grid Styles -->
@@ -721,6 +735,10 @@
             const NORMAL_POLL_INTERVAL = 3000; // Normal: 3 segundos (optimizado para evitar rate limit)
 
             function poll() {
+                // T70: la isla Vue hace su propio polling; si ya retiro el fallback, este se detiene
+                if (document.querySelector('[data-pre-match-detail]') && !document.querySelector('[data-pmd-fallback]')) {
+                    return;
+                }
                 const apiUrl = window.location.origin + `/api/pre-matches/${preMatchId}/events-poll?last_id=${lastId}`;
 
                 fetch(apiUrl, {
