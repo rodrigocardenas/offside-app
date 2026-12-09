@@ -10,6 +10,11 @@ if (explicitEnv) {
     envFiles.push(`.env.${explicitEnv}`, `.env.${explicitEnv}.local`);
 }
 
+// Las variables del proceso (p. ej. `CAPACITOR_SERVER_URL=https://... npx cap sync`) tienen prioridad sobre
+// los ficheros .env*: se guarda una copia antes de cargarlos (con override entre ficheros) y se restaura despues.
+// Asi una build de tienda puede apuntar a produccion aunque .env.local tenga una URL local (T63).
+const processEnv = { ...process.env };
+
 for (const envFile of envFiles) {
     const envPath = resolve(envFile);
 
@@ -17,6 +22,8 @@ for (const envFile of envFiles) {
         loadEnv({ path: envPath, override: true });
     }
 }
+
+Object.assign(process.env, processEnv);
 
 const appId = process.env.CAPACITOR_APP_ID ?? 'com.offsideclub.app';
 const appName = process.env.CAPACITOR_APP_NAME ?? 'Offside Club';
