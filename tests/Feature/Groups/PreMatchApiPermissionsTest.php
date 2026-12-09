@@ -176,6 +176,31 @@ class PreMatchApiPermissionsTest extends TestCase
         $this->assertSame(800, (int) DB::table('group_user')->where('user_id', $this->member->id)->value('points'));
     }
 
+    public function test_resolve_accepts_several_member_losers(): void
+    {
+        $this->actingAs($this->creator)
+            ->putJson("/api/pre-matches/{$this->preMatch->id}/resolve", ['loser_ids' => [$this->member->id, $this->creator->id, $this->member->id], 'penalty_points' => 100])
+            ->assertOk();
+
+        $this->assertSame(2, GroupPenalty::count(), 'duplicated ids create one penalty each user');
+        $this->assertSame(900, (int) DB::table('group_user')->where('user_id', $this->member->id)->value('points'));
+        $this->assertSame(900, (int) DB::table('group_user')->where('user_id', $this->creator->id)->value('points'));
+        $this->assertSame('completed', $this->preMatch->fresh()->status);
+    }
+
+    public function test_resolve_with_a_non_member_loser_is_rejected_without_side_effects(): void
+    {
+        $this->actingAs($this->creator)
+            ->putJson("/api/pre-matches/{$this->preMatch->id}/resolve", ['loser_ids' => [$this->member->id, $this->outsider->id], 'penalty_points' => 200])
+            ->assertStatus(422)
+            ->assertJsonPath('error', 'invalid_losers')
+            ->assertJsonStructure(['error', 'message']);
+
+        $this->assertSame(0, GroupPenalty::count());
+        $this->assertSame(1000, (int) DB::table('group_user')->where('user_id', $this->member->id)->value('points'));
+        $this->assertSame('pending', $this->preMatch->fresh()->status);
+    }
+
     public function test_admin_can_resolve(): void
     {
         $this->actingAs($this->admin())

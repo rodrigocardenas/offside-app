@@ -37,26 +37,11 @@ class PreMatchController extends Controller
     }
 
     /**
-     * Miembro real del grupo (sin excepcion para is_admin): para proponer, votar y borrar
-     * propuestas, que cuentan para la unanimidad del grupo.
+     * 422 JSON comun para reglas de estado (C10, "Respuestas de escritura").
      */
-    private function isGroupMember(?Group $group): bool
+    private function unprocessable(string $error, string $message): JsonResponse
     {
-        return $group !== null && $group->users()->where('users.id', auth()->id())->exists();
-    }
-
-    /**
-     * Gestionar el desafio (update/resolve): admin de la app, o su creador si sigue siendo miembro.
-     */
-    private function canManage(PreMatch $preMatch): bool
-    {
-        $user = auth()->user();
-
-        if ($user->is_admin) {
-            return true;
-        }
-
-        return (int) $preMatch->created_by === (int) $user->id && $this->isGroupMember($preMatch->group);
+        return response()->json(['error' => $error, 'message' => $message], 422);
     }
 
     /**
@@ -145,7 +130,7 @@ class PreMatchController extends Controller
     public function update(Request $request, PreMatch $preMatch): JsonResponse
     {
         // Solo el creador del desafio (si sigue en el grupo) o un admin de la app.
-        if (! $this->canManage($preMatch)) {
+        if (! $preMatch->canBeManagedBy(auth()->user())) {
             return $this->forbidden('forbidden', 'No tienes permiso para modificar este desafío');
         }
 
@@ -165,8 +150,20 @@ class PreMatchController extends Controller
      */
     public function addProposition(Request $request, PreMatch $preMatch): JsonResponse
     {
-        if (! $this->isGroupMember($preMatch->group)) {
+        $user = auth()->user();
+        $isMember = $preMatch->isGroupMember($user);
+
+        if (! $isMember) {
             return $this->forbidden();
+        }
+
+        // Reglas compartidas con el detalle (PreMatch::canPropose): abierto y una propuesta por usuario.
+        if (! $preMatch->isOpen()) {
+            return $this->unprocessable('pre_match_closed', 'Este desafío ya no admite cambios');
+        }
+
+        if (! $preMatch->canPropose($user, $isMember)) {
+            return $this->unprocessable('already_proposed', 'Ya tienes una propuesta en este desafío');
         }
 
         $validated = $request->validate([
@@ -207,8 +204,14 @@ class PreMatchController extends Controller
      */
     public function voteOnProposition(Request $request, PreMatchProposition $proposition): JsonResponse
     {
-        if (! $this->isGroupMember($proposition->preMatch?->group)) {
+        $preMatch = $proposition->preMatch;
+
+        if (! $preMatch || ! $preMatch->isGroupMember(auth()->user())) {
             return $this->forbidden();
+        }
+
+        if (! $preMatch->isOpen()) {
+            return $this->unprocessable('pre_match_closed', 'Este desafío ya no admite cambios');
         }
 
         $validated = $request->validate([
@@ -298,7 +301,7 @@ class PreMatchController extends Controller
      */
     public function deleteProposition(PreMatchProposition $proposition): JsonResponse
     {
-        if (! $this->isGroupMember($proposition->preMatch?->group)) {
+        if (! $proposition->preMatch || ! $proposition->preMatch->isGroupMember(auth()->user())) {
             return $this->forbidden();
         }
 
@@ -312,7 +315,7 @@ class PreMatchController extends Controller
 
         // Si está aprobada por todos, no se puede eliminar
         if ($proposition->approved_votes >= $groupMembersCount) {
-            return response()->json(['error' => 'No puedes eliminar una propuesta aprobada por todos'], 422);
+            return $this->unprocessable('fully_approved', 'No puedes eliminar una propuesta aprobada por todos');
         }
 
         $propositionId = $proposition->id;
@@ -333,9 +336,14 @@ class PreMatchController extends Controller
      */
     public function resolvePreMatch(Request $request, PreMatch $preMatch): JsonResponse
     {
-        // Solo el creador (si sigue en el grupo) o un admin de la app.
-        if (! $this->canManage($preMatch)) {
+        // Solo el creador (si sigue en el grupo) o un admin de la app (PreMatch::canBeResolvedBy).
+        if (! $preMatch->canBeManagedBy(auth()->user())) {
             return $this->forbidden('forbidden', 'No tienes permiso para resolver este desafío');
+        }
+
+        // Solo abierto: resolver dos veces duplicaria penalizaciones y descuentos de puntos.
+        if (! $preMatch->isOpen()) {
+            return $this->unprocessable('pre_match_closed', 'Este desafío ya está resuelto o cancelado');
         }
 
         $validated = $request->validate([
@@ -344,8 +352,17 @@ class PreMatchController extends Controller
             'penalty_points' => 'required|numeric|min:0',
         ]);
 
-        $loserIds = $validated['loser_ids'];
+        $loserIds = array_values(array_unique(array_map('intval', $validated['loser_ids'])));
         $penaltyPoints = $validated['penalty_points'];
+
+        // T67: todos los perdedores deben ser miembros del grupo; se comprueba antes de escribir nada.
+        $memberCount = $preMatch->group->users()->whereIn('users.id', $loserIds)->count();
+        if ($memberCount !== count($loserIds)) {
+            return response()->json([
+                'error' => 'invalid_losers',
+                'message' => 'Todos los perdedores deben ser miembros del grupo',
+            ], 422);
+        }
 
         // Apply penalties to each loser
         foreach ($loserIds as $loserId) {
