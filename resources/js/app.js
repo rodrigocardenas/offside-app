@@ -135,6 +135,11 @@ if (featuredPublicGroupMounts.length > 0) {
     });
 }
 
+// T76: estado de las islas Vue para el CSS anti-parpadeo (ver app-layout y components.css):
+// data-island-mounted = Vue ya pinta (su propio skeleton); data-island-failed = se ensena el fallback Blade.
+const markIslandMounted = (element) => element.setAttribute('data-island-mounted', '');
+const setIslandFailed = (element, failed) => element.toggleAttribute('data-island-failed', !!failed);
+
 // Predicciones del grupo (contrato C5): isla Vue con import() solo donde hay [data-group-questions].
 // El carrusel Blade de dentro es el fallback: se retira cuando Vue ya tiene datos (onReady);
 // si el chunk o el GET fallan, se queda y sigue funcionando con su formulario.
@@ -176,13 +181,16 @@ if (groupQuestionsMounts.length > 0) {
                 backgroundUrl: data.backgroundUrl || '',
                 extraSlide,
                 onReady: () => {
+                    markIslandMounted(element);
                     if (fallback) {
                         fallback.remove();
                     }
                 },
+                onFallback: () => setIslandFailed(element, true),
             }).mount(target);
         });
     }).catch((error) => {
+        groupQuestionsMounts.forEach((element) => setIslandFailed(element, true));
         // Se queda el carrusel Blade
         console.error('No se pudieron cargar las predicciones del grupo:', error);
     });
@@ -218,6 +226,7 @@ if (groupRankingMounts.length > 0) {
                 locale: data.locale || document.documentElement.lang || 'es',
                 i18n,
                 onFallback: (show) => {
+                    setIslandFailed(element, show);
                     if (fallback) {
                         fallback.hidden = !show;
                     }
@@ -228,8 +237,10 @@ if (groupRankingMounts.length > 0) {
                     }
                 },
             }).mount(target);
+            markIslandMounted(element);
         });
     }).catch((error) => {
+        groupRankingMounts.forEach((element) => setIslandFailed(element, true));
         // Se queda el ranking Blade
         console.error('No se pudo cargar el ranking del grupo:', error);
     });
@@ -268,7 +279,9 @@ if (preMatchListMounts.length > 0) {
                 locale: data.locale || document.documentElement.lang || 'es',
                 i18n: parse(data.i18n),
                 howtoI18n: parse(data.howtoI18n),
+                coverUrl: data.coverUrl || '',
                 onFallback: (show) => {
+                    setIslandFailed(element, show);
                     if (fallback) {
                         fallback.hidden = !show;
                     }
@@ -279,8 +292,10 @@ if (preMatchListMounts.length > 0) {
                     }
                 },
             }).mount(target);
+            markIslandMounted(element);
         });
     }).catch((error) => {
+        preMatchListMounts.forEach((element) => setIslandFailed(element, true));
         // Se queda la lista Blade
         console.error('No se pudo cargar la lista de Pre Match:', error);
     });
@@ -317,7 +332,9 @@ if (preMatchDetailMounts.length > 0) {
                 locale: data.locale || document.documentElement.lang || 'es',
                 i18n: parse(data.i18n),
                 howtoI18n: parse(data.howtoI18n),
+                coverUrl: data.coverUrl || '',
                 onFallback: (show) => {
+                    setIslandFailed(element, show);
                     if (fallback) {
                         fallback.hidden = !show;
                     }
@@ -328,10 +345,66 @@ if (preMatchDetailMounts.length > 0) {
                     }
                 },
             }).mount(target);
+            markIslandMounted(element);
         });
     }).catch((error) => {
+        preMatchDetailMounts.forEach((element) => setIslandFailed(element, true));
         // Se queda la vista Blade
         console.error('No se pudo cargar el detalle de Pre Match:', error);
+    });
+}
+
+// Chat del grupo (contrato C11, T72): isla Vue en [data-group-chat]; el chat Blade de dentro es el fallback.
+// Al cargar toma el boton flotante (#chatToggle) y su badge pasa a ser el numero de no leidos.
+const groupChatMounts = document.querySelectorAll('[data-group-chat]');
+
+if (groupChatMounts.length > 0) {
+    Promise.all([
+        import('vue'),
+        import('./components/GroupChat.vue')
+    ]).then(([{ createApp }, { default: GroupChat }]) => {
+        groupChatMounts.forEach((element) => {
+            const data = element.dataset;
+            const fallback = element.querySelector('[data-gc-fallback]');
+            const target = document.createElement('div');
+            element.prepend(target);
+
+            let i18n = {};
+            try {
+                i18n = data.i18n ? JSON.parse(data.i18n) : {};
+            } catch (error) {
+                i18n = {};
+            }
+
+            createApp(GroupChat, {
+                messagesUrl: data.messagesUrl,
+                sendUrl: data.sendUrl,
+                readUrl: data.readUrl,
+                unreadUrl: data.unreadUrl,
+                loginUrl: data.loginUrl,
+                isDark: data.isDark === 'true',
+                locale: data.locale || document.documentElement.lang || 'es',
+                toggleSelector: data.toggleSelector,
+                badgeSelector: data.badgeSelector,
+                i18n,
+                onFallback: (show) => {
+                    setIslandFailed(element, show);
+                    if (fallback) {
+                        fallback.hidden = !show;
+                    }
+                },
+                onReady: () => {
+                    if (fallback) {
+                        fallback.remove();
+                    }
+                },
+            }).mount(target);
+            markIslandMounted(element);
+        });
+    }).catch((error) => {
+        groupChatMounts.forEach((element) => setIslandFailed(element, true));
+        // Se queda el chat Blade
+        console.error('No se pudo cargar el chat del grupo:', error);
     });
 }
 

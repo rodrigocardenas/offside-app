@@ -123,6 +123,7 @@
     $bgTertiary = 'rgba(0, 0, 0, 0.55)';
 @endphp
 <div class="group-questions-mount"
+     data-island
      data-group-questions
      data-questions-url="{{ route('groups.questions.index', $group) }}"
      data-answer-url-template="{{ url('/questions') }}/{id}/answer"

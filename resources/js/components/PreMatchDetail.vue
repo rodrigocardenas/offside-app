@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import PreMatchHowTo from './PreMatchHowTo.vue';
 import PmSheet from './PmSheet.vue';
+import { usePreMatchCover } from './usePreMatchCover';
 
 /*
  * Detalle de un Pre Match (contrato C10, T70). Isla Vue sobre GET /groups/{g}/pre-matches/{p}/data.
@@ -78,6 +79,7 @@ const props = defineProps<{
     locale: string;
     i18n: Record<string, string>;
     howtoI18n: Record<string, string>;
+    coverUrl?: string;
     onReady?: () => void;
     onFallback?: (show: boolean) => void;
 }>();
@@ -85,6 +87,9 @@ const props = defineProps<{
 const t = new Proxy(props.i18n, {
     get: (target, key: string) => target[key] ?? key,
 });
+
+// T75: portada del grupo como fondo de la cabecera (con scrim); si no carga, degradado de siempre
+const { coverReady, coverStyle } = usePreMatchCover(() => props.coverUrl);
 
 const status = ref<'loading' | 'ready' | 'error'>('loading');
 const errorKind = ref<ErrorKind | null>(null);
@@ -458,7 +463,8 @@ function toggleLoser(userId: number) {
 }
 
 async function submitResolve() {
-    if (!preMatch.value || resolveSelected.value.length === 0 || resolveBusy.value) {
+    // Sin nadie marcado = "todos cumplieron": se cierra sin castigos (loser_ids: [], T73/T74)
+    if (!preMatch.value || resolveBusy.value) {
         return;
     }
     if (!resolveConfirm.value) {
@@ -595,12 +601,12 @@ onBeforeUnmount(() => {
 
         <template v-else-if="data && preMatch">
             <!-- Cabecera: partido, estado y castigo -->
-            <header class="pml__hero pmd__hero">
+            <header class="pml__hero pmd__hero" :class="{ 'pml__hero--image': coverReady }" :style="coverStyle">
                 <div class="pml__hero-top">
                     <a class="pml__back" :href="listUrl" :aria-label="t.back" :title="t.back">
                         <i class="fas fa-arrow-left" aria-hidden="true"></i>
                     </a>
-                    <span class="pmd__eyebrow"><span class="pml__fire" aria-hidden="true">🔥</span> {{ t.eyebrow }}</span>
+                    <span class="pmd__eyebrow"><i class="fas fa-fire pml__fire" aria-hidden="true"></i> {{ t.eyebrow }}</span>
                     <span class="pmd__status" :class="`pmd__status--${preMatch.status}`">{{ t[`status_${preMatch.status}`] }}</span>
                     <button type="button" class="pml__back pmd__info" :aria-label="t.how_to_play" :title="t.how_to_play" @click="howToOpen = true">
                         <i class="fas fa-info" aria-hidden="true"></i>
@@ -628,7 +634,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="pmd__penalty" :class="`pmd__penalty--${preMatch.penalty.type.toLowerCase()}`">
-                    <span class="pmd__penalty-icon" aria-hidden="true">{{ preMatch.penalty.type === 'POINTS' ? '💔' : '📝' }}</span>
+                    <span class="pmd__penalty-icon" aria-hidden="true"><i class="fas" :class="preMatch.penalty.type === 'POINTS' ? 'fa-heart-crack' : 'fa-person-running'"></i></span>
                     <span>
                         <span class="pmd__penalty-label">{{ t.penalty_for_losers }}</span>
                         <strong class="pmd__penalty-value">{{ penaltyLabel() }}</strong>
@@ -640,7 +646,7 @@ onBeforeUnmount(() => {
 
             <!-- Acciones principales -->
             <div v-if="me?.can_propose || me?.can_resolve" class="pmd__actions">
-                <button v-if="me?.can_propose" type="button" class="pml__create pml__create--inline pmd__cta" @click="openPropose">
+                <button v-if="me?.can_propose" type="button" class="pml__create pmd__cta" @click="openPropose">
                     <i class="fas fa-lightbulb" aria-hidden="true"></i> {{ t.propose }}
                 </button>
                 <button v-if="me?.can_resolve" type="button" class="pmd__cta pmd__cta--resolve" @click="openResolve">
@@ -650,7 +656,7 @@ onBeforeUnmount(() => {
 
             <!-- Resolucion -->
             <section v-if="data.resolution" class="pml__penalties pmd__resolution" :aria-label="t.resolution_title">
-                <h2 class="pml__section-title"><span aria-hidden="true">⚖️</span> {{ t.resolution_title }}</h2>
+                <h2 class="pml__section-title"><i class="fas fa-scale-balanced" aria-hidden="true"></i> {{ t.resolution_title }}</h2>
                 <p v-if="losers.length === 0" class="pmd__muted">{{ t.no_losers }}</p>
                 <ul v-else class="pml__penalty-list">
                     <li v-for="loser in losers" :key="loser.user_id" class="pml-penalty">
@@ -677,7 +683,7 @@ onBeforeUnmount(() => {
                 <p class="pmd__rule">{{ t.unanimity_rule.replace(':members', String(data.group.members_count)) }}</p>
 
                 <div v-if="propositions.length === 0" class="pml__empty">
-                    <span class="pml__empty-icon" aria-hidden="true">💡</span>
+                    <span class="pml__empty-icon" aria-hidden="true"><i class="fas fa-lightbulb"></i></span>
                     <p>{{ me?.can_propose ? t.empty_can_propose : t.empty }}</p>
                     <button v-if="me?.can_propose" type="button" class="pml__create pml__create--inline" @click="openPropose">
                         <i class="fas fa-lightbulb" aria-hidden="true"></i> {{ t.propose_first }}
@@ -885,16 +891,18 @@ onBeforeUnmount(() => {
             <p class="pmd-form__error" role="alert">{{ resolveError }}</p>
             <template #footer>
                 <p v-if="resolveConfirm" class="pmd-form__warning" role="status">
-                    {{ t.resolve_confirm.replace(':count', String(resolveSelected.length)) }}
+                    {{ resolveSelected.length === 0 ? t.resolve_none_confirm : t.resolve_confirm.replace(':count', String(resolveSelected.length)) }}
                 </p>
                 <button
                     type="button"
                     class="pmh__btn pmh__btn--primary"
-                    :class="{ 'pmd-btn--danger': resolveConfirm }"
-                    :disabled="resolveBusy || resolveSelected.length === 0"
+                    :class="{ 'pmd-btn--danger': resolveConfirm && resolveSelected.length > 0, 'pmd-btn--ok': resolveSelected.length === 0 }"
+                    :disabled="resolveBusy"
                     @click="submitResolve"
                 >
-                    {{ resolveBusy ? t.sending : resolveConfirm ? t.resolve_confirm_button : t.resolve_submit.replace(':count', String(resolveSelected.length)) }}
+                    <template v-if="resolveBusy">{{ t.sending }}</template>
+                    <template v-else-if="resolveSelected.length === 0">{{ resolveConfirm ? t.resolve_none_confirm_button : t.resolve_none }}</template>
+                    <template v-else>{{ resolveConfirm ? t.resolve_confirm_button : t.resolve_submit.replace(':count', String(resolveSelected.length)) }}</template>
                 </button>
             </template>
         </PmSheet>

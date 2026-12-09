@@ -13,8 +13,22 @@
     $buttonBgHover = $themeColors['buttonBgHover'] ?? ($isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0, 0, 0, 0.04)');
 @endphp
 
-<!-- Chat Section - New Design -->
-<div style="display: flex; flex-direction: column; min-height: 100%;">
+<!-- Chat Section: isla Vue (C11 / T72) con el chat Blade como fallback -->
+<div
+    data-island
+    data-group-chat
+    data-messages-url="{{ route('chat.messages', $group) }}"
+    data-send-url="{{ route('chat.store', $group) }}"
+    data-read-url="{{ route('chat.mark-as-read', $group) }}"
+    data-unread-url="{{ route('chat.unread-count', $group) }}"
+    data-login-url="{{ route('login') }}"
+    data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+    data-locale="{{ app()->getLocale() }}"
+    data-toggle-selector="#chatToggle"
+    data-badge-selector="#unreadCount"
+    data-i18n='@json(__('views.group_chat'))'
+>
+<div data-gc-fallback style="display: flex; flex-direction: column; min-height: 100%;">
 <div id="chatSection" class="chat-section"
     style="margin: 5px; background: {{ $componentsBackground }}; border-radius: 16px; display: flex; flex-direction: column; max-height: 400px; border: 1px solid {{ $borderColor }}; box-shadow: 0 2px 4px rgba(0,0,0,0.1); color: {{ $textPrimary }};">
     <!-- Chat Title -->
@@ -106,7 +120,8 @@
         </form>
     </div>
 </div>
-</div>
+</div>{{-- /data-gc-fallback --}}
+</div>{{-- /data-group-chat --}}
 {{-- Premio/penitencia: la tarjeta y los botones viven en groups/show (bajo el hero). Aqui solo queda el modal de edicion. --}}
 
 <!-- Modal Premio/Penitencia -->

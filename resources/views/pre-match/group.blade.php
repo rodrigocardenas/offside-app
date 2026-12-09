@@ -30,6 +30,7 @@
     <div class="min-h-screen p-1 md:p-6 pb-24" style="background: {{ $bgPrimary }}; color: {{ $textPrimary }}; margin-top: 3.75rem;">
         {{-- C9 / T62: isla Vue (PreMatchList) con la lista Blade de abajo como fallback (se retira al cargar la API) --}}
         <div
+            data-island
             data-pre-match-list
             data-endpoint="{{ route('groups.pre-matches.data', $group) }}"
             data-login-url="{{ route('login') }}"
@@ -38,6 +39,7 @@
             data-is-dark="{{ $isDark ? 'true' : 'false' }}"
             data-locale="{{ app()->getLocale() }}"
             data-i18n='@json(__('views.pre_match_list'))'
+            data-cover-url="{{ (require resource_path('views/components/groups/group-background.php'))['for']($group) }}"
             data-howto-i18n='@json(__('views.pre_match_howto'))'
         >
         <div data-pml-fallback>
