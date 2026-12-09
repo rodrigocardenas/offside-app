@@ -146,10 +146,11 @@ Route::middleware('auth:web')->group(function () {
         Route::post('/{matchAction}/popularity', [\App\Http\Controllers\MatchActionController::class, 'incrementPopularity']);
     });
 
-    // Penalties - Historial de castigos (Admin)
-    Route::prefix('penalties')->group(function () {
-        Route::patch('/{penalty}/fulfill', [\App\Http\Controllers\Api\PreMatchController::class, 'markPenaltyFulfilled']);
-    });
+    // T66: quitada la ruta PATCH /penalties/{penalty}/fulfill: apuntaba a
+    // PreMatchController::markPenaltyFulfilled, que nunca existio (500), y solo la llaman
+    // codigo sin uso (components/pre-match/penalty-history.blade.php, no incluido en ninguna
+    // vista, y resources/js/pre-match-client.ts, no importado). Las penalizaciones se crean
+    // ya con is_resolved=true en resolvePreMatch.
 
     // ====================================================================
     // DEBUG ROUTES (Temporal - para diagnóstico de autenticación)
