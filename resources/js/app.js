@@ -234,3 +234,54 @@ if (groupRankingMounts.length > 0) {
         console.error('No se pudo cargar el ranking del grupo:', error);
     });
 }
+
+// Lista de Pre Match del grupo (contrato C9, T62): isla Vue con import() solo donde hay [data-pre-match-list].
+// La lista Blade de dentro ([data-pml-fallback]) se oculta mientras carga, se retira con datos (onReady)
+// y vuelve a mostrarse si la API falla por red o servidor (onFallback); si el chunk no carga, sigue visible.
+const preMatchListMounts = document.querySelectorAll('[data-pre-match-list]');
+
+if (preMatchListMounts.length > 0) {
+    Promise.all([
+        import('vue'),
+        import('./components/PreMatchList.vue')
+    ]).then(([{ createApp }, { default: PreMatchList }]) => {
+        preMatchListMounts.forEach((element) => {
+            const data = element.dataset;
+            const fallback = element.querySelector('[data-pml-fallback]');
+            const target = document.createElement('div');
+            element.prepend(target);
+
+            const parse = (value) => {
+                try {
+                    return value ? JSON.parse(value) : {};
+                } catch (error) {
+                    return {};
+                }
+            };
+
+            createApp(PreMatchList, {
+                endpoint: data.endpoint,
+                loginUrl: data.loginUrl,
+                groupId: Number(data.groupId),
+                groupUrl: data.groupUrl,
+                isDark: data.isDark === 'true',
+                locale: data.locale || document.documentElement.lang || 'es',
+                i18n: parse(data.i18n),
+                howtoI18n: parse(data.howtoI18n),
+                onFallback: (show) => {
+                    if (fallback) {
+                        fallback.hidden = !show;
+                    }
+                },
+                onReady: () => {
+                    if (fallback) {
+                        fallback.remove();
+                    }
+                },
+            }).mount(target);
+        });
+    }).catch((error) => {
+        // Se queda la lista Blade
+        console.error('No se pudo cargar la lista de Pre Match:', error);
+    });
+}
