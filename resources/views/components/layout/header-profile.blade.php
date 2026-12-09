@@ -27,8 +27,10 @@
         </div>
     @elseif(View::hasSection('navigation-title'))
         {{-- Una sola linea con ellipsis: ocupa el hueco entre logo y avatar sin solaparse (T35) --}}
-        <div class="header-title" style="color: {{ $headerTitleColor }};">
-            <span class="header-title__text" title="@yield('navigation-title', 'Offside Club')">@yield('navigation-title', 'Offside Club')</span>
+        {{-- T60: con navigation-title-reveal (selector CSS) el titulo solo se muestra cuando ese elemento sale del viewport --}}
+        @php $revealTarget = View::hasSection('navigation-title-reveal') ? trim(View::yieldContent('navigation-title-reveal')) : null; @endphp
+        <div class="header-title {{ $revealTarget ? 'header-title--reveal' : '' }}" style="color: {{ $headerTitleColor }};" @if($revealTarget) data-reveal-target="{{ $revealTarget }}" @endif>
+            <span class="header-title__text" title="@yield('navigation-title', 'Offside Club')" @if($revealTarget) aria-hidden="true" @endif>@yield('navigation-title', 'Offside Club')</span>
             @if(View::hasSection('navigation-actions'))
                 @yield('navigation-actions')
             @endif
@@ -75,6 +77,28 @@
     </div>
 
     <script>
+        // T60: titulo del header que aparece cuando el elemento observado (p. ej. el hero del grupo) sale de pantalla
+        document.addEventListener('DOMContentLoaded', function() {
+            const title = document.querySelector('.header-title--reveal');
+            if (!title) return;
+            const target = document.querySelector(title.dataset.revealTarget);
+            const text = title.querySelector('.header-title__text');
+            const setVisible = function(visible) {
+                title.classList.toggle('is-visible', visible);
+                if (text) text.setAttribute('aria-hidden', visible ? 'false' : 'true');
+            };
+            if (!target || !('IntersectionObserver' in window)) {
+                setVisible(true);
+                return;
+            }
+            const headerHeight = document.querySelector('.header')?.offsetHeight || 0;
+            new IntersectionObserver(function(entries) {
+                const entry = entries[entries.length - 1];
+                // Solo cuando ha salido por arriba (scroll hacia abajo), no si aun esta por debajo
+                setVisible(!entry.isIntersecting && entry.boundingClientRect.top < headerHeight);
+            }, { rootMargin: '-' + headerHeight + 'px 0px 0px 0px', threshold: 0 }).observe(target);
+        });
+
         // Cerrar dropdown al hacer click fuera / Close dropdown when clicking outside
         document.addEventListener('click', function(e) {
             const header = document.querySelector('.header');

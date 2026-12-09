@@ -100,6 +100,27 @@ body {
     flex-shrink: 0;
 }
 
+/* T60: titulo que entra desde abajo con fade cuando el hero sale de pantalla (estilo Instagram) */
+.header-title--reveal .header-title__text {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 200ms ease-out, transform 200ms ease-out;
+}
+
+.header-title--reveal.is-visible .header-title__text {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .header-title--reveal .header-title__text {
+        transform: none;
+        transition: opacity 120ms linear;
+    }
+}
+
 /* Modales a pantalla completa: por encima de la barra inferior (.bottom-menu, z 1000) y del header (900),
    con margen para safe areas y scroll interno del panel. !important porque los overlays llevan estilos inline. */
 .app-modal {
@@ -1624,6 +1645,11 @@ body {
     font-weight: 600;
     text-align: center;
     font-variant-numeric: tabular-nums;
+}
+
+/* T60: separa el reloj del texto en todos los estados del timer */
+.gq-card__timer > .fa-clock {
+    margin-right: 6px;
 }
 
 .gq-card__feedback {
