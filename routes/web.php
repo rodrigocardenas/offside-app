@@ -76,6 +76,19 @@ Route::get('/auth/mobile/consume', [MobileOAuthController::class, 'consumeLoginT
 Route::post('logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
 
 // ─── Copa del Mundo 2026 — Flujo social (landing pública + voto) ────────────
+// C15: Desafio en vivo (jugador sin instalar: solo nombre) + overlay del stream (clave)
+Route::prefix('live')->name('live.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\LiveController::class, 'index'])->name('index');
+    Route::get('/{code}', [\App\Http\Controllers\LiveController::class, 'show'])->name('show');
+    Route::post('/{code}/join', [\App\Http\Controllers\LiveController::class, 'join'])->middleware('throttle:10,1')->name('join');
+    Route::get('/{code}/overlay', [\App\Http\Controllers\LiveController::class, 'overlay'])->name('overlay');
+    Route::get('/{code}/overlay/state', [\App\Http\Controllers\LiveController::class, 'overlayState'])->name('overlay.state');
+    Route::middleware('auth')->group(function () {
+        Route::get('/{code}/state', [\App\Http\Controllers\LiveController::class, 'state'])->name('state');
+        Route::post('/{code}/questions/{question}/answer', [\App\Http\Controllers\LiveController::class, 'answer'])->middleware('throttle:30,1')->name('answer');
+    });
+});
+
 Route::prefix('wc')->name('wc.')->group(function () {
     Route::get('/', [WorldCupSocialController::class, 'hoy'])->name('hoy');
     Route::get('/{match}', [WorldCupSocialController::class, 'landing'])->name('match');
@@ -184,6 +197,26 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/competitions/{competition}/matches', [AdminCompetitionController::class, 'getMatches'])->name('competitions.matches');
     Route::get('/matches/{match}', [AdminCompetitionController::class, 'getMatch'])->name('matches.show');
     Route::resource('template-questions', TemplateQuestionController::class);
+
+    // C15: Desafio en vivo
+    Route::prefix('live')->name('live.')->controller(\App\Http\Controllers\Admin\LiveSessionController::class)->scopeBindings()->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{session}/edit', 'edit')->name('edit');
+        Route::put('/{session}', 'update')->name('update');
+        Route::delete('/{session}', 'destroy')->name('destroy');
+        Route::post('/{session}/questions', 'storeQuestion')->name('questions.store');
+        Route::put('/{session}/questions/{question}', 'updateQuestion')->name('questions.update');
+        Route::delete('/{session}/questions/{question}', 'destroyQuestion')->name('questions.destroy');
+        Route::post('/{session}/start', 'start')->name('start');
+        Route::post('/{session}/end', 'end')->name('end');
+        Route::post('/{session}/questions/{question}/open', 'open')->name('questions.open');
+        Route::post('/{session}/questions/{question}/close', 'close')->name('questions.close');
+        Route::post('/{session}/questions/{question}/reveal', 'reveal')->name('questions.reveal');
+        Route::get('/{session}/control-state', 'controlState')->name('control-state');
+        Route::get('/{session}/winners', 'winners')->name('winners');
+    });
 
     // C14: gestor de Comunidad
     Route::post('/community/{community}/pin', [\App\Http\Controllers\Admin\CommunityPostController::class, 'pin'])->name('community.pin');
