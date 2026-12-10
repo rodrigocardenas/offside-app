@@ -457,3 +457,47 @@ if (profileViewMounts.length > 0) {
         console.error('No se pudo cargar el perfil:', error);
     });
 }
+
+// Comunidad (contrato C14, T83): isla Vue en [data-community-feed]; el aviso Blade de dentro es el fallback.
+const communityFeedMounts = document.querySelectorAll('[data-community-feed]');
+
+if (communityFeedMounts.length > 0) {
+    Promise.all([
+        import('vue'),
+        import('./components/CommunityFeed.vue')
+    ]).then(([{ createApp }, { default: CommunityFeed }]) => {
+        communityFeedMounts.forEach((element) => {
+            const data = element.dataset;
+            const fallback = element.querySelector('[data-cm-fallback]');
+            const target = document.createElement('div');
+            element.prepend(target);
+
+            let i18n = {};
+            try {
+                i18n = data.i18n ? JSON.parse(data.i18n) : {};
+            } catch (error) {
+                i18n = {};
+            }
+
+            createApp(CommunityFeed, {
+                dataUrl: data.dataUrl,
+                likeUrlTemplate: data.likeUrlTemplate,
+                remindUrlTemplate: data.remindUrlTemplate,
+                loginUrl: data.loginUrl,
+                isDark: data.isDark === 'true',
+                locale: data.locale || document.documentElement.lang || 'es',
+                i18n,
+                onFallback: (show) => setIslandFailed(element, show),
+                onReady: () => {
+                    if (fallback) {
+                        fallback.remove();
+                    }
+                },
+            }).mount(target);
+            markIslandMounted(element);
+        });
+    }).catch((error) => {
+        communityFeedMounts.forEach((element) => setIslandFailed(element, true));
+        console.error('No se pudo cargar la comunidad:', error);
+    });
+}

@@ -139,6 +139,7 @@ Route::middleware(['auth'])->group(function () {
     // Rutas de perfil
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     // C14: Comunidad (muro)
+    Route::view('/community', 'community.index')->name('community.index'); // T83: vista (isla CommunityFeed)
     Route::get('/community/data', [\App\Http\Controllers\CommunityController::class, 'data'])->name('community.data');
     Route::post('/community/posts/{post}/like', [\App\Http\Controllers\CommunityController::class, 'like'])->middleware('throttle:60,1')->name('community.like');
     Route::post('/community/posts/{post}/remind', [\App\Http\Controllers\CommunityController::class, 'remind'])->middleware('throttle:30,1')->name('community.remind');

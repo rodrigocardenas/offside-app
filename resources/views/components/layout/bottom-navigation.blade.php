@@ -13,10 +13,10 @@
         <div class="menu-icon"><i class="fas fa-globe"></i></div>
         <div class="menu-label">Comunidades</div>
     </a> --}}
-    {{-- Tienda: oculta en iOS (App Store 2.1 / 5.2; ver partials/platform-detect) --}}
-    <a href="{{ route('market.index') }}" data-hide-on-ios class="menu-item {{ $activeItem === 'mercados' ? 'active' : '' }}" data-item="mercados" title="{{ __('views.market.title') }}">
-        <div class="menu-icon"><i class="fas fa-store"></i></div>
-        <div class="menu-label">{{ __('views.market.title') }}</div>
+    {{-- C14 / T83: "Tienda" pasa a "Comunidad" (visible tambien en iOS). La ruta market sigue existiendo, solo deja de enlazarse. --}}
+    <a href="{{ route('community.index') }}" class="menu-item {{ $activeItem === 'comunidad' ? 'active' : '' }}" data-item="comunidad" title="{{ __('views.community.nav') }}" @if($activeItem === 'comunidad') aria-current="page" @endif>
+        <div class="menu-icon"><i class="fas fa-people-group"></i></div>
+        <div class="menu-label">{{ __('views.community.nav') }}</div>
     </a>
     <button type="button" onclick="openFeedbackModal(event);" class="menu-item" data-item="feedback" title="{{ __('views.rankings.your_opinion') }}">
         <div class="menu-icon"><i class="fas fa-comment"></i></div>
