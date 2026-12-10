@@ -12,7 +12,10 @@ export default defineConfig(({ mode }) => {
             laravel({
                 input: [
                     'resources/css/app.css',
-                    'resources/js/app.js'
+                    'resources/js/app.js',
+                    // T86: entrada ligera del Desafio en vivo (sin app.js)
+                    'resources/css/live.css',
+                    'resources/js/live.js'
                 ],
                 refresh: true,
             }),
@@ -32,7 +35,9 @@ export default defineConfig(({ mode }) => {
             rollupOptions: {
                 input: {
                     app: 'resources/js/app.js',
-                    css: 'resources/css/app.css'
+                    css: 'resources/css/app.css',
+                    live: 'resources/js/live.js',
+                    'live-css': 'resources/css/live.css'
                 },
                 output: {
                     // Vendor estable en su propio chunk (mejor cache entre despliegues). Vue NO entra:

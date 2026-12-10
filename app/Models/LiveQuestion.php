@@ -18,12 +18,13 @@ class LiveQuestion extends Model
 
     protected $dateFormat = 'Y-m-d H:i:s.v';
 
-    protected $attributes = ['status' => 'pending', 'duration_s' => 20, 'position' => 1];
+    protected $attributes = ['status' => 'pending', 'duration_s' => 20, 'position' => 1, 'auto_reveal' => false];
 
-    protected $fillable = ['live_session_id', 'position', 'text', 'options', 'correct_key', 'status', 'duration_s', 'opened_at', 'closes_at'];
+    protected $fillable = ['live_session_id', 'position', 'text', 'options', 'correct_key', 'auto_reveal', 'status', 'duration_s', 'opened_at', 'closes_at'];
 
     protected $casts = [
         'options' => 'array',
+        'auto_reveal' => 'boolean',
         'opened_at' => 'datetime',
         'closes_at' => 'datetime',
         'duration_s' => 'integer',
@@ -64,6 +65,14 @@ class LiveQuestion extends Model
     {
         return $this->status === 'open' && $this->closes_at
             && now()->lte($this->closes_at->copy()->addSeconds(self::GRACE_SECONDS));
+    }
+
+    /** C15 Enmienda 1: abierta o cerrada, con correct_key + auto_reveal, y ya paso closes_at + gracia. */
+    public function isDueForAutoReveal(): bool
+    {
+        return $this->auto_reveal && $this->hasOption($this->correct_key)
+            && in_array($this->status, ['open', 'closed'], true)
+            && $this->closes_at && now()->gt($this->closes_at->copy()->addSeconds(self::GRACE_SECONDS));
     }
 
     /** @param  array<int,string>  $labels */

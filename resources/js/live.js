@@ -1,0 +1,96 @@
+/*
+ * Entrada ligera del Desafio en vivo (C15, T86): /live/{code}, /live/{code}/overlay y "no hay directo".
+ * No carga app.js (Firebase, Alpine, Capacitor...): quien llega desde TikTok solo baja esto.
+ */
+
+function parseI18n(element) {
+    try {
+        return element.dataset.i18n ? JSON.parse(element.dataset.i18n) : {};
+    } catch (error) {
+        return {};
+    }
+}
+
+function failIsland(element) {
+    element.classList.add('is-failed');
+}
+
+// Formulario de nombre (invitado): zona horaria, un solo envio y "Elegir otro nombre"
+const joinForm = document.querySelector('[data-live-join]');
+if (joinForm) {
+    const timezone = joinForm.querySelector('input[name="timezone"]');
+    try {
+        if (timezone) {
+            timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        }
+    } catch (error) {
+        /* sin zona horaria: el backend usa la de por defecto */
+    }
+    joinForm.addEventListener('submit', (event) => {
+        const button = joinForm.querySelector('button[type="submit"]');
+        if (joinForm.dataset.sending === '1') {
+            event.preventDefault();
+            return;
+        }
+        joinForm.dataset.sending = '1';
+        if (button) {
+            button.setAttribute('aria-disabled', 'true');
+            button.textContent = button.dataset.loadingText || button.textContent;
+        }
+    });
+    document.querySelectorAll('[data-live-choose-name]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const input = joinForm.querySelector('input[name="name"]');
+            if (input) {
+                input.focus();
+                input.select();
+            }
+        });
+    });
+}
+
+const gameMounts = document.querySelectorAll('[data-live-game]');
+if (gameMounts.length > 0) {
+    Promise.all([import('vue'), import('./components/LiveGame.vue')])
+        .then(([{ createApp }, { default: LiveGame }]) => {
+            gameMounts.forEach((element) => {
+                const data = element.dataset;
+                const target = document.createElement('div');
+                element.prepend(target);
+                createApp(LiveGame, {
+                    stateUrl: data.stateUrl,
+                    answerUrlTemplate: data.answerUrlTemplate,
+                    startsAt: data.startsAt || null,
+                    locale: data.locale || document.documentElement.lang || 'es',
+                    i18n: parseI18n(element),
+                    onReady: () => element.classList.add('is-ready'),
+                }).mount(target);
+                element.classList.add('is-mounted');
+            });
+        })
+        .catch((error) => {
+            gameMounts.forEach(failIsland);
+            console.error('No se pudo cargar el juego:', error);
+        });
+}
+
+const overlayMounts = document.querySelectorAll('[data-live-overlay]');
+if (overlayMounts.length > 0) {
+    Promise.all([import('vue'), import('./components/LiveOverlay.vue')])
+        .then(([{ createApp }, { default: LiveOverlay }]) => {
+            overlayMounts.forEach((element) => {
+                const data = element.dataset;
+                createApp(LiveOverlay, {
+                    stateUrl: data.stateUrl,
+                    joinUrl: data.joinUrl,
+                    background: data.background === 'green' ? 'green' : 'transparent',
+                    locale: data.locale || 'es',
+                    i18n: parseI18n(element),
+                }).mount(element);
+            });
+        })
+        .catch((error) => {
+            overlayMounts.forEach(failIsland);
+            console.error('No se pudo cargar el overlay:', error);
+        });
+}

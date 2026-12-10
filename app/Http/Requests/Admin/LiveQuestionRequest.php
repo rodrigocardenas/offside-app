@@ -25,6 +25,11 @@ class LiveQuestionRequest extends FormRequest
             ));
             $this->merge(['options' => $options]);
         }
+
+        if ($this->has('correct_key')) {
+            $key = $this->input('correct_key');
+            $this->merge(['correct_key' => is_string($key) && trim($key) !== '' ? strtolower(trim($key)) : null]);
+        }
     }
 
     public function rules(): array
@@ -35,6 +40,14 @@ class LiveQuestionRequest extends FormRequest
             'options.*' => ['required', 'string', 'max:60'],
             'duration_s' => ['nullable', 'integer', 'min:5', 'max:120'],
             'position' => ['nullable', 'integer', 'min:1', 'max:999'],
+            // C15 Enmienda 1: respuesta fijada al preparar (trivia) y revelado automatico.
+            'correct_key' => ['nullable', 'string', 'in:a,b,c,d', function (string $attribute, $value, \Closure $fail) {
+                $count = is_array($this->input('options')) ? count($this->input('options')) : 0;
+                if ($value !== null && array_search($value, ['a', 'b', 'c', 'd'], true) >= $count) {
+                    $fail(__('controllers.live.invalid_option'));
+                }
+            }],
+            'auto_reveal' => ['nullable', 'boolean'],
         ];
     }
 }

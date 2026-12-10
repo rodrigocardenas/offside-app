@@ -101,6 +101,7 @@ class LiveGameService
             'text' => $q->text,
             'options' => $q->options,
             'correct_key' => $q->correct_key,
+            'auto_reveal' => $q->auto_reveal,
             'status' => $q->effectiveStatus(),
             'duration_s' => $q->duration_s,
             'opened_at' => $q->opened_at?->toIso8601ZuluString('millisecond'),
@@ -156,7 +157,7 @@ class LiveGameService
     {
         DB::transaction(function () use ($session) {
             LiveQuestion::where('live_session_id', $session->id)->where('status', 'open')
-                ->update(['status' => 'closed', 'closes_at' => DB::raw('LEAST(closes_at, NOW(3))')]);
+                ->update(['status' => 'closed', 'closes_at' => DB::raw('LEAST(closes_at, '.DB::getPdo()->quote($this->nowMs()).')')]);
             $session->update(['status' => 'ended', 'ended_at' => now()]);
         });
         $this->forget($session);
@@ -174,7 +175,7 @@ class LiveGameService
 
         DB::transaction(function () use ($session, $question) {
             LiveQuestion::where('live_session_id', $session->id)->where('status', 'open')->where('id', '!=', $question->id)
-                ->update(['status' => 'closed', 'closes_at' => DB::raw('LEAST(closes_at, NOW(3))')]);
+                ->update(['status' => 'closed', 'closes_at' => DB::raw('LEAST(closes_at, '.DB::getPdo()->quote($this->nowMs()).')')]);
 
             $now = now();
             $question->update([
@@ -217,20 +218,7 @@ class LiveGameService
         }
 
         DB::transaction(function () use ($question, $correctKey) {
-            $locked = LiveQuestion::whereKey($question->id)->lockForUpdate()->first();
-            $windowMs = max(1, $locked->duration_s * 1000);
-
-            DB::table('live_answers')->where('live_question_id', $locked->id)->update([
-                'is_correct' => DB::raw('CASE WHEN option_key = '.DB::getPdo()->quote($correctKey).' THEN 1 ELSE 0 END'),
-                'points' => DB::raw('CASE WHEN option_key = '.DB::getPdo()->quote($correctKey)
-                    .' THEN '.self::BASE_POINTS.' + GREATEST(0, ROUND('.self::SPEED_BONUS.' * (1 - response_ms / '.$windowMs.'))) ELSE 0 END'),
-            ]);
-
-            $locked->update([
-                'status' => 'revealed',
-                'correct_key' => $correctKey,
-                'closes_at' => $locked->closes_at && $locked->closes_at->lt(now()) ? $locked->closes_at : now(),
-            ]);
+            $this->applyReveal(LiveQuestion::whereKey($question->id)->lockForUpdate()->first(), $correctKey);
         });
         $question->refresh();
         $this->forget($session);
@@ -238,7 +226,66 @@ class LiveGameService
         return null;
     }
 
-    /** Top 20 para entregar premios (solo admin). */
+    /**
+     * C15 Enmienda 1: lanza la siguiente pregunta pendiente por position.
+     *
+     * @return array{question: ?LiveQuestion, error: ?string}
+     */
+    public function next(LiveSession $session): array
+    {
+        if (! $session->isLive()) {
+            return ['question' => null, 'error' => 'session_not_live'];
+        }
+
+        $question = LiveQuestion::where('live_session_id', $session->id)->where('status', 'pending')
+            ->orderBy('position')->orderBy('id')->first();
+
+        if (! $question) {
+            return ['question' => null, 'error' => 'no_pending'];
+        }
+
+        return ['question' => $question, 'error' => $this->open($session, $question)];
+    }
+
+    /**
+     * C15 Enmienda 1: revela sola cada pregunta de la sesion con correct_key + auto_reveal cuyo
+     * closes_at + gracia ya paso. Lazy (se llama al reconstruir el estado comun, como mucho 1 vez
+     * por segundo) y atomico: la fila se bloquea (FOR UPDATE) y se vuelve a comprobar dentro de la
+     * transaccion, asi que aunque lleguen cientos de peticiones solo una puntua; las demas ven
+     * "revealed" y no hacen nada.
+     *
+     * @return int preguntas reveladas por esta llamada
+     */
+    public function autoRevealDue(LiveSession $session): int
+    {
+        $candidates = LiveQuestion::where('live_session_id', $session->id)
+            ->whereIn('status', ['open', 'closed'])
+            ->where('auto_reveal', true)
+            ->whereNotNull('correct_key')
+            ->where('closes_at', '<', now()->subSeconds(LiveQuestion::GRACE_SECONDS)->format('Y-m-d H:i:s.v'))
+            ->pluck('id');
+
+        $revealed = 0;
+        foreach ($candidates as $id) {
+            $revealed += DB::transaction(function () use ($id) {
+                $locked = LiveQuestion::whereKey($id)->lockForUpdate()->first();
+                if (! $locked || ! $locked->isDueForAutoReveal()) {
+                    return 0;
+                }
+                $this->applyReveal($locked, $locked->correct_key);
+
+                return 1;
+            });
+        }
+
+        if ($revealed > 0) {
+            $this->forget($session);
+        }
+
+        return $revealed;
+    }
+
+    /** Top 20 de la sesion (solo admin). */
     public function winners(LiveSession $session): array
     {
         $ranking = array_slice($this->ranking($session), 0, self::WINNERS_SIZE);
@@ -275,6 +322,7 @@ class LiveGameService
     {
         return Cache::remember($this->cacheKey($session), self::COMMON_TTL_SECONDS, function () use ($session) {
             $session = $session->fresh() ?? $session;
+            $this->autoRevealDue($session); // C15 Enmienda 1 (antes de leer pregunta y ranking)
             $ranking = $this->ranking($session);
 
             return [
@@ -284,6 +332,25 @@ class LiveGameService
                 'positions' => array_flip(array_column($ranking, 'user_id')),
             ];
         });
+    }
+
+    /** Puntua y marca revelada una pregunta ya bloqueada (FOR UPDATE) dentro de una transaccion. */
+    private function applyReveal(LiveQuestion $locked, string $correctKey): void
+    {
+        $windowMs = max(1, $locked->duration_s * 1000);
+        $quoted = DB::getPdo()->quote($correctKey);
+
+        DB::table('live_answers')->where('live_question_id', $locked->id)->update([
+            'is_correct' => DB::raw("CASE WHEN option_key = {$quoted} THEN 1 ELSE 0 END"),
+            'points' => DB::raw("CASE WHEN option_key = {$quoted} THEN ".self::BASE_POINTS
+                .' + GREATEST(0, ROUND('.self::SPEED_BONUS." * (1 - response_ms / {$windowMs}))) ELSE 0 END"),
+        ]);
+
+        $locked->update([
+            'status' => 'revealed',
+            'correct_key' => $correctKey,
+            'closes_at' => $locked->closes_at && $locked->closes_at->lt(now()) ? $locked->closes_at : now(),
+        ]);
     }
 
     private function currentQuestion(LiveSession $session): ?array
@@ -372,6 +439,15 @@ class LiveGameService
         unset($question['counts']);
 
         return $question;
+    }
+
+    /**
+     * Hora de la app (UTC) con milisegundos para SQL. No se usa NOW(3) de MySQL: su zona horaria
+     * de sesion puede no ser la de la app, y los bindings de fecha por defecto truncan los ms.
+     */
+    private function nowMs(): string
+    {
+        return now()->format('Y-m-d H:i:s.v');
     }
 
     private function cacheKey(LiveSession $session): string

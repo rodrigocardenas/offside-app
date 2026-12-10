@@ -59,6 +59,7 @@ return [
         'not_open' => 'La pregunta no está abierta.',
         'not_opened' => 'La pregunta aún no se ha abierto.',
         'session_ended' => 'La sesión ya terminó.',
+        'no_pending' => 'No quedan preguntas pendientes.',
         'not_draft' => 'Solo se pueden borrar sesiones en borrador.',
     ],
 ];

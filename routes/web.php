@@ -80,7 +80,7 @@ Route::post('logout', [LoginController::class, 'logout'])->name('logout')->middl
 Route::prefix('live')->name('live.')->group(function () {
     Route::get('/', [\App\Http\Controllers\LiveController::class, 'index'])->name('index');
     Route::get('/{code}', [\App\Http\Controllers\LiveController::class, 'show'])->name('show');
-    Route::post('/{code}/join', [\App\Http\Controllers\LiveController::class, 'join'])->middleware('throttle:10,1')->name('join');
+    Route::post('/{code}/join', [\App\Http\Controllers\LiveController::class, 'join'])->middleware('throttle:30,1')->name('join');
     Route::get('/{code}/overlay', [\App\Http\Controllers\LiveController::class, 'overlay'])->name('overlay');
     Route::get('/{code}/overlay/state', [\App\Http\Controllers\LiveController::class, 'overlayState'])->name('overlay.state');
     Route::middleware('auth')->group(function () {
@@ -211,6 +211,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::delete('/{session}/questions/{question}', 'destroyQuestion')->name('questions.destroy');
         Route::post('/{session}/start', 'start')->name('start');
         Route::post('/{session}/end', 'end')->name('end');
+        Route::post('/{session}/next', 'next')->name('next'); // C15 Enmienda 1
         Route::post('/{session}/questions/{question}/open', 'open')->name('questions.open');
         Route::post('/{session}/questions/{question}/close', 'close')->name('questions.close');
         Route::post('/{session}/questions/{question}/reveal', 'reveal')->name('questions.reveal');

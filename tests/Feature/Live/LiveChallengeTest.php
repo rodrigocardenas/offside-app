@@ -25,6 +25,7 @@ class LiveChallengeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutVite(); // las vistas no dependen de que los assets esten compilados
         $this->session = LiveSession::create(['title' => 'Directo domingo', 'status' => 'live', 'started_at' => now()->subMinutes(10)]);
     }
 
@@ -120,7 +121,7 @@ class LiveChallengeTest extends TestCase
         $this->post(route('live.join', $this->session->code), ['name' => ''])->assertSessionHasErrors('name');
         $this->post(route('live.join', $this->session->code), ['name' => str_repeat('a', 31)])->assertSessionHasErrors('name');
 
-        foreach (range(3, 10) as $i) {
+        foreach (range(3, 30) as $i) { // C15 Enmienda 1: 30 por minuto
             $this->post(route('live.join', $this->session->code), ['name' => '']);
         }
         $this->post(route('live.join', $this->session->code), ['name' => 'Otro'])->assertStatus(429);

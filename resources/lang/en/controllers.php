@@ -56,6 +56,7 @@ return [
         'not_open' => 'The question is not open.',
         'not_opened' => 'The question has not been opened yet.',
         'session_ended' => 'The session has already ended.',
+        'no_pending' => 'There are no pending questions left.',
         'not_draft' => 'Only draft sessions can be deleted.',
     ],
 ];

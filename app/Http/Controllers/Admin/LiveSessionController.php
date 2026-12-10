@@ -91,15 +91,19 @@ class LiveSessionController extends Controller
     public function storeQuestion(LiveQuestionRequest $request, LiveSession $session): RedirectResponse|JsonResponse
     {
         $data = $request->validated();
+        $correctKey = $data['correct_key'] ?? null;
         $question = $session->questions()->create([
             'text' => $data['text'],
             'options' => LiveQuestion::optionsFromLabels($data['options']),
             'duration_s' => $data['duration_s'] ?? 20,
             'position' => $data['position'] ?? ((int) $session->questions()->max('position') + 1),
+            'correct_key' => $correctKey,
+            // C15 Enmienda 1: por defecto se revela sola si tiene respuesta fijada.
+            'auto_reveal' => $correctKey !== null && ($data['auto_reveal'] ?? true),
         ]);
 
         return $request->wantsJson()
-            ? response()->json(['question' => $question->only(['id', 'position', 'text', 'options', 'duration_s', 'status'])], 201)
+            ? response()->json(['question' => $question->only(['id', 'position', 'text', 'options', 'correct_key', 'auto_reveal', 'duration_s', 'status'])], 201)
             : redirect()->route('admin.live.edit', $session)->with('status', 'live-question-created');
     }
 
@@ -110,15 +114,22 @@ class LiveSessionController extends Controller
         }
 
         $data = $request->validated();
+        $correctKey = array_key_exists('correct_key', $data) ? $data['correct_key'] : $question->correct_key;
+        // Si cambian las opciones, una respuesta fijada que ya no existe se descarta.
+        if ($correctKey !== null && array_search($correctKey, LiveQuestion::KEYS, true) >= count($data['options'])) {
+            $correctKey = null;
+        }
         $question->update([
             'text' => $data['text'],
             'options' => LiveQuestion::optionsFromLabels($data['options']),
             'duration_s' => $data['duration_s'] ?? $question->duration_s,
             'position' => $data['position'] ?? $question->position,
+            'correct_key' => $correctKey,
+            'auto_reveal' => $correctKey !== null && ($data['auto_reveal'] ?? (array_key_exists('correct_key', $data) ? true : $question->auto_reveal)),
         ]);
 
         return $request->wantsJson()
-            ? response()->json(['question' => $question->only(['id', 'position', 'text', 'options', 'duration_s', 'status'])])
+            ? response()->json(['question' => $question->only(['id', 'position', 'text', 'options', 'correct_key', 'auto_reveal', 'duration_s', 'status'])])
             : redirect()->route('admin.live.edit', $session)->with('status', 'live-question-updated');
     }
 
@@ -159,6 +170,14 @@ class LiveSessionController extends Controller
         $error = $this->game->open($session, $question);
 
         return $error ? $this->error($error) : response()->json($this->game->controlState($session->fresh()));
+    }
+
+    /** C15 Enmienda 1: lanza la siguiente pregunta pendiente por position. */
+    public function next(LiveSession $session): JsonResponse
+    {
+        $result = $this->game->next($session);
+
+        return $result['error'] ? $this->error($result['error']) : response()->json($this->game->controlState($session->fresh()));
     }
 
     public function close(LiveSession $session, LiveQuestion $question): JsonResponse

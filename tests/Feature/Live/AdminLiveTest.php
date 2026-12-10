@@ -21,6 +21,7 @@ class AdminLiveTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutVite(); // las vistas no dependen de que los assets esten compilados
         $this->admin = User::factory()->create(['is_admin' => true]);
     }
 
@@ -165,7 +166,7 @@ class AdminLiveTest extends TestCase
 
         $session = LiveSession::firstOrFail();
         $this->assertSame('draft', $session->status);
-        $this->assertSame(5, $session->questions()->count());
+        $this->assertSame(12, $session->questions()->count()); // C15 Enmienda 1: preguntas del 13 dic
         $this->assertTrue($session->questions()->get()->every(fn ($q) => count($q->options) >= 2 && count($q->options) <= 4));
     }
 }
