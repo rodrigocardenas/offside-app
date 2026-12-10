@@ -40,4 +40,23 @@ return [
     'profile' => [
         'updated_successfully' => 'Profile updated successfully',
     ],
+    'community' => [
+        'not_live' => 'You can only set a reminder for a live stream that has not started yet.',
+        'live_push_title' => 'The live stream is starting!',
+        'live_push_body' => '":title" starts in a few minutes.',
+        'invalid_embed_url' => 'The link must be a YouTube, TikTok or Instagram video (https).',
+        'embed_required' => 'A clip needs a video link.',
+    ],
+    'live' => [
+        'closed' => 'This question is already closed.',
+        'already_answered' => 'You have already answered this question.',
+        'invalid_option' => 'Invalid option.',
+        'session_not_live' => 'The session is not live.',
+        'not_pending' => 'Only pending questions can be opened, edited or deleted.',
+        'not_open' => 'The question is not open.',
+        'not_opened' => 'The question has not been opened yet.',
+        'session_ended' => 'The session has already ended.',
+        'no_pending' => 'There are no pending questions left.',
+        'not_draft' => 'Only draft sessions can be deleted.',
+    ],
 ];

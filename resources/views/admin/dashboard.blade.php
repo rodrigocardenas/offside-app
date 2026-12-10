@@ -12,7 +12,19 @@
                     Gestiona preguntas, plantillas de preguntas y equipos desde este panel centralizado.
                 </p>
             </div>
-            <div>
+            <div class="flex flex-wrap gap-3">
+                {{-- T84: gestor de Comunidad (C14) --}}
+                <a href="{{ route('admin.community.index') }}"
+                   class="inline-flex items-center gap-2 rounded-lg bg-teal-500/90 px-4 py-2 font-semibold text-white hover:bg-teal-400 transition-colors">
+                    <i class="fas fa-people-group"></i>
+                    Comunidad
+                </a>
+                {{-- T87: Desafio en vivo (C15) --}}
+                <a href="{{ route('admin.live.index') }}"
+                   class="inline-flex items-center gap-2 rounded-lg bg-rose-500/90 px-4 py-2 font-semibold text-white hover:bg-rose-400 transition-colors">
+                    <i class="fas fa-tower-broadcast"></i>
+                    Directos
+                </a>
                 <a href="{{ route('admin.app-health-dashboard') }}"
                    class="inline-flex items-center gap-2 rounded-lg bg-emerald-500/90 px-4 py-2 font-semibold text-white hover:bg-emerald-400 transition-colors">
                     <i class="fas fa-heartbeat"></i>

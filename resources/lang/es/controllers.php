@@ -43,4 +43,23 @@ return [
     'profile' => [
         'updated_successfully' => 'Perfil actualizado correctamente',
     ],
+    'community' => [
+        'not_live' => 'Solo puedes activar el recordatorio de un directo que aún no ha empezado.',
+        'live_push_title' => '¡Empieza el directo!',
+        'live_push_body' => '":title" empieza en unos minutos.',
+        'invalid_embed_url' => 'El enlace debe ser un vídeo de YouTube, TikTok o Instagram (https).',
+        'embed_required' => 'Un clip necesita un enlace de vídeo.',
+    ],
+    'live' => [
+        'closed' => 'La pregunta ya está cerrada.',
+        'already_answered' => 'Ya has respondido a esta pregunta.',
+        'invalid_option' => 'Opción no válida.',
+        'session_not_live' => 'La sesión no está en directo.',
+        'not_pending' => 'Solo se pueden abrir, editar o borrar preguntas pendientes.',
+        'not_open' => 'La pregunta no está abierta.',
+        'not_opened' => 'La pregunta aún no se ha abierto.',
+        'session_ended' => 'La sesión ya terminó.',
+        'no_pending' => 'No quedan preguntas pendientes.',
+        'not_draft' => 'Solo se pueden borrar sesiones en borrador.',
+    ],
 ];
