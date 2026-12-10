@@ -36,7 +36,7 @@
                                 <strong>{{ $s->title }}</strong>
                                 <span>
                                     {{ $s->code }} · {{ $s->questions_count }} {{ $s->questions_count === 1 ? 'pregunta' : 'preguntas' }}
-                                    @if ($s->starts_at) · {{ $s->starts_at->timezone(config('app.timezone'))->locale('es')->isoFormat('ddd D MMM, HH:mm') }} @endif
+                                    @if ($s->starts_at) · {{ $s->starts_at->timezone(auth()->user()?->timezone ?: 'Europe/Madrid')->locale('es')->isoFormat('ddd D MMM, HH:mm') }} @endif
                                 </span>
                             </div>
                             <span class="lc-status lc-status--{{ $s->status }}">{{ $statusLabels[$s->status] ?? $s->status }}</span>

@@ -25,7 +25,8 @@
             </label>
             <label class="lc-field">
                 <span>Empieza (hora local, opcional)</span>
-                <input type="datetime-local" name="starts_at" value="{{ old('starts_at') }}" @error('starts_at') aria-invalid="true" @enderror>
+                <input type="datetime-local" data-local-datetime="starts_at" @error('starts_at') aria-invalid="true" @enderror>
+                <input type="hidden" name="starts_at" value="{{ old('starts_at') }}">
                 <small>Si la pones, /live llevará a los espectadores a este directo antes de que empiece.</small>
                 @error('starts_at')<small class="lc-err">{{ $message }}</small>@enderror
             </label>

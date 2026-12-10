@@ -11,6 +11,31 @@ function parseI18n(element) {
     }
 }
 
+// datetime-local -> ISO con zona: el servidor esta en UTC y el admin escribe su hora local.
+// El input visible no lleva name; un hidden con el mismo nombre envia el ISO (T84).
+function syncLocalDatetimes(root = document) {
+    const pad = (n) => String(n).padStart(2, '0');
+    root.querySelectorAll('input[data-local-datetime]').forEach((visible) => {
+        const hidden = visible.form?.querySelector(`input[type="hidden"][name="${visible.dataset.localDatetime}"]`);
+        if (!hidden) {
+            return;
+        }
+        const initial = hidden.value ? new Date(hidden.value) : null;
+        if (initial && !Number.isNaN(initial.getTime())) {
+            visible.value = `${initial.getFullYear()}-${pad(initial.getMonth() + 1)}-${pad(initial.getDate())}T${pad(initial.getHours())}:${pad(initial.getMinutes())}`;
+        }
+        const sync = () => {
+            const date = visible.value ? new Date(visible.value) : null;
+            hidden.value = date && !Number.isNaN(date.getTime()) ? date.toISOString() : '';
+            hidden.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        visible.addEventListener('input', sync);
+        visible.addEventListener('change', sync);
+    });
+}
+
+syncLocalDatetimes();
+
 function failIsland(element) {
     element.classList.add('is-failed');
 }
