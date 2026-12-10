@@ -485,6 +485,7 @@ if (communityFeedMounts.length > 0) {
                 remindUrlTemplate: data.remindUrlTemplate,
                 loginUrl: data.loginUrl,
                 isDark: data.isDark === 'true',
+                coverUrl: data.coverUrl || undefined,
                 locale: data.locale || document.documentElement.lang || 'es',
                 i18n,
                 onFallback: (show) => setIslandFailed(element, show),

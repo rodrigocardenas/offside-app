@@ -5910,20 +5910,43 @@ html.js-islands [data-group-chat]:not([data-island-mounted]):not([data-island-fa
 }
 
 .cm__head {
-    padding: 4px 4px 0;
+    display: grid;
+    align-content: end;
+    gap: 4px;
+    min-height: 150px;
+    padding: 16px;
+    color: #fff;
+    /* T92: sin portada (o si no carga), degradado de marca */
+    background: linear-gradient(135deg, #0f3d3a 0%, #134743 55%, #00a884 140%);
+    border-radius: 16px;
+    box-shadow: 0 2px 6px rgb(0 59 47 / 12%);
+}
+
+/* Portada (group_background_3): enfocada en el balon y los jugadores; degradado oscuro abajo para el texto (AA) */
+.cm__head--image {
+    background-color: #031c17;
+    background-image:
+        linear-gradient(180deg, rgb(3 28 23 / 15%) 0%, rgb(3 28 23 / 55%) 45%, rgb(3 28 23 / 88%) 100%),
+        var(--pml-hero-image);
+    background-position: center, 60% 68%;
+    background-size: cover, cover;
+    background-repeat: no-repeat;
 }
 
 .cm__title {
     margin: 0;
-    color: var(--cm-text);
-    font-size: 20px;
+    color: #fff;
+    font-size: 22px;
     font-weight: 700;
+    line-height: 1.15;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
 }
 
 .cm__subtitle {
-    margin: 2px 0 0;
-    color: var(--cm-muted);
-    font-size: 13px;
+    margin: 0;
+    color: rgb(255 255 255 / 88%);
+    font-size: 13.5px;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
 }
 
 .cm__list {

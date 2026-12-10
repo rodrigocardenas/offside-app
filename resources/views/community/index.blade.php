@@ -19,6 +19,7 @@
             data-remind-url-template="{{ str_replace('999999999', '{id}', route('community.remind', ['post' => 999999999])) }}"
             data-login-url="{{ route('login') }}"
             data-is-dark="{{ $isDark ? 'true' : 'false' }}"
+            data-cover-url="{{ asset('images/group_background_3.webp') }}"
             data-locale="{{ app()->getLocale() }}"
             data-i18n='@json(__('views.community'))'
         >

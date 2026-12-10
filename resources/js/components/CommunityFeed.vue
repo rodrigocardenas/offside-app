@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { usePreMatchCover } from './usePreMatchCover';
 
 /*
  * Comunidad (contrato C14, T83): muro con una publicacion fijada ("Proximo directo") y el feed.
@@ -32,11 +33,15 @@ const props = defineProps<{
     remindUrlTemplate: string;
     loginUrl: string;
     isDark: boolean;
+    coverUrl?: string;
     locale: string;
     i18n: Record<string, string>;
     onReady?: () => void;
     onFallback?: (show: boolean) => void;
 }>();
+
+// T92: portada de la cabecera (se precarga; si falla queda el degradado de marca)
+const { coverReady, coverStyle } = usePreMatchCover(() => props.coverUrl);
 
 const t = new Proxy(props.i18n, {
     get: (target, key: string) => target[key] ?? key,
@@ -428,8 +433,8 @@ declare global {
     <section class="cm" :class="{ 'cm--dark': isDark }" :aria-busy="status === 'loading' ? 'true' : 'false'" :aria-label="t.title">
         <p class="gr__sr" aria-live="polite">{{ announcement }}</p>
 
-        <header class="cm__head">
-            <h1 class="cm__title">{{ t.title }}</h1>
+        <header class="cm__head" :class="{ 'cm__head--image': coverReady }" :style="coverStyle">
+            <h1 class="cm__title">{{ t.heading }}</h1>
             <p class="cm__subtitle">{{ t.subtitle }}</p>
         </header>
 

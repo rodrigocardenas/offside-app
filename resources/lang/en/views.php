@@ -653,6 +653,7 @@ return [
     // T83 (C14): Comunidad (CommunityFeed.vue) y su entrada en la barra inferior
     'community' => [
         'nav' => 'Community',
+        'heading' => 'Offsiders Community', // T92: h1 de la vista (header y barra siguen con title/nav)
         'title' => 'Community',
         'subtitle' => 'Lives, clips and the best of the community.',
         'pinned' => 'Pinned',
