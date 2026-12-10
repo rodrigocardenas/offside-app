@@ -40,4 +40,11 @@ return [
     'profile' => [
         'updated_successfully' => 'Profile updated successfully',
     ],
+    'community' => [
+        'not_live' => 'You can only set a reminder for a live stream that has not started yet.',
+        'live_push_title' => 'The live stream is starting!',
+        'live_push_body' => '":title" starts in a few minutes.',
+        'invalid_embed_url' => 'The link must be a YouTube, TikTok or Instagram video (https).',
+        'embed_required' => 'A clip needs a video link.',
+    ],
 ];

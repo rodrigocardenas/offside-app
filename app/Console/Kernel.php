@@ -78,6 +78,13 @@ class Kernel extends ConsoleKernel
         // 3️⃣.5️⃣ Cada hora (:30): Actualizar caché de total_points en grupos
         // Calcula la suma de puntos de todos los usuarios en cada grupo
         // Phase 1: Group Summary feature
+        // C14: cada minuto, push a quien pidio recordatorio de un directo de Comunidad que empieza en <= 5 min
+        $schedule->job(new \App\Jobs\SendCommunityLiveRemindersJob)
+            ->everyMinute()
+            ->name('community-live-reminders')
+            ->onOneServer()
+            ->withoutOverlapping(5);
+
         $schedule->job(new UpdateGroupTotalPointsJob())
             ->hourly()
             ->name('update-group-total-points')

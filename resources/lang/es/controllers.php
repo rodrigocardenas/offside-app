@@ -43,4 +43,11 @@ return [
     'profile' => [
         'updated_successfully' => 'Perfil actualizado correctamente',
     ],
+    'community' => [
+        'not_live' => 'Solo puedes activar el recordatorio de un directo que aún no ha empezado.',
+        'live_push_title' => '¡Empieza el directo!',
+        'live_push_body' => '":title" empieza en unos minutos.',
+        'invalid_embed_url' => 'El enlace debe ser un vídeo de YouTube, TikTok o Instagram (https).',
+        'embed_required' => 'Un clip necesita un enlace de vídeo.',
+    ],
 ];

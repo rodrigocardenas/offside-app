@@ -138,6 +138,10 @@ Route::middleware(['auth'])->group(function () {
 
     // Rutas de perfil
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    // C14: Comunidad (muro)
+    Route::get('/community/data', [\App\Http\Controllers\CommunityController::class, 'data'])->name('community.data');
+    Route::post('/community/posts/{post}/like', [\App\Http\Controllers\CommunityController::class, 'like'])->middleware('throttle:60,1')->name('community.like');
+    Route::post('/community/posts/{post}/remind', [\App\Http\Controllers\CommunityController::class, 'remind'])->middleware('throttle:30,1')->name('community.remind');
     Route::get('/profile/data', [ProfileController::class, 'data'])->name('profile.data'); // C13
     Route::get('/profile/google/link', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'link'])->middleware('throttle:10,1')->name('profile.google.link'); // C13
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -179,6 +183,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/competitions/{competition}/matches', [AdminCompetitionController::class, 'getMatches'])->name('competitions.matches');
     Route::get('/matches/{match}', [AdminCompetitionController::class, 'getMatch'])->name('matches.show');
     Route::resource('template-questions', TemplateQuestionController::class);
+
+    // C14: gestor de Comunidad
+    Route::post('/community/{community}/pin', [\App\Http\Controllers\Admin\CommunityPostController::class, 'pin'])->name('community.pin');
+    Route::post('/community/{community}/publish', [\App\Http\Controllers\Admin\CommunityPostController::class, 'publish'])->name('community.publish');
+    Route::resource('community', \App\Http\Controllers\Admin\CommunityPostController::class)->except('show')->parameters(['community' => 'community']);
 });
 
 // Ruta para servir avatares
