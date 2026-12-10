@@ -29,7 +29,7 @@
             <p class="la-flash" role="status">{{ $flash }}</p>
         @endif
         @include('admin.community.partials.form', ['action' => route('admin.community.update', $post), 'method' => 'PUT'])
-        <form method="POST" action="{{ route('admin.community.destroy', $post) }}" onsubmit="return confirm('¿Borrar esta publicación? Dejará de verse en la app.');" style="margin: 12px 0 32px;">
+        <form method="POST" action="{{ route('admin.community.destroy', $post) }}" onsubmit="return confirm('¿Borrar esta publicación? Dejará de verse en la app.');" style="margin: -60px 0 calc(100px + env(safe-area-inset-bottom));">
             @csrf
             @method('DELETE')
             <button type="submit" class="lc-btn lc-btn--danger" style="width: 100%;">Borrar publicación</button>

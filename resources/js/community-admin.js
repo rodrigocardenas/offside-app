@@ -29,6 +29,22 @@ function syncLocalDatetimes(root = document) {
 
 syncLocalDatetimes();
 
+// T91: fechas de los listados en la hora local del dispositivo (igual que la app); el texto del servidor es el respaldo
+function localizeTimes(root = document) {
+    const formats = {
+        long: new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+        short: new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    };
+    root.querySelectorAll('time[data-local-time]').forEach((element) => {
+        const date = new Date(element.getAttribute('datetime'));
+        if (!Number.isNaN(date.getTime())) {
+            element.textContent = (formats[element.dataset.localTime] || formats.long).format(date);
+        }
+    });
+}
+
+localizeTimes();
+
 const form = document.querySelector('[data-community-form]');
 
 function parseEmbed(raw) {
@@ -237,7 +253,14 @@ if (form) {
         }
         if (box) {
             box.hidden = !imageUrl;
-            box.querySelector('img').src = imageUrl || '';
+            const img = box.querySelector('img');
+            if (imageUrl) {
+                img.src = imageUrl;
+                img.alt = objectUrl ? 'Imagen seleccionada' : 'Imagen actual';
+            } else {
+                img.removeAttribute('src');
+                img.alt = '';
+            }
         }
         refresh();
     });

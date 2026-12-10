@@ -36,6 +36,22 @@ function syncLocalDatetimes(root = document) {
 
 syncLocalDatetimes();
 
+// T91: fechas de los listados en la hora local del dispositivo (igual que la app); el texto del servidor es el respaldo
+function localizeTimes(root = document) {
+    const formats = {
+        long: new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+        short: new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    };
+    root.querySelectorAll('time[data-local-time]').forEach((element) => {
+        const date = new Date(element.getAttribute('datetime'));
+        if (!Number.isNaN(date.getTime())) {
+            element.textContent = (formats[element.dataset.localTime] || formats.long).format(date);
+        }
+    });
+}
+
+localizeTimes();
+
 function failIsland(element) {
     element.classList.add('is-failed');
 }

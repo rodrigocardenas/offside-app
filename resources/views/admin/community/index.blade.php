@@ -16,6 +16,7 @@
 <html lang="es">
 <head>
     @include('admin.community.partials.head')
+    @vite('resources/js/community-admin.js')
     <title>Comunidad · Admin</title>
 </head>
 <body class="lv">
@@ -84,9 +85,9 @@
                                 </p>
                                 <p class="ca-post__meta">
                                     @if ($post->type === 'live' && $post->live_starts_at)
-                                        Directo: {{ $post->live_starts_at->timezone($displayTz)->locale('es')->isoFormat('ddd D MMM, HH:mm') }} ·
+                                        Directo: <time datetime="{{ $post->live_starts_at->toIso8601String() }}" data-local-time="long">{{ $post->live_starts_at->timezone($displayTz)->locale('es')->isoFormat('ddd D MMM, HH:mm') }}</time> ·
                                     @endif
-                                    {{ $post->published_at ? $post->published_at->timezone($displayTz)->locale('es')->isoFormat('D MMM, HH:mm') : 'Sin publicar' }}
+                                    @if ($post->published_at)<time datetime="{{ $post->published_at->toIso8601String() }}" data-local-time="short">{{ $post->published_at->timezone($displayTz)->locale('es')->isoFormat('D MMM, HH:mm') }}</time>@else Sin publicar @endif
                                     · {{ $post->likes_count }} me gusta
                                     @if ($post->type === 'live') · {{ $post->reminders_count }} recordatorios @endif
                                     @if ($post->author) · {{ $post->author->name }} @endif

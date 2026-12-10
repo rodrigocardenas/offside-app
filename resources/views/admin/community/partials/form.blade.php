@@ -111,8 +111,9 @@
             <input type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp" @if ($msg('image')) aria-invalid="true" @endif>
             @if ($msg('image'))<small class="lc-err">{{ $msg('image') }}</small>@endif
         </label>
+        {{-- T91: sin imagen, el bloque no se pinta con src vacio (nada de "Imagen actual" roto); el JS lo rellena al elegir archivo --}}
         <div class="ca-image-preview" data-image-preview @if (! $imageUrl) hidden @endif>
-            <img src="{{ $imageUrl }}" alt="Imagen actual">
+            <img @if ($imageUrl) src="{{ $imageUrl }}" alt="Imagen actual" @else alt="" @endif>
             @if ($imageUrl)
                 <label class="ca-check"><input type="checkbox" name="remove_image" value="1" @checked(old('remove_image'))> Quitar la imagen</label>
             @endif
@@ -143,7 +144,7 @@
         </div>
     </section>
 
-    <div class="ca-sticky-save">
+    <div class="ca-save-bar">
         <button type="submit" class="lv-btn">{{ $method === 'POST' ? 'Crear publicación' : 'Guardar cambios' }}</button>
     </div>
 </form>
