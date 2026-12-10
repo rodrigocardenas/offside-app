@@ -94,3 +94,27 @@ if (overlayMounts.length > 0) {
             console.error('No se pudo cargar el overlay:', error);
         });
 }
+
+// T87: mando del directo (admin). Chunk aparte: los espectadores no lo descargan.
+const controlMounts = document.querySelectorAll('[data-live-control]');
+if (controlMounts.length > 0) {
+    Promise.all([import('vue'), import('./components/LiveControl.vue')])
+        .then(([{ createApp }, { default: LiveControl }]) => {
+            controlMounts.forEach((element) => {
+                let config = {};
+                try {
+                    config = JSON.parse(element.dataset.config || '{}');
+                } catch (error) {
+                    config = {};
+                }
+                const target = document.createElement('div');
+                element.prepend(target);
+                createApp(LiveControl, config).mount(target);
+                element.classList.add('is-mounted');
+            });
+        })
+        .catch((error) => {
+            controlMounts.forEach(failIsland);
+            console.error('No se pudo cargar el mando:', error);
+        });
+}

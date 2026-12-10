@@ -15,7 +15,8 @@ export default defineConfig(({ mode }) => {
                     'resources/js/app.js',
                     // T86: entrada ligera del Desafio en vivo (sin app.js)
                     'resources/css/live.css',
-                    'resources/js/live.js'
+                    'resources/js/live.js',
+                    'resources/css/live-admin.css'
                 ],
                 refresh: true,
             }),
@@ -37,7 +38,8 @@ export default defineConfig(({ mode }) => {
                     app: 'resources/js/app.js',
                     css: 'resources/css/app.css',
                     live: 'resources/js/live.js',
-                    'live-css': 'resources/css/live.css'
+                    'live-css': 'resources/css/live.css',
+                    'live-admin-css': 'resources/css/live-admin.css'
                 },
                 output: {
                     // Vendor estable en su propio chunk (mejor cache entre despliegues). Vue NO entra:
