@@ -66,6 +66,22 @@
                 <i class="fas fa-cog"></i>
                 <span>{{ __('messages.settings') }}</span>
             </a>
+            {{-- T93: accesos de admin (mismo criterio que AdminMiddleware: is_admin) --}}
+            @if (auth()->user()?->is_admin)
+                <div class="dropdown-divider" role="separator" aria-hidden="true"></div>
+                <a href="{{ route('admin.dashboard') }}" class="dropdown-item">
+                    <i class="fas fa-gauge-high" aria-hidden="true"></i>
+                    <span>{{ __('views.admin_menu.dashboard') }}</span>
+                </a>
+                <a href="{{ route('admin.live.index') }}" class="dropdown-item">
+                    <i class="fas fa-tower-broadcast" aria-hidden="true"></i>
+                    <span>{{ __('views.admin_menu.live') }}</span>
+                </a>
+                <a href="{{ route('admin.community.index') }}" class="dropdown-item">
+                    <i class="fas fa-people-group" aria-hidden="true"></i>
+                    <span>{{ __('views.admin_menu.community') }}</span>
+                </a>
+            @endif
             {{-- <form method="POST" action="{{ route('logout') }}" class="block w-full">
                 @csrf
                 <button type="submit" class="dropdown-item w-full text-left" style="border: none;">

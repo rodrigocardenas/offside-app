@@ -771,4 +771,10 @@ return [
         'overlay_correct' => 'Correct',
         'fallback' => 'The game could not be loaded. Reload the page.',
     ],
+    // T93: accesos de admin en el menu del avatar
+    'admin_menu' => [
+        'dashboard' => 'Admin panel',
+        'live' => 'Live shows',
+        'community' => 'Community',
+    ],
 ];

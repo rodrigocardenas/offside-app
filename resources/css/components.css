@@ -240,6 +240,18 @@ body {
     border-bottom: none;
 }
 
+/* T93: separador antes de los accesos de admin (claro y oscuro) */
+.dropdown-divider {
+    height: 0;
+    margin: 4px 0;
+    border-top: 2px solid #e6ece9;
+}
+
+.dark-theme .dropdown-divider,
+.mobile-dark-theme .dropdown-divider {
+    border-top-color: #1a524e;
+}
+
 .dropdown-item:hover {
     background: #f5f5f5;
     color: #00857B;
