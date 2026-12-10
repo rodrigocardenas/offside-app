@@ -770,4 +770,10 @@ return [
         'overlay_correct' => 'Correcta',
         'fallback' => 'No se pudo cargar el juego. Recarga la página.',
     ],
+    // T93: accesos de admin en el menu del avatar
+    'admin_menu' => [
+        'dashboard' => 'Panel admin',
+        'live' => 'Directos',
+        'community' => 'Comunidad',
+    ],
 ];
