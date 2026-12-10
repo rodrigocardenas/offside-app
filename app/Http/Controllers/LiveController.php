@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CommunityPost;
 use App\Models\LiveQuestion;
 use App\Models\LiveSession;
 use App\Services\Live\LiveGameService;
@@ -30,7 +31,14 @@ class LiveController extends Controller
             return redirect()->route('live.show', $session->code);
         }
 
-        return view('live.none', ['communityUrl' => url('/community')]);
+        // T89: proximo directo anunciado en Comunidad (live publicado con inicio futuro), o null.
+        $nextLive = CommunityPost::published()
+            ->where('type', 'live')
+            ->where('live_starts_at', '>', now())
+            ->orderBy('live_starts_at')
+            ->first();
+
+        return view('live.none', ['communityUrl' => url('/community'), 'nextLive' => $nextLive]);
     }
 
     /** GET /live/{code}: sin login muestra el formulario de nombre; con login, el juego. */

@@ -80,6 +80,29 @@ class LiveChallengeTest extends TestCase
         $this->get('/live')->assertOk()->assertViewIs('live.none')->assertViewHas('communityUrl');
     }
 
+    public function test_live_index_without_sessions_passes_next_community_live(): void
+    {
+        LiveSession::query()->delete();
+
+        // Sin directos anunciados: nextLive null.
+        $this->get('/live')->assertOk()->assertViewIs('live.none')->assertViewHas('nextLive', null);
+
+        $base = ['type' => 'live', 'title' => 'Directo', 'status' => 'published', 'published_at' => now()->subDay()];
+        \App\Models\CommunityPost::create($base + ['title' => 'Pasado', 'live_starts_at' => now()->subHour()]);
+        \App\Models\CommunityPost::create(['status' => 'draft'] + $base + ['title' => 'Borrador', 'live_starts_at' => now()->addHour()]);
+        \App\Models\CommunityPost::create(['type' => 'clip'] + $base + ['title' => 'Clip', 'live_starts_at' => now()->addHour(), 'embed_url' => 'https://youtu.be/dQw4w9WgXcQ']);
+        \App\Models\CommunityPost::create($base + ['title' => 'Mas tarde', 'live_starts_at' => now()->addDays(3)]);
+        $soonest = \App\Models\CommunityPost::create($base + ['title' => 'Domingo', 'live_starts_at' => now()->addDay()]);
+
+        $this->get('/live')->assertOk()->assertViewIs('live.none')
+            ->assertViewHas('nextLive', fn ($post) => $post?->id === $soonest->id)
+            ->assertViewHas('communityUrl', url('/community'));
+
+        // Con una sesion draft futura sigue redirigiendo a ella.
+        $draft = LiveSession::create(['title' => 'Ensayo', 'starts_at' => now()->addHours(2)]);
+        $this->get('/live')->assertRedirect(route('live.show', $draft->code));
+    }
+
     public function test_show_works_without_login_and_404_for_unknown_codes(): void
     {
         $this->get(route('live.show', $this->session->code))->assertOk()->assertViewIs('live.show')->assertViewHas('user', null);
