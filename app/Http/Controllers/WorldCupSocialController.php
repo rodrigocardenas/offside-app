@@ -10,6 +10,7 @@ use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\TemplateQuestion;
 use App\Models\User;
+use App\Services\NameLoginService;
 use Carbon\Carbon;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
@@ -79,31 +80,23 @@ class WorldCupSocialController extends Controller
             'name' => 'required|string|max:30',
         ]);
 
-        $wasCreated = false;
-        $name = trim($request->name);
+        // Mismas reglas que /login (hotfix admins/Google + C12 dispositivo): antes esta ruta
+        // entraba en cualquier cuenta solo con el nombre.
+        $result = app(NameLoginService::class)->resolve($request, $request->name, $request->timezone);
 
-        $user = User::where('name', $name)->first()
-             ?? User::where('unique_id', $name)->first();
-
-        if (!$user) {
-            $email   = $name . '@offsideclub.com';
-            $counter = 1;
-            while (User::where('email', $email)->exists()) {
-                $email = $name . '_' . $counter . '@offsideclub.com';
-                $counter++;
-            }
-
-            $user = User::create([
-                'name'     => $name,
-                'email'    => $email,
-                'password' => Hash::make(Str::random(16)),
-                'timezone' => $request->timezone ?? 'UTC',
-            ]);
-            $wasCreated = true;
-            event(new Registered($user));
+        if ($result['error']) {
+            return back()->withInput($request->only('name'))
+                ->withErrors(['name' => __($result['error'])]);
         }
 
+        $user = $result['user'];
+        $wasCreated = $result['created'];
+
         Auth::login($user);
+
+        if ($wasCreated) {
+            event(new Registered($user));
+        }
 
         Log::info('[WC Social] quickAuth', ['user' => $user->name, 'match' => $match->id, 'new' => $wasCreated]);
 
