@@ -13,7 +13,7 @@ class QuestionAdminController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:admin']);
+        $this->middleware(['auth', 'admin']);
     }
 
     public function index()

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\Competition;
-use App\Models\Role;
 use App\Models\Team;
 use App\Models\TemplateQuestion;
 use App\Models\User;
@@ -17,11 +16,7 @@ class AdminTemplatesAndTeamsTest extends TestCase
 
     private function admin(): User
     {
-        Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin', 'description' => 'Admin']);
-        $user = User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
-        $user->assignRole('admin');
-
-        return $user;
+        return User::factory()->create(['is_admin' => true]);
     }
 
     private function predictiveOptions(): array
