@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { http, HttpError } from '../shell/http';
+import { registerLayer } from '../layers';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 /*
@@ -658,7 +659,11 @@ function reloadPage() {
     window.location.reload();
 }
 
+let unregisterLayer: (() => void) | null = null;
+
 watch(open, (value) => {
+    unregisterLayer?.();
+    unregisterLayer = value ? registerLayer(closeChat) : null;
     if (!value) {
         newBelow.value = 0;
     }

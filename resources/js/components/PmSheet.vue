@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { registerLayer } from '../layers';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 /*
@@ -19,6 +20,7 @@ const emit = defineEmits<{ (e: 'close'): void }>();
 const sheetEl = ref<HTMLElement | null>(null);
 const titleId = `pms-title-${Math.random().toString(36).slice(2, 8)}`;
 let previousFocus: HTMLElement | null = null;
+let unregisterLayer: (() => void) | null = null;
 
 function close() {
     if (!props.busy) {
@@ -60,7 +62,10 @@ function onKeydown(event: KeyboardEvent) {
 watch(
     () => props.open,
     async (open) => {
+        unregisterLayer?.();
+        unregisterLayer = null;
         if (open) {
+            unregisterLayer = registerLayer(close);
             previousFocus = document.activeElement as HTMLElement | null;
             document.addEventListener('keydown', onKeydown);
             document.documentElement.classList.add('pmh-lock');
@@ -78,6 +83,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+    unregisterLayer?.();
     document.removeEventListener('keydown', onKeydown);
     document.documentElement.classList.remove('pmh-lock');
 });

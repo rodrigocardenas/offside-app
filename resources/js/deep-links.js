@@ -65,6 +65,13 @@ class DeepLinksHandler {
                 return;
             }
 
+            // URLs https de la app (App Links / Universal Links): se abre la misma ruta dentro del WebView
+            if ((parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:') && /^\/(invite|groups)\//.test(pathname)) {
+                const inviteMatch = pathname.match(/^\/(?:groups\/)?invite\/([^/]+)/);
+                this.navigateTo(inviteMatch ? `/invite/${inviteMatch[1]}` : pathname + parsedUrl.search);
+                return;
+            }
+
             // Rutas soportadas
             if (host === 'group' || host === 'groups') {
                 const groupId = pathname.replace(/\//g, '');
@@ -152,10 +159,10 @@ class DeepLinksHandler {
 // Inicializar automáticamente
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-        new DeepLinksHandler();
+        window.OffsideDeepLinks = new DeepLinksHandler();
     });
 } else {
-    new DeepLinksHandler();
+    window.OffsideDeepLinks = new DeepLinksHandler();
 }
 
 /**

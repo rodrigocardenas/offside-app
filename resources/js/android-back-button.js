@@ -3,9 +3,15 @@
  * Sincroniza el comportamiento nativo de Android con el historial del navegador
  */
 
+import { closeTopLayer } from './layers';
+
+const ROOT_PATH = '/groups';
+const EXIT_WINDOW_MS = 2000;
+
 class AndroidBackButtonHandler {
     constructor() {
         this.isInitialized = false;
+        this.lastRootBack = 0;
         this.init();
     }
 
@@ -58,38 +64,49 @@ class AndroidBackButtonHandler {
     }
 
     /**
-     * Manejar el botón back
+     * Estrategia (ver docs/NAVEGACION_Y_DEEP_LINKS.md):
+     *  1. Si hay un modal u hoja abierta, se cierra.
+     *  2. En la raiz (lista de grupos), doble pulsacion para salir.
+     *  3. En otra pantalla, se vuelve atras en el historial (o a la raiz si no hay historial).
      */
     async handleBackButton() {
-        console.log('[AndroidBackButton] Back button presionado. History length:', window.history.length);
+        if (closeTopLayer()) {
+            return;
+        }
 
-        // Verificar si el historial del navegador tiene más de 1 entrada
+        if (this.isRoot()) {
+            const now = Date.now();
+            if (now - this.lastRootBack < EXIT_WINDOW_MS) {
+                try {
+                    await window.Capacitor?.Plugins?.App?.exitApp();
+                } catch (error) {
+                    console.error('[AndroidBackButton] Error al salir:', error);
+                }
+                return;
+            }
+            this.lastRootBack = now;
+            this.showExitHint();
+            return;
+        }
+
         if (window.history.length > 1) {
-            console.log('[AndroidBackButton] Navegando atrás');
-            // Usar history.back() para navegar a la pantalla anterior
             window.history.back();
         } else {
-            console.log('[AndroidBackButton] No hay historial, mostrando diálogo de salida');
-            // Si no hay historial, mostrar diálogo de confirmación para salir
-            this.showExitConfirmDialog();
+            window.location.href = ROOT_PATH;
         }
     }
 
-    /**
-     * Mostrar diálogo de confirmación para salir de la app
-     */
-    async showExitConfirmDialog() {
-        const confirmed = confirm('¿Deseas salir de Offside Club?');
-        if (confirmed) {
-            try {
-                const { App } = window.Capacitor?.Plugins || {};
-                if (App) {
-                    // Salir de la aplicación
-                    await App.exitApp();
-                }
-            } catch (error) {
-                console.error('[AndroidBackButton] Error al salir:', error);
-            }
+    isRoot() {
+        const path = window.location.pathname.replace(/\/+$/, '') || '/';
+        return path === '/' || path === ROOT_PATH;
+    }
+
+    showExitHint() {
+        const message = (document.documentElement.lang || '').toLowerCase().startsWith('en')
+            ? 'Press back again to exit'
+            : 'Pulsa atrás otra vez para salir';
+        if (typeof window.showInfoToast === 'function') {
+            window.showInfoToast(message, EXIT_WINDOW_MS);
         }
     }
 }
@@ -97,10 +114,10 @@ class AndroidBackButtonHandler {
 // Inicializar cuando el módulo se cargue
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-        new AndroidBackButtonHandler();
+        window.OffsideBackHandler = new AndroidBackButtonHandler();
     });
 } else {
-    new AndroidBackButtonHandler();
+    window.OffsideBackHandler = new AndroidBackButtonHandler();
 }
 
 export default AndroidBackButtonHandler;
