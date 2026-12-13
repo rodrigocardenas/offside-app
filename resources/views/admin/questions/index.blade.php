@@ -1,7 +1,7 @@
-@extends('layouts.app')
+@extends('layouts.admin')
 
 @section('content')
-<div class="min-h-screen bg-slate-950 py-12 text-white">
+<div class="ad-legacy py-6 text-white">
     <div class="mx-auto flex max-w-7xl flex-col gap-10 px-6">
         <!-- Header -->
         <header class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">

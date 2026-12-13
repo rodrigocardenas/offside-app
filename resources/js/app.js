@@ -6,6 +6,7 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
 import './toast-helper';
 import './header-dropdown';
 import './navigation';
+import './layers';
 import './android-back-button';
 import './pull-to-refresh';
 import './deep-links';

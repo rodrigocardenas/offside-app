@@ -33,6 +33,7 @@
         "@grpc/grpc-js": "^1.14.7"
     },
     "dependencies": {
+        "@capacitor-community/apple-sign-in": "^6.0.0",
         "@capacitor-firebase/messaging": "^6.3.1",
         "@capacitor/android": "^6.2.4",
         "@capacitor/app": "^6.0.3",

@@ -1,0 +1,438 @@
+/* ==========================================================================
+   T99: layout de admin unico (layouts/admin.blade.php) y dashboard.
+   Claro/oscuro segun la preferencia del usuario (html.admin-light / html.admin-dark).
+   Acento teal y radios como el resto de la app. Mobile first.
+   ========================================================================== */
+html.admin-dark {
+    --ad-bg: #082a28;
+    --ad-surface: #0f3d3a;
+    --ad-surface-2: #14504c;
+    --ad-text: #f1fff8;
+    --ad-muted: #9fc9c3;
+    --ad-border: rgb(255 255 255 / 12%);
+    --ad-accent: #00deb0;
+    --ad-accent-ink: #052e2b;
+    --ad-warn: #ffd76a;
+}
+
+html.admin-light {
+    --ad-bg: #f3f8f7;
+    --ad-surface: #ffffff;
+    --ad-surface-2: #e8f4f2;
+    --ad-text: #12302d;
+    --ad-muted: #5b7a76;
+    --ad-border: #d9e6e4;
+    --ad-accent: #00a88a;
+    --ad-accent-ink: #ffffff;
+    --ad-warn: #b7791f;
+}
+
+body.admin-body {
+    min-height: 100vh;
+    margin: 0;
+    padding-top: calc(60px + env(safe-area-inset-top));
+    color: var(--ad-text);
+    background: var(--ad-bg);
+    font-family: Figtree, system-ui, sans-serif;
+}
+
+/* ---- Navegacion admin ---- */
+.ad-nav {
+    position: sticky;
+    top: calc(60px + env(safe-area-inset-top));
+    z-index: 20;
+    background: var(--ad-bg);
+    border-bottom: 1px solid var(--ad-border);
+}
+
+.ad-nav__list {
+    display: flex;
+    gap: 8px;
+    margin: 0 auto;
+    padding: 10px 16px;
+    max-width: 1100px;
+    overflow-x: auto;
+    list-style: none;
+    scrollbar-width: none;
+}
+
+.ad-nav__list::-webkit-scrollbar {
+    display: none;
+}
+
+.ad-nav__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    color: var(--ad-muted);
+    background: var(--ad-surface);
+    border: 1px solid var(--ad-border);
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.ad-nav__link:hover {
+    color: var(--ad-text);
+}
+
+.ad-nav__link[aria-current='page'] {
+    color: var(--ad-accent-ink);
+    background: var(--ad-accent);
+    border-color: var(--ad-accent);
+}
+
+/* ---- Pagina ---- */
+.ad-page {
+    display: grid;
+    gap: 20px;
+    margin: 0 auto;
+    padding: 20px 16px calc(32px + env(safe-area-inset-bottom));
+    max-width: 1100px;
+}
+
+.ad-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.ad-sub {
+    margin: 4px 0 0;
+    color: var(--ad-muted);
+    font-size: 14px;
+}
+
+.ad-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (min-width: 720px) {
+    .ad-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .ad-grid--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.ad-card {
+    display: grid;
+    gap: 4px;
+    padding: 16px;
+    color: var(--ad-text);
+    background: var(--ad-surface);
+    border: 1px solid var(--ad-border);
+    border-radius: 16px;
+    text-decoration: none;
+}
+
+a.ad-card:hover {
+    border-color: var(--ad-accent);
+}
+
+.ad-card__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ad-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ad-card__label i {
+    color: var(--ad-accent);
+}
+
+.ad-card__value {
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.ad-card__value--empty {
+    color: var(--ad-muted);
+}
+
+.ad-card__hint {
+    color: var(--ad-muted);
+    font-size: 12px;
+}
+
+.ad-card--alert .ad-card__value {
+    color: var(--ad-warn);
+}
+
+.ad-live {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: var(--ad-surface);
+    border: 1px solid var(--ad-border);
+    border-radius: 16px;
+}
+
+.ad-live__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    color: #fff;
+    background: linear-gradient(135deg, #ff6b6b, #e63950);
+    border-radius: 12px;
+}
+
+.ad-live__body {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+}
+
+.ad-live__body strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ad-live__body span {
+    color: var(--ad-muted);
+    font-size: 13px;
+}
+
+.ad-section-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.ad-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    color: var(--ad-accent-ink);
+    background: var(--ad-accent);
+    border-radius: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .ad-card,
+    .ad-nav__link {
+        transition: border-color 0.15s ease, color 0.15s ease;
+    }
+}
+
+/* components.css fuerza body/.header con !important (tema claro): el admin respeta su propio tema */
+html.admin-dark body.admin-body,
+html.admin-light body.admin-body {
+    color: var(--ad-text) !important;
+    background: var(--ad-bg) !important;
+}
+
+html.admin-dark .header {
+    background: var(--ad-surface) !important;
+    border-bottom-color: var(--ad-border) !important;
+}
+
+.ad-card,
+.ad-live__body strong {
+    color: var(--ad-text);
+}
+
+.ad-live,
+.ad-live a {
+    color: var(--ad-text);
+}
+
+
+/* ==========================================================================
+   T100: paginas internas del admin (Tailwind slate, escritas para fondo oscuro).
+   Se mapean a las variables --ad-* dentro de .ad-legacy para que sigan el tema del usuario
+   sin tocar nombres de campos, rutas ni acciones de los formularios.
+   ========================================================================== */
+.ad-legacy {
+    max-width: 100vw;
+    color: var(--ad-text);
+}
+
+.ad-legacy .text-white,
+.ad-legacy .text-slate-100,
+.ad-legacy .text-slate-200 { color: var(--ad-text); }
+.ad-legacy .text-slate-300 { color: var(--ad-text); opacity: 0.85; }
+.ad-legacy .text-slate-400,
+.ad-legacy .text-slate-500,
+.ad-legacy .hover\:text-slate-200:hover { color: var(--ad-muted); }
+
+.ad-legacy .bg-slate-900,
+.ad-legacy .bg-slate-900\/40,
+.ad-legacy .bg-slate-900\/50,
+.ad-legacy .bg-slate-900\/60,
+.ad-legacy .bg-slate-900\/70,
+.ad-legacy .bg-slate-900\/80,
+.ad-legacy .bg-slate-800,
+.ad-legacy .bg-slate-800\/80,
+.ad-legacy .hover\:bg-slate-800\/30:hover { background-color: var(--ad-surface); }
+.ad-legacy .bg-slate-950\/60,
+.ad-legacy .bg-slate-950\/70,
+.ad-legacy .bg-slate-950\/80,
+.ad-legacy .bg-slate-700\/50,
+.ad-legacy .bg-slate-500\/10 { background-color: var(--ad-surface-2); }
+.ad-legacy [class*='from-sky-'],
+.ad-legacy [class*='from-emerald-'],
+.ad-legacy [class*='from-amber-'],
+.ad-legacy [class*='from-rose-'],
+.ad-legacy .from-slate-900,
+.ad-legacy [class*='to-sky-'],
+.ad-legacy [class*='to-emerald-'],
+.ad-legacy [class*='to-amber-'],
+.ad-legacy [class*='to-rose-'],
+.ad-legacy .to-slate-900\/40,
+.ad-legacy .to-slate-900\/50 { --tw-gradient-from: var(--ad-surface); --tw-gradient-to: var(--ad-surface); --tw-gradient-stops: var(--ad-surface), var(--ad-surface); }
+
+.ad-legacy .border-slate-800,
+.ad-legacy .border-slate-800\/70,
+.ad-legacy .border-slate-800\/80,
+.ad-legacy .border-slate-700,
+.ad-legacy .border-slate-600,
+.ad-legacy .border-slate-600\/40,
+.ad-legacy .hover\:border-slate-500:hover { border-color: var(--ad-border); }
+.ad-legacy .divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+.ad-legacy .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]),
+.ad-legacy .divide-slate-900 > :not([hidden]) ~ :not([hidden]) { border-color: var(--ad-border); }
+
+.ad-legacy input,
+.ad-legacy select,
+.ad-legacy textarea { color: var(--ad-text); max-width: 100%; }
+.ad-legacy input::placeholder,
+.ad-legacy textarea::placeholder { color: var(--ad-muted); }
+.ad-legacy select option { color: var(--ad-text); background: var(--ad-surface); }
+
+/* Movil: sin scroll horizontal de pagina; las tablas desbordan dentro de su propio contenedor */
+.ad-legacy table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ad-legacy [class*='grid'] > * { min-width: 0; }
+.ad-legacy h1, .ad-legacy h2, .ad-legacy h3, .ad-legacy p { overflow-wrap: break-word; }
+.ad-legacy td, .ad-legacy th { overflow-wrap: normal; word-break: normal; }
+
+/* Tema claro: acentos pastel (200-300) pasan a tonos oscuros legibles */
+html.admin-light .ad-legacy .text-emerald-100,
+html.admin-light .ad-legacy .hover\:text-emerald-100:hover,
+html.admin-light .ad-legacy .text-emerald-200,
+html.admin-light .ad-legacy .hover\:text-emerald-200:hover,
+html.admin-light .ad-legacy .text-emerald-300,
+html.admin-light .ad-legacy .hover\:text-emerald-300:hover,
+html.admin-light .ad-legacy .text-emerald-400,
+html.admin-light .ad-legacy .hover\:text-emerald-400:hover,
+html.admin-light .ad-legacy .text-emerald-500,
+html.admin-light .ad-legacy .hover\:text-emerald-500:hover { color: #047857; }
+html.admin-light .ad-legacy .text-rose-100,
+html.admin-light .ad-legacy .hover\:text-rose-100:hover,
+html.admin-light .ad-legacy .text-rose-200,
+html.admin-light .ad-legacy .hover\:text-rose-200:hover,
+html.admin-light .ad-legacy .text-rose-300,
+html.admin-light .ad-legacy .hover\:text-rose-300:hover,
+html.admin-light .ad-legacy .text-rose-400,
+html.admin-light .ad-legacy .hover\:text-rose-400:hover,
+html.admin-light .ad-legacy .text-rose-500,
+html.admin-light .ad-legacy .hover\:text-rose-500:hover { color: #be123c; }
+html.admin-light .ad-legacy .text-sky-100,
+html.admin-light .ad-legacy .hover\:text-sky-100:hover,
+html.admin-light .ad-legacy .text-sky-200,
+html.admin-light .ad-legacy .hover\:text-sky-200:hover,
+html.admin-light .ad-legacy .text-sky-300,
+html.admin-light .ad-legacy .hover\:text-sky-300:hover,
+html.admin-light .ad-legacy .text-sky-400,
+html.admin-light .ad-legacy .hover\:text-sky-400:hover,
+html.admin-light .ad-legacy .text-sky-500,
+html.admin-light .ad-legacy .hover\:text-sky-500:hover { color: #0369a1; }
+html.admin-light .ad-legacy .text-red-100,
+html.admin-light .ad-legacy .hover\:text-red-100:hover,
+html.admin-light .ad-legacy .text-red-200,
+html.admin-light .ad-legacy .hover\:text-red-200:hover,
+html.admin-light .ad-legacy .text-red-300,
+html.admin-light .ad-legacy .hover\:text-red-300:hover,
+html.admin-light .ad-legacy .text-red-400,
+html.admin-light .ad-legacy .hover\:text-red-400:hover,
+html.admin-light .ad-legacy .text-red-500,
+html.admin-light .ad-legacy .hover\:text-red-500:hover { color: #b91c1c; }
+html.admin-light .ad-legacy .text-amber-100,
+html.admin-light .ad-legacy .hover\:text-amber-100:hover,
+html.admin-light .ad-legacy .text-amber-200,
+html.admin-light .ad-legacy .hover\:text-amber-200:hover,
+html.admin-light .ad-legacy .text-amber-300,
+html.admin-light .ad-legacy .hover\:text-amber-300:hover,
+html.admin-light .ad-legacy .text-amber-400,
+html.admin-light .ad-legacy .hover\:text-amber-400:hover,
+html.admin-light .ad-legacy .text-amber-500,
+html.admin-light .ad-legacy .hover\:text-amber-500:hover { color: #b45309; }
+html.admin-light .ad-legacy .text-cyan-100,
+html.admin-light .ad-legacy .hover\:text-cyan-100:hover,
+html.admin-light .ad-legacy .text-cyan-200,
+html.admin-light .ad-legacy .hover\:text-cyan-200:hover,
+html.admin-light .ad-legacy .text-cyan-300,
+html.admin-light .ad-legacy .hover\:text-cyan-300:hover,
+html.admin-light .ad-legacy .text-cyan-400,
+html.admin-light .ad-legacy .hover\:text-cyan-400:hover,
+html.admin-light .ad-legacy .text-cyan-500,
+html.admin-light .ad-legacy .hover\:text-cyan-500:hover { color: #0e7490; }
+html.admin-light .ad-legacy .text-indigo-100,
+html.admin-light .ad-legacy .hover\:text-indigo-100:hover,
+html.admin-light .ad-legacy .text-indigo-200,
+html.admin-light .ad-legacy .hover\:text-indigo-200:hover,
+html.admin-light .ad-legacy .text-indigo-300,
+html.admin-light .ad-legacy .hover\:text-indigo-300:hover,
+html.admin-light .ad-legacy .text-indigo-400,
+html.admin-light .ad-legacy .hover\:text-indigo-400:hover,
+html.admin-light .ad-legacy .text-indigo-500,
+html.admin-light .ad-legacy .hover\:text-indigo-500:hover { color: #4338ca; }
+html.admin-light .ad-legacy .text-blue-100,
+html.admin-light .ad-legacy .hover\:text-blue-100:hover,
+html.admin-light .ad-legacy .text-blue-200,
+html.admin-light .ad-legacy .hover\:text-blue-200:hover,
+html.admin-light .ad-legacy .text-blue-300,
+html.admin-light .ad-legacy .hover\:text-blue-300:hover,
+html.admin-light .ad-legacy .text-blue-400,
+html.admin-light .ad-legacy .hover\:text-blue-400:hover,
+html.admin-light .ad-legacy .text-blue-500,
+html.admin-light .ad-legacy .hover\:text-blue-500:hover { color: #1d4ed8; }
+html.admin-light .ad-legacy .text-yellow-100,
+html.admin-light .ad-legacy .hover\:text-yellow-100:hover,
+html.admin-light .ad-legacy .text-yellow-200,
+html.admin-light .ad-legacy .hover\:text-yellow-200:hover,
+html.admin-light .ad-legacy .text-yellow-300,
+html.admin-light .ad-legacy .hover\:text-yellow-300:hover,
+html.admin-light .ad-legacy .text-yellow-400,
+html.admin-light .ad-legacy .hover\:text-yellow-400:hover,
+html.admin-light .ad-legacy .text-yellow-500,
+html.admin-light .ad-legacy .hover\:text-yellow-500:hover { color: #a16207; }
+html.admin-light .ad-legacy .text-teal-100,
+html.admin-light .ad-legacy .hover\:text-teal-100:hover,
+html.admin-light .ad-legacy .text-teal-200,
+html.admin-light .ad-legacy .hover\:text-teal-200:hover,
+html.admin-light .ad-legacy .text-teal-300,
+html.admin-light .ad-legacy .hover\:text-teal-300:hover,
+html.admin-light .ad-legacy .text-teal-400,
+html.admin-light .ad-legacy .hover\:text-teal-400:hover,
+html.admin-light .ad-legacy .text-teal-500,
+html.admin-light .ad-legacy .hover\:text-teal-500:hover { color: #0f766e; }
+
+/* Botones con fondo de color llevan texto blanco en ambos temas */
+html.admin-light .ad-legacy :is(a, button)[class*='bg-emerald-'],
+html.admin-light .ad-legacy :is(a, button)[class*='bg-sky-'],
+html.admin-light .ad-legacy :is(a, button)[class*='bg-rose-'],
+html.admin-light .ad-legacy :is(a, button)[class*='bg-red-'],
+html.admin-light .ad-legacy :is(a, button)[class*='bg-amber-'],
+html.admin-light .ad-legacy :is(a, button)[class*='bg-indigo-'] { color: #fff; }

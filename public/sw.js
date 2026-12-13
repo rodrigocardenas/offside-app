@@ -1,6 +1,7 @@
-const CACHE_NAME = 'offside-club-v1.0.6';
+const CACHE_NAME = 'offside-club-v1.0.7';
+// T102: no cachear '/' en la instalacion: sin sesion redirige a /login y el servidor guarda '/' como URL
+// de retorno (url.intended), pisando la invitacion que el usuario intentaba abrir.
 const ASSETS_TO_CACHE = [
-  '/',
   '/login'
 ];
 

@@ -1,4 +1,7 @@
 @php
+    $appleOn = (bool) config('services.apple.enabled');
+    // Con Apple activo, Google tambien se muestra en la app iOS (Apple 4.8 se cumple ofreciendo Apple)
+    $hideGoogleOnIosApp = $appleOn ? '' : 'data-hide-on-ios-app';
     // Detectar tema: para login, usar tema claro por defecto ya que el usuario no está autenticado
     $themeMode = 'light';
     $isDark = false;
@@ -68,17 +71,19 @@
                             @if ($nameBlockedKind)
                                 <div id="name-error" class="login-name-blocked" role="alert" data-errors-inline>
                                     {{-- Con Google disponible (todo salvo iOS) --}}
-                                    <p class="login-name-blocked__msg" data-hide-on-ios>
+                                    <p class="login-name-blocked__msg" {!! $hideGoogleOnIosApp !!}>
                                         <i class="fas fa-lock" aria-hidden="true"></i>
                                         <span>{{ $message }}</span>
                                     </p>
                                     {{-- iOS: sin Google (App Store 4.8), solo la sugerencia de otro nombre --}}
-                                    <p class="login-name-blocked__msg" data-show-on-ios>
+                                    @unless ($appleOn)
+                                    <p class="login-name-blocked__msg" data-show-on-ios-app>
                                         <i class="fas fa-lock" aria-hidden="true"></i>
                                         <span>{{ $nameBlockedKind === 'protected' ? __('auth.name_login_protected_ios') : __('auth.name_login_other_device_ios') }}</span>
                                     </p>
+                                    @endunless
                                     <div class="login-name-blocked__actions">
-                                        <button type="button" class="login-name-blocked__btn login-name-blocked__btn--google" data-hide-on-ios onclick="handleGoogleLogin()">
+                                        <button type="button" class="login-name-blocked__btn login-name-blocked__btn--google" {!! $hideGoogleOnIosApp !!} onclick="handleGoogleLogin()">
                                             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
                                                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -87,6 +92,12 @@
                                             </svg>
                                             {{ __('auth.name_login_with_google') }}
                                         </button>
+                                        @if ($appleOn)
+                                        <button type="button" class="login-name-blocked__btn login-name-blocked__btn--apple" data-apple-signin onclick="handleAppleLogin()">
+                                            <i class="fab fa-apple" aria-hidden="true"></i>
+                                            {{ __('auth.continue_with_apple') }}
+                                        </button>
+                                        @endif
                                         <button type="button" class="login-name-blocked__btn" onclick="chooseAnotherName()">
                                             <i class="fas fa-pen" aria-hidden="true"></i>
                                             {{ __('auth.name_login_choose_other') }}
@@ -99,8 +110,8 @@
                         @enderror
                         <p id="name-hint" class="login-name-hint">
                             <i class="fas fa-mobile-screen" aria-hidden="true"></i>
-                            <span data-hide-on-ios>{{ __('auth.name_device_hint') }}</span>
-                            <span data-show-on-ios>{{ __('auth.name_device_hint_ios') }}</span>
+                            <span {!! $hideGoogleOnIosApp !!}>{{ __('auth.name_device_hint') }}</span>
+                            @unless ($appleOn)<span data-show-on-ios-app>{{ __('auth.name_device_hint_ios') }}</span>@endunless
                         </p>
                     </div>
 
@@ -115,7 +126,7 @@
                     </button>
 
                     <!-- Divisor O (oculto en iOS junto con Google: App Store 4.8; ver partials/platform-detect) -->
-                    <div data-hide-on-ios style="display: flex; align-items: center; gap: 12px; margin: 16px 0;">
+                    <div {!! $hideGoogleOnIosApp !!} style="display: flex; align-items: center; gap: 12px; margin: 16px 0;">
                         <div style="flex: 1; height: 1px; background: {{ $borderColor }};"></div>
                         <span style="color: #999; font-size: 12px; font-weight: 500;">O CONTINÚA CON</span>
                         <div style="flex: 1; height: 1px; background: {{ $borderColor }};"></div>
@@ -124,7 +135,7 @@
                     <!-- Botón Google OAuth -->
                     <button
                         id="googleLoginBtn"
-                        data-hide-on-ios
+                        {!! $hideGoogleOnIosApp !!}
                         type="button"
                         onclick="handleGoogleLogin()"
                         style="width: 100%; padding: 12px 16px; background: #fff; color: #333; border: 1px solid {{ $borderColor }}; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;">
@@ -136,6 +147,19 @@
                         </svg>
                         Google
                     </button>
+
+                    @if ($appleOn)
+                    <!-- Boton Apple (C16, guia de Apple: negro sobre fondo claro). En Android nativo no se muestra -->
+                    <button
+                        id="appleLoginBtn"
+                        data-apple-signin
+                        type="button"
+                        onclick="handleAppleLogin()"
+                        style="width: 100%; margin-top: 10px; padding: 12px 16px; background: #000; color: #fff; border: 1px solid #000; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        <i class="fab fa-apple" style="font-size: 18px;" aria-hidden="true"></i>
+                        {{ __('auth.continue_with_apple') }}
+                    </button>
+                    @endif
 
                     <!-- Enlaces alternativos -->
                     @if (Route::has('register'))
@@ -290,8 +314,10 @@
 
     <style>
         /* T78 (C12): ayuda y error del login por nombre */
-        [data-show-on-ios] { display: none !important; }
-        html.platform-ios [data-show-on-ios] { display: revert !important; }
+        [data-show-on-ios-app] { display: none !important; }
+        html.platform-ios-app [data-show-on-ios-app] { display: revert !important; }
+        html.platform-android-app [data-apple-signin] { display: none !important; }
+        .login-name-blocked__btn--apple { color: #fff !important; background: #000 !important; border-color: #000 !important; }
 
         .login-name-hint {
             display: flex;
@@ -610,10 +636,75 @@
         });
 
         /**
+         * Login con Apple (C16). Web: navegacion normal a auth.apple. App iOS nativa: plugin
+         * @capacitor-community/apple-sign-in + POST /api/auth/mobile/apple-login.
+         */
+        const appleMessages = @json(['error' => __('auth.apple_error'), 'unavailable' => __('auth.apple_unavailable_device')]);
+
+        async function handleAppleLogin() {
+            const platform = window.OffsidePlatform;
+            const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SignInWithApple;
+            if (!(platform && platform.isNative() && platform.platform === 'ios')) {
+                window.location.href = '{{ route("auth.apple") }}';
+                return;
+            }
+            if (!plugin) {
+                alert(appleMessages.unavailable);
+                return;
+            }
+
+            const btns = document.querySelectorAll('[data-apple-signin]');
+            btns.forEach((b) => (b.disabled = true));
+            try {
+                const bytes = crypto.getRandomValues(new Uint8Array(16));
+                const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+                const result = await plugin.authorize({
+                    clientId: @json(config('services.apple.bundle_id')),
+                    redirectURI: @json(config('services.apple.redirect')),
+                    scopes: 'email name',
+                    nonce: nonce,
+                });
+                const r = (result && result.response) || {};
+                const response = await fetch('{{ route("api.mobile.apple.login") }}', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({
+                        identity_token: r.identityToken,
+                        nonce: nonce,
+                        given_name: r.givenName || undefined,
+                        family_name: r.familyName || undefined,
+                        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                    }),
+                });
+                const data = await response.json().catch(() => null);
+                if (response.ok && data && data.success && data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                alert((data && data.message) || appleMessages.error);
+            } catch (error) {
+                // El usuario cancela (code 1001 / "canceled"): sin alertas
+                const text = String((error && (error.message || error.code)) || '');
+                if (!/cancel|1001|1000/i.test(text)) {
+                    console.error('Apple login error:', error);
+                    alert(appleMessages.error);
+                }
+            } finally {
+                btns.forEach((b) => (b.disabled = false));
+            }
+        }
+
+        /**
          * Manejador de Google Login para Capacitor
          * Obtiene la URL de OAuth de Google y la abre en el navegador
          */
         async function handleGoogleLogin() {
+            // T97: fuera de la app nativa, flujo web normal (misma pestaña, con sesion)
+            if (!(window.OffsidePlatform && window.OffsidePlatform.isNative())) {
+                window.location.href = '{{ route("auth.google") }}';
+                return;
+            }
+
             const btn = document.getElementById('googleLoginBtn');
             const originalText = btn.innerHTML;
             

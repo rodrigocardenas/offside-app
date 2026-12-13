@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { http, HttpError } from '../shell/http';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 /*
@@ -139,38 +140,11 @@ function rowLabel(user: RankingUser): string {
     return parts.join(', ');
 }
 
-class HttpError extends Error {
-    constructor(public status: number, public code?: string, public serverMessage?: string) {
-        super(`HTTP ${status}`);
-    }
-}
-
 async function request(offset: number, limit: number): Promise<RankingResponse> {
     const url = new URL(props.endpoint, window.location.origin);
     url.searchParams.set('limit', String(limit));
     url.searchParams.set('offset', String(offset));
-
-    let response: Response;
-    try {
-        response = await fetch(url.toString(), {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin',
-        });
-    } catch {
-        throw new HttpError(0);
-    }
-
-    if (!response.ok) {
-        let data: any = null;
-        try {
-            data = await response.json();
-        } catch {
-            data = null;
-        }
-        throw new HttpError(response.status, data?.error, data?.message);
-    }
-
-    return response.json();
+    return http<RankingResponse>(url.toString());
 }
 
 function describeError(error: unknown): { kind: ErrorKind; message: string } {

@@ -38,6 +38,8 @@ class User extends Authenticatable
         'timezone',
         'google_id',
         'google_email',
+        'apple_id',
+        'apple_email',
         'auth_provider',
         'notification_preferences',
     ];
@@ -221,7 +223,9 @@ class User extends Authenticatable
     {
         return str_ends_with((string) $this->email, '@'.self::DELETED_EMAIL_DOMAIN)
             && $this->google_id === null
-            && $this->google_email === null;
+            && $this->google_email === null
+            && $this->apple_id === null
+            && $this->apple_email === null;
     }
 
     /**
@@ -238,6 +242,8 @@ class User extends Authenticatable
             'email' => 'deleted+'.$this->id.'+'.now()->timestamp.'@'.self::DELETED_EMAIL_DOMAIN,
             'google_id' => null,
             'google_email' => null,
+            'apple_id' => null,
+            'apple_email' => null,
         ])->saveQuietly();
 
         return true;

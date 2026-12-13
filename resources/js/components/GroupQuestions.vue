@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { http, HttpError } from '../shell/http';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import GroupQuestionCard from './GroupQuestionCard.vue';
 import type { CardFeedback, Question, QuestionExtra } from './GroupQuestionCard.vue';
@@ -106,15 +107,8 @@ function replaceQuestion(updated: Question) {
     questions.value = questions.value.map((question) => (question.id === updated.id ? updated : question));
 }
 
-async function fetchQuestions(): Promise<boolean> {
-    const response = await fetch(props.questionsUrl, {
-        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        credentials: 'same-origin',
-    });
-    if (!response.ok) {
-        throw new Error(`GET ${response.status}`);
-    }
-    const data = await response.json();
+async function fetchQuestions(silent = false): Promise<boolean> {
+    const data = await http<any>(props.questionsUrl, { silent, redirectOn401: false });
     syncClock(data.server_time);
     questions.value = Array.isArray(data.questions) ? data.questions : [];
     return true;
@@ -143,37 +137,27 @@ async function answer(question: Question, optionId: number) {
 
     const url = props.answerUrlTemplate.replace('{id}', String(question.id));
 
-    let response: Response;
-    try {
-        response = await fetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': props.csrfToken,
-            },
-            body: JSON.stringify({ question_option_id: optionId }),
-        });
-    } catch {
-        pending.value = { ...pending.value, [question.id]: null };
-        replaceQuestion(snapshot);
-        setFeedback(question.id, { kind: 'network', message: t.error_network });
-        window.showErrorToast?.(t.error_network);
-        return;
-    }
-
     let data: any = null;
+    let ok = true;
+    let status = 200;
     try {
-        data = await response.json();
-    } catch {
-        data = null;
+        data = await http<any>(url, { method: 'POST', body: { question_option_id: optionId }, silent: true });
+    } catch (error) {
+        if (!(error instanceof HttpError) || error.status === 0) {
+            pending.value = { ...pending.value, [question.id]: null };
+            replaceQuestion(snapshot);
+            setFeedback(question.id, { kind: 'network', message: t.error_network });
+            window.showErrorToast?.(t.error_network);
+            return;
+        }
+        ok = false;
+        status = error.status;
+        data = error.body;
     }
 
     pending.value = { ...pending.value, [question.id]: null };
 
-    if (response.ok && data?.question) {
+    if (ok && data?.question) {
         replaceQuestion(data.question);
         setFeedback(question.id, { kind: 'saved', message: t.saved }, 2500);
         return;
@@ -181,14 +165,14 @@ async function answer(question: Question, optionId: number) {
 
     replaceQuestion(snapshot);
 
-    if (response.status === 401 || response.status === 419) {
+    if (status === 401 || status === 419) {
         setFeedback(question.id, { kind: 'session', message: t.error_session_expired });
         window.showErrorToast?.(t.error_session_expired);
         return;
     }
 
     // 422 de validacion de Laravel llega como {message, errors}: se trata como opcion invalida
-    const code: string | undefined = data?.error ?? (response.status === 422 ? 'invalid_option' : undefined);
+    const code: string | undefined = data?.error ?? (status === 422 ? 'invalid_option' : undefined);
     const message = errorMessageFor(code, data?.error ? data?.message : undefined);
     setFeedback(question.id, { kind: 'error', message }, 6000);
     window.showErrorToast?.(message);

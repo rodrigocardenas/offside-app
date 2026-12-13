@@ -1,25 +1,24 @@
 <?php
 
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\GroupController;
-use App\Http\Controllers\QuestionController;
-use App\Http\Controllers\ChatController;
-use App\Http\Controllers\RankingController;
-use App\Http\Controllers\MarketController;
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\GoogleAuthController;
-use App\Http\Controllers\Auth\MobileOAuthController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\OnboardingController;
-use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\CompetitionController;
 use App\Http\Controllers\Admin\CompetitionController as AdminCompetitionController;
 use App\Http\Controllers\Admin\TemplateQuestionController;
 use App\Http\Controllers\AdminController;
-use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\MobileOAuthController;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\CompetitionController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GroupController;
+use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MatchesController;
+use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QuestionController;
+use App\Http\Controllers\RankingController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\WorldCupSocialController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -35,26 +34,28 @@ use App\Http\Controllers\WorldCupSocialController;
 // Rutas públicas sin autenticación
 Route::get('/.well-known/assetlinks.json', function () {
     $filePath = public_path('.well-known/assetlinks.json');
-    if (!file_exists($filePath)) {
+    if (! file_exists($filePath)) {
         abort(404);
     }
     $content = file_get_contents($filePath);
+
     return response($content, 200, [
         'Content-Type' => 'application/json',
-        'Access-Control-Allow-Origin' => '*'
+        'Access-Control-Allow-Origin' => '*',
     ]);
 })->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class);
 
 // Ruta alternativa: /assetlinks.json (para Android App Links como fallback)
 Route::get('/assetlinks.json', function () {
     $filePath = public_path('.well-known/assetlinks.json');
-    if (!file_exists($filePath)) {
+    if (! file_exists($filePath)) {
         abort(404);
     }
     $content = file_get_contents($filePath);
+
     return response($content, 200, [
         'Content-Type' => 'application/json',
-        'Access-Control-Allow-Origin' => '*'
+        'Access-Control-Allow-Origin' => '*',
     ]);
 })->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class);
 
@@ -66,6 +67,11 @@ Route::middleware('guest')->group(function () {
 // Google OAuth Routes (accesibles para guests y autenticados)
 Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google');
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+
+// C16: Iniciar sesion con Apple (el callback es un POST cross-site de Apple: sin CSRF)
+Route::get('/auth/apple', [\App\Http\Controllers\Auth\AppleAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.apple');
+Route::post('/auth/apple/callback', [\App\Http\Controllers\Auth\AppleAuthController::class, 'callback'])->middleware('throttle:20,1')->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class)->name('auth.apple.callback');
+Route::post('/api/auth/mobile/apple-login', [\App\Http\Controllers\Auth\AppleAuthController::class, 'nativeLogin'])->middleware('throttle:10,1')->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class)->name('api.mobile.apple.login');
 
 // Mobile OAuth Routes (para Capacitor - sin CSRF)
 Route::post('/api/auth/mobile/google-login', [MobileOAuthController::class, 'mobileGoogleLogin'])->name('api.mobile.google.login')->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class);
@@ -229,32 +235,32 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 Route::get('/avatars/{filename}', function ($filename) {
     // 1. WHITELIST CHECK: Only allow safe filenames
     // Pattern: alphanumeric, dot, dash, underscore (max 255 chars)
-    if (!preg_match('/^[a-zA-Z0-9._-]{1,255}$/', $filename)) {
+    if (! preg_match('/^[a-zA-Z0-9._-]{1,255}$/', $filename)) {
         abort(403, 'Invalid filename format');
     }
 
     // 2. SAFE PATH CONSTRUCTION
     $basePath = storage_path('app/public/avatars');
-    $path = $basePath . DIRECTORY_SEPARATOR . $filename;
+    $path = $basePath.DIRECTORY_SEPARATOR.$filename;
 
     // 3. PATH VALIDATION: Ensure path is within avatars directory
     // This prevents directory traversal even if filename validation fails
     $realPath = realpath($path);
     $realBasePath = realpath($basePath);
 
-    if (!$realPath || !$realBasePath || strpos($realPath, $realBasePath) !== 0) {
+    if (! $realPath || ! $realBasePath || strpos($realPath, $realBasePath) !== 0) {
         abort(403, 'Access denied');
     }
 
     // 4. FILE EXISTENCE CHECK
-    if (!file_exists($realPath) || !is_file($realPath)) {
+    if (! file_exists($realPath) || ! is_file($realPath)) {
         abort(404, 'Avatar not found');
     }
 
     // 5. FILE TYPE VALIDATION (optional but recommended)
     $allowed_mimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
     $mime = mime_content_type($realPath);
-    if (!in_array($mime, $allowed_mimes)) {
+    if (! in_array($mime, $allowed_mimes)) {
         abort(403, 'Invalid file type');
     }
 
@@ -265,11 +271,11 @@ Route::get('/avatars/{filename}', function ($filename) {
         ->header('Content-Type', $mime)
         ->header('Cache-Control', 'public, max-age=31536000')
         ->header('X-Content-Type-Options', 'nosniff')
-        ->header('Content-Disposition', 'inline; filename="' . basename($realPath) . '"');
+        ->header('Content-Disposition', 'inline; filename="'.basename($realPath).'"');
 })->where('filename', '[a-zA-Z0-9._-]{1,255}');
 
 // Ruta para limpiar cache del service worker
-Route::get('/clear-cache', function() {
+Route::get('/clear-cache', function () {
     return view('clear-cache');
 })->name('clear-cache');
 

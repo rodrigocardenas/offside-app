@@ -25,8 +25,12 @@
             isNative: function () { return platform === 'ios' || platform === 'android'; }
         };
 
+        if (platform === 'android') document.documentElement.classList.add('platform-android-app');
+
         if (!isIOS) return;
         document.documentElement.classList.add('platform-ios');
+        // T97: solo la app iOS nativa (Capacitor) oculta Google (App Store 4.8); Safari en iOS lo muestra
+        if (platform === 'ios') document.documentElement.classList.add('platform-ios-app');
 
         // Tienda oculta en iOS: si se entra directamente a /market, volver a los grupos
         if (/^\/market(\/|$)/.test(window.location.pathname)) {
@@ -36,4 +40,5 @@
 </script>
 <style>
     html.platform-ios [data-hide-on-ios] { display: none !important; }
+    html.platform-ios-app [data-hide-on-ios-app] { display: none !important; }
 </style>

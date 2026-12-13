@@ -776,5 +776,12 @@ return [
         'dashboard' => 'Admin panel',
         'live' => 'Live shows',
         'community' => 'Community',
+        'nav' => 'Admin navigation',
+        'questions' => 'Questions',
+        'templates' => 'Templates',
+        'teams' => 'Teams',
+        'health' => 'Health',
+        'verification' => 'Verification',
+        'cloudflare' => 'Cloudflare',
     ],
 ];

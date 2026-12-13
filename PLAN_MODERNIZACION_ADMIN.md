@@ -145,65 +145,65 @@ app/Http/Controllers/Admin/
 ## 📋 Tareas por Hacer
 
 ### FASE 1: Setup y Rutas
-- [ ] **1.1** Registrar ruta `/admin/template-questions` en `routes/admin.php`
+- [x] **1.1** Registrar ruta `/admin/template-questions` en `routes/admin.php`
 - [ ] **1.2** Crear plan de colores para cada módulo (Questions, Teams, Templates)
 
 ### FASE 2: Modernizar Dashboard Principal
-- [ ] **2.1** Reemplazar `resources/views/admin/dashboard.blade.php`
+- [x] **2.1** Reemplazar `resources/views/admin/dashboard.blade.php`
   - Usar layout dark moderno (slate-950)
   - Crear cards con gradientes para cada módulo
   - Agregar estadísticas rápidas (contadores)
   - Navegación clara a mantendores (Questions, Teams, Templates)
 
 ### FASE 3: Modernizar Questions
-- [ ] **3.1** Reemplazar `admin/questions/index.blade.php`
+- [x] **3.1** Reemplazar `admin/questions/index.blade.php`
   - Tabla moderna con filtros
   - Botón "+ Nueva Pregunta" (sky-500)
   - Acciones (editar/eliminar) con iconos
   
-- [ ] **3.2** Reemplazar `admin/questions/create.blade.php`
+- [x] **3.2** Reemplazar `admin/questions/create.blade.php`
   - Formulario moderno con inputs estilizados
   - Validación inline
   
-- [ ] **3.3** Reemplazar `admin/questions/edit.blade.php`
+- [x] **3.3** Reemplazar `admin/questions/edit.blade.php`
   - Formulario moderno (reutilizar crear)
 
 ### FASE 4: Modernizar Template Questions
-- [ ] **4.1** Reemplazar `admin/template-questions/index.blade.php`
+- [x] **4.1** Reemplazar `admin/template-questions/index.blade.php`
   - Tabla moderna
   - Filtros por competencia
   
-- [ ] **4.2** Reemplazar `admin/template-questions/create.blade.php`
+- [~] **4.2** Reemplazar `admin/template-questions/create.blade.php` (vista desalineada con el controlador)
   - Formulario moderno
   
-- [ ] **4.3** Reemplazar `admin/template-questions/edit.blade.php`
+- [~] **4.3** Reemplazar `admin/template-questions/edit.blade.php` (vista desalineada con el controlador)
   - Formulario moderno
 
 ### FASE 5: Modernizar Teams
-- [ ] **5.1** Reemplazar `admin/teams/index.blade.php`
+- [x] **5.1** Reemplazar `admin/teams/index.blade.php`
   - Tabla moderna con grid responsive
   - Búsqueda/filtros
   
-- [ ] **5.2** Reemplazar `admin/teams/create.blade.php`
+- [x] **5.2** Reemplazar `admin/teams/create.blade.php`
   - Formulario moderno
   
-- [ ] **5.3** Reemplazar `admin/teams/edit.blade.php`
+- [x] **5.3** Reemplazar `admin/teams/edit.blade.php`
   - Formulario moderno
 
 ### FASE 6: Actualizar Dashboard para Agregar Mantendores
-- [ ] **6.1** Modificar `AdminController::index()` para pasar contadores
+- [x] **6.1** Modificar `AdminController::index()` para pasar contadores
   - Total questions
   - Total template questions
   - Total teams
   - Últimos cambios
   
-- [ ] **6.2** Actualizar dashboard.blade.php con cards para Teams
+- [x] **6.2** Actualizar dashboard.blade.php con cards para Teams
 
 ### FASE 7: Testing y Validación
 - [ ] **7.1** Verificar que no haya errores 500
-- [ ] **7.2** Testear CRUD de cada módulo
-- [ ] **7.3** Validar dark mode en todas las páginas
-- [ ] **7.4** Verificar responsive design mobile
+- [~] **7.2** Testear CRUD de cada módulo (Equipos OK; Plantillas bloqueado por controlador, ver reporte T100)
+- [x] **7.3** Validar dark mode en todas las páginas
+- [x] **7.4** Verificar responsive design mobile
 
 ---
 

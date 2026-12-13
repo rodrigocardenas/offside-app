@@ -2,15 +2,14 @@
 
 namespace App\Console;
 
+use App\Jobs\SendDailyPointsEarnedPushNotification;
+use App\Jobs\SendDailyUnanswerQuestionReminderPushNotification;
+use App\Jobs\SendRankingOvertakenPushNotification;
+use App\Jobs\UpdateFinishedMatchesJob;
+use App\Jobs\UpdateGroupTotalPointsJob;
+use App\Jobs\VerifyFinishedMatchesHourlyJob;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
-use App\Console\Commands\UpdateFootballData;
-use App\Jobs\VerifyFinishedMatchesHourlyJob;
-use App\Jobs\UpdateFinishedMatchesJob;
-use App\Jobs\SendDailyUnanswerQuestionReminderPushNotification;
-use App\Jobs\UpdateGroupTotalPointsJob;
-use App\Jobs\SendRankingOvertakenPushNotification;
-use App\Jobs\SendDailyPointsEarnedPushNotification;
 use Illuminate\Support\Facades\Log;
 
 class Kernel extends ConsoleKernel
@@ -35,7 +34,7 @@ class Kernel extends ConsoleKernel
 
         // PIPELINE DIARIO:
         // 1️⃣ Cada hora: Actualizar status de partidos terminados (API Football + Gemini)
-        $schedule->job(new UpdateFinishedMatchesJob())
+        $schedule->job(new UpdateFinishedMatchesJob)
             ->hourly()
             ->name('update-finished-matches')
             ->withoutOverlapping(10)
@@ -52,7 +51,7 @@ class Kernel extends ConsoleKernel
         // 2️⃣ Cada hora (15 minutos después): Verificar respuestas de partidos ya terminados
         // Este job DEPENDE de que UpdateFinishedMatchesJob haya marcado los partidos como FINISHED
         // BUG #7 FIX: Aumentar timing gap de :05 a :15 para dar más tiempo a ProcessMatchBatchJob
-        $schedule->job(new VerifyFinishedMatchesHourlyJob())
+        $schedule->job(new VerifyFinishedMatchesHourlyJob)
             ->hourlyAt(15)
             ->timezone('UTC')
             ->name('verify-matches-hourly')
@@ -68,7 +67,7 @@ class Kernel extends ConsoleKernel
 
         // 3️⃣ Cada hora (:20): Health check del ciclo de verificación (BUG #7 FIX)
         // Monitorea que el flujo de resultados → verificación → puntos está funcionando
-        $schedule->job(new \App\Jobs\VerifyBatchHealthCheckJob())
+        $schedule->job(new \App\Jobs\VerifyBatchHealthCheckJob)
             ->hourly()
             ->timezone('UTC')
             ->at(':20')  // 20 minutos después de la hora
@@ -85,7 +84,7 @@ class Kernel extends ConsoleKernel
             ->onOneServer()
             ->withoutOverlapping(5);
 
-        $schedule->job(new UpdateGroupTotalPointsJob())
+        $schedule->job(new UpdateGroupTotalPointsJob)
             ->hourly()
             ->name('update-group-total-points')
             ->timezone('UTC')
@@ -103,7 +102,7 @@ class Kernel extends ConsoleKernel
 
         // 4️⃣ Diaria (18:00 UTC): Enviar reminder de preguntas sin responder
         // Notifica a usuarios si tienen preguntas predictivas pendientes de responder
-        $schedule->job(new SendDailyUnanswerQuestionReminderPushNotification())
+        $schedule->job(new SendDailyUnanswerQuestionReminderPushNotification)
             ->dailyAt('18:00')
             ->timezone('UTC')
             ->name('daily-unanswer-questions-reminder')
@@ -118,14 +117,14 @@ class Kernel extends ConsoleKernel
             });
 
         // 5️⃣ Diaria (19:00 UTC): Notificar puntos ganados en el día
-        $schedule->job(new SendDailyPointsEarnedPushNotification())
+        $schedule->job(new SendDailyPointsEarnedPushNotification)
             ->dailyAt('19:00')
             ->timezone('UTC')
             ->name('daily-points-earned')
             ->withoutOverlapping(10);
 
         // 6️⃣ Diaria (20:00 UTC): Notificar cuando el usuario ha sido superado en el ranking
-        $schedule->job(new SendRankingOvertakenPushNotification())
+        $schedule->job(new SendRankingOvertakenPushNotification)
             ->dailyAt('20:00')
             ->timezone('UTC')
             ->name('ranking-overtaken-check')
@@ -146,6 +145,14 @@ class Kernel extends ConsoleKernel
                     'error' => $exception->getMessage(),
                 ]);
             });
+
+        // 8️⃣ Semanal (domingos 04:30 Europe/Madrid): limpiar tokens push caducados
+        $schedule->command('push:prune-subscriptions')
+            ->weeklyOn(0, '04:30')
+            ->timezone('Europe/Madrid')
+            ->name('prune-push-subscriptions')
+            ->withoutOverlapping(60)
+            ->onOneServer();
     }
 
     /**

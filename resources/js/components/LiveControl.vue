@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { httpResult } from '../shell/http';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 /*
@@ -115,32 +116,14 @@ function toLocalInput(iso: string | null): string {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
 async function call(method: string, target: string, body?: unknown): Promise<{ ok: boolean; status: number; data: any }> {
-    try {
-        const response = await fetch(target, {
-            method,
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken() } : {}),
-            },
-            body: body === undefined ? undefined : JSON.stringify(body),
-        });
-        const data = await response.json().catch(() => null);
-        if (response.status === 401 || response.status === 419) {
-            connection.value = 'session';
-            stopped = true;
-        }
-        return { ok: response.ok, status: response.status, data };
-    } catch {
-        return { ok: false, status: 0, data: null };
+    // GET = sondeo de estado: sin toast en fallos de red (la propia isla muestra su estado de conexion)
+    const result = await httpResult(target, { method, body, cache: 'no-store', silent: method === 'GET', redirectOn401: false });
+    if (result.status === 401 || result.status === 419) {
+        connection.value = 'session';
+        stopped = true;
     }
+    return result;
 }
 
 function apply(data: ControlState) {

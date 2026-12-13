@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.admin')
 
 @php
     use Illuminate\Support\Str;
@@ -6,7 +6,7 @@
 @endphp
 
 @section('content')
-<div class="min-h-screen bg-slate-950 py-12 text-white">
+<div class="ad-legacy py-6 text-white">
     <div
         id="verification-dashboard-root"
         class="mx-auto flex max-w-7xl flex-col gap-10 px-6"

@@ -49,3 +49,7 @@ test_output.txt
 
 # Playwright MCP screenshots/traces
 /.playwright-mcp/
+
+# Apple Sign In: clave privada .p8 (nunca en git)
+/storage/app/keys/
+*.p8
