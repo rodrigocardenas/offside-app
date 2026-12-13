@@ -51,4 +51,16 @@ return [
         'redirect' => env('GOOGLE_CALLBACK_URL'),
     ],
 
+    // C16: Iniciar sesion con Apple. Activo solo con client_id, team_id, key_id y el .p8 presente.
+    'apple' => [
+        'client_id' => env('APPLE_CLIENT_ID'),
+        'bundle_id' => env('APPLE_BUNDLE_ID'),
+        'team_id' => env('APPLE_TEAM_ID'),
+        'key_id' => env('APPLE_KEY_ID'),
+        'private_key_path' => (env('APPLE_PRIVATE_KEY_PATH') ?: storage_path('app/keys/apple/AuthKey.p8')),
+        'redirect' => env('APPLE_REDIRECT_URI', rtrim((string) env('APP_URL'), '/').'/auth/apple/callback'),
+        'enabled' => (bool) (env('APPLE_CLIENT_ID') && env('APPLE_TEAM_ID') && env('APPLE_KEY_ID')
+            && is_file((env('APPLE_PRIVATE_KEY_PATH') ?: storage_path('app/keys/apple/AuthKey.p8')))),
+    ],
+
 ];

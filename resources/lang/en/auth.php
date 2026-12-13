@@ -25,6 +25,9 @@ return [
     'google_return_button' => 'Open the app',
     'google_login_expired' => 'The Google sign-in has expired. Please try again.',
     'google_login_failed' => 'Google sign-in could not be completed. Please try again.',
+    'apple_login_expired' => 'Apple sign-in has expired. Please try again.',
+    'apple_login_failed' => 'Apple sign-in could not be completed. Please try again.',
+    'apple_unavailable' => 'Apple sign-in is not available right now.',
     'name_login_protected' => 'This account is protected: sign in with Google.',
     'name_login_other_device' => 'That name is already in use on another device. Choose another name or sign in with Google.',
     // T78 (C12): name login help

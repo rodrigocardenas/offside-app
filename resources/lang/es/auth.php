@@ -25,6 +25,9 @@ return [
     'google_return_button' => 'Abrir la app',
     'google_login_expired' => 'El login con Google ha caducado. Inténtalo de nuevo.',
     'google_login_failed' => 'No se pudo completar el login con Google. Inténtalo de nuevo.',
+    'apple_login_expired' => 'El login con Apple ha caducado. Inténtalo de nuevo.',
+    'apple_login_failed' => 'No se pudo completar el login con Apple. Inténtalo de nuevo.',
+    'apple_unavailable' => 'El login con Apple no está disponible ahora mismo.',
     'name_login_protected' => 'Esta cuenta está protegida: entra con Google.',
     'name_login_other_device' => 'Ese nombre ya está en uso en otro dispositivo. Elige otro nombre o entra con Google.',
     // T78 (C12): ayuda en el login por nombre
