@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => {
                     'resources/css/live.css',
                     'resources/js/live.js',
                     'resources/css/live-admin.css',
+                    'resources/css/admin.css',
                     'resources/js/community-admin.js'
                 ],
                 refresh: true,
@@ -41,6 +42,7 @@ export default defineConfig(({ mode }) => {
                     live: 'resources/js/live.js',
                     'live-css': 'resources/css/live.css',
                     'live-admin-css': 'resources/css/live-admin.css',
+                    'admin-css': 'resources/css/admin.css',
                     'community-admin': 'resources/js/community-admin.js'
                 },
                 output: {

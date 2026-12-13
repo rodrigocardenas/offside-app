@@ -775,5 +775,12 @@ return [
         'dashboard' => 'Panel admin',
         'live' => 'Directos',
         'community' => 'Comunidad',
+        'nav' => 'Navegación del admin',
+        'questions' => 'Preguntas',
+        'templates' => 'Plantillas',
+        'teams' => 'Equipos',
+        'health' => 'Salud',
+        'verification' => 'Verificación',
+        'cloudflare' => 'Cloudflare',
     ],
 ];
