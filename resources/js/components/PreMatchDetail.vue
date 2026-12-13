@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { http, HttpError } from '../shell/http';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import PreMatchHowTo from './PreMatchHowTo.vue';
 import PmSheet from './PmSheet.vue';
@@ -152,42 +153,8 @@ const losers = computed(() => {
 });
 
 // ---------- Red ----------
-class HttpError extends Error {
-    constructor(public status: number, public code?: string, public serverMessage?: string, public fieldErrors?: Record<string, string[]>) {
-        super(`HTTP ${status}`);
-    }
-}
-
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
 async function send<T = any>(url: string, method = 'GET', body?: unknown): Promise<T> {
-    let response: Response;
-    try {
-        response = await fetch(url, {
-            method,
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken() } : {}),
-            },
-            credentials: 'same-origin',
-            body: body === undefined ? undefined : JSON.stringify(body),
-        });
-    } catch {
-        throw new HttpError(0);
-    }
-    let json: any = null;
-    try {
-        json = await response.json();
-    } catch {
-        json = null;
-    }
-    if (!response.ok) {
-        throw new HttpError(response.status, json?.error, json?.message, json?.errors);
-    }
-    return json as T;
+    return http<T>(url, { method, body });
 }
 
 function describeError(error: unknown): { kind: ErrorKind; message: string } {
@@ -221,7 +188,7 @@ function writeErrorMessage(error: unknown): string {
         if (error.code && t[key] !== key) {
             return t[key];
         }
-        const firstField = error.fieldErrors ? Object.values(error.fieldErrors)[0]?.[0] : null;
+        const firstField = error.body?.errors ? Object.values(error.body.errors as Record<string, string[]>)[0]?.[0] : null;
         return firstField || error.serverMessage || t.error_generic;
     }
     return t.error_generic;
@@ -282,23 +249,21 @@ async function pollOnce() {
     try {
         const url = new URL(polling.events_url, window.location.origin);
         url.searchParams.set('last_id', String(lastEventId ?? 0));
-        const response = await fetch(url.toString(), {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin',
-        });
-        if (response.status === 401 || response.status === 403 || response.status === 419) {
-            stopPolling();
-            return;
+        let body: any;
+        try {
+            body = await http(url.toString(), { silent: true, redirectOn401: false });
+        } catch (error) {
+            if (error instanceof HttpError && [401, 403, 419].includes(error.status)) {
+                stopPolling();
+                return;
+            }
+            if (error instanceof HttpError && error.status === 429) {
+                pollBackoff = Math.min(pollBackoff * 2, 6);
+                scheduleNext(interval * pollBackoff);
+                return;
+            }
+            throw error;
         }
-        if (response.status === 429) {
-            pollBackoff = Math.min(pollBackoff * 2, 6);
-            scheduleNext(interval * pollBackoff);
-            return;
-        }
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        const body = await response.json();
         const hadBaseline = lastEventId !== null;
         lastEventId = Number(body?.last_id ?? lastEventId ?? 0);
         pollBackoff = 1;

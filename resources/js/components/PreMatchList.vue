@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { http, HttpError } from '../shell/http';
 import { computed, onMounted, ref } from 'vue';
 import PreMatchHowTo from './PreMatchHowTo.vue';
 import { usePreMatchCover } from './usePreMatchCover';
@@ -124,32 +125,8 @@ const emptyText = computed(() => {
     return t[`empty_${filter.value}`];
 });
 
-class HttpError extends Error {
-    constructor(public status: number, public serverMessage?: string) {
-        super(`HTTP ${status}`);
-    }
-}
-
 async function request(): Promise<PreMatchResponse> {
-    let response: Response;
-    try {
-        response = await fetch(props.endpoint, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin',
-        });
-    } catch {
-        throw new HttpError(0);
-    }
-    if (!response.ok) {
-        let body: any = null;
-        try {
-            body = await response.json();
-        } catch {
-            body = null;
-        }
-        throw new HttpError(response.status, body?.message);
-    }
-    return response.json();
+    return http<PreMatchResponse>(props.endpoint);
 }
 
 function describeError(error: unknown): { kind: ErrorKind; message: string } {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { httpResult } from '../shell/http';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
 /*
@@ -107,30 +108,22 @@ const result = computed(() => {
 });
 const correctLabel = computed(() => question.value?.options.find((option) => option.key === question.value?.correct_key)?.label ?? '');
 
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
 async function poll() {
     if (stopped || inFlight) {
         return;
     }
     inFlight = true;
     try {
-        const response = await fetch(props.stateUrl, {
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            cache: 'no-store',
-        });
-        if (response.status === 401 || response.status === 419) {
+        const result = await httpResult<State>(props.stateUrl, { cache: 'no-store', silent: true, redirectOn401: false });
+        if (result.status === 401 || result.status === 419) {
             connection.value = 'session';
             stopped = true;
             return;
         }
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
+        if (!result.ok || !result.data) {
+            throw new Error(`HTTP ${result.status}`);
         }
-        const body: State = await response.json();
+        const body: State = result.data;
         const server = new Date(body.server_time).getTime();
         if (!Number.isNaN(server)) {
             clockOffset.value = server - Date.now();
@@ -178,22 +171,16 @@ async function answer(option: Option) {
     localAnswers[q.id] = option.key; // confirmacion visual inmediata
     navigator.vibrate?.(30);
     try {
-        const response = await fetch(props.answerUrlTemplate.replace('{question}', String(q.id)), {
+        const response = await httpResult(props.answerUrlTemplate.replace('{question}', String(q.id)), {
             method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrfToken(),
-            },
-            body: JSON.stringify({ option_key: option.key }),
+            body: { option_key: option.key },
+            redirectOn401: false,
         });
         if (response.ok) {
             announcement.value = t.answer_sent;
             return;
         }
-        const body = await response.json().catch(() => null);
+        const body = response.data;
         if (response.status === 422 && body?.error === 'already_answered') {
             announcement.value = t.error_already; // se queda la del servidor en el siguiente sondeo
             delete localAnswers[q.id];

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { http, HttpError } from '../shell/http';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { usePreMatchCover } from './usePreMatchCover';
 
@@ -83,45 +84,12 @@ const isNative = (): boolean => {
 };
 
 // --- Utilidades ---
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
-class HttpError extends Error {
-    constructor(
-        public status: number,
-        public body: any
-    ) {
-        super(`HTTP ${status}`);
-    }
-}
-
 async function request(url: string, init: RequestInit = {}): Promise<any> {
-    let response: Response;
-    try {
-        response = await fetch(url, {
-            credentials: 'same-origin',
-            ...init,
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                ...(init.method && init.method !== 'GET' ? { 'X-CSRF-TOKEN': csrfToken() } : {}),
-                ...(init.headers ?? {}),
-            },
-        });
-    } catch {
-        throw new HttpError(0, null);
-    }
-    let body: any = null;
-    try {
-        body = await response.json();
-    } catch {
-        body = null;
-    }
-    if (!response.ok) {
-        throw new HttpError(response.status, body);
-    }
-    return body;
+    return http(url, {
+        method: init.method,
+        body: init.body ?? undefined,
+        headers: init.headers as Record<string, string> | undefined,
+    });
 }
 
 function describe(error: unknown): { kind: ErrorKind; message: string } {

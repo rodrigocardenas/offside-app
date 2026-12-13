@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { http, HttpError } from '../shell/http';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import PmSheet from './PmSheet.vue';
 
@@ -96,15 +97,16 @@ const deleting = ref(false);
 const deleteError = ref('');
 
 const platform = (window as any).OffsidePlatform;
-const isIOS = !!platform?.isIOS?.();
 const isNative = !!platform?.isNative?.();
+// Apple 4.8: solo se oculta Google en la app iOS nativa; en Safari (web) se ofrece con normalidad
+const isIOSApp = isNative && platform?.platform === 'ios';
 
 const user = computed(() => data.value?.user ?? null);
 const account = computed(() => data.value?.account ?? null);
 const isNameAccount = computed(() => account.value?.type === 'name');
 const showEmailField = computed(() => !!user.value && user.value.email !== null);
 const canLinkHere = computed(
-    () => isNameAccount.value && !!account.value?.can_link_google && !!data.value?.links.google_link_url && !isIOS && !isNative
+    () => isNameAccount.value && !!account.value?.can_link_google && !!data.value?.links.google_link_url && !isNative
 );
 const webHost = window.location.host;
 
@@ -172,45 +174,12 @@ function initials(name: string): string {
     );
 }
 
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
-class HttpError extends Error {
-    constructor(
-        public status: number,
-        public body: any
-    ) {
-        super(`HTTP ${status}`);
-    }
-}
-
 async function request(url: string, init: RequestInit = {}): Promise<any> {
-    let response: Response;
-    try {
-        response = await fetch(url, {
-            credentials: 'same-origin',
-            ...init,
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                ...(init.method && init.method !== 'GET' ? { 'X-CSRF-TOKEN': csrfToken() } : {}),
-                ...(init.headers ?? {}),
-            },
-        });
-    } catch {
-        throw new HttpError(0, null);
-    }
-    let body: any = null;
-    try {
-        body = await response.json();
-    } catch {
-        body = null;
-    }
-    if (!response.ok) {
-        throw new HttpError(response.status, body);
-    }
-    return body;
+    return http(url, {
+        method: init.method,
+        body: init.body ?? undefined,
+        headers: init.headers as Record<string, string> | undefined,
+    });
 }
 
 function describe(error: unknown): { kind: ErrorKind; message: string } {
@@ -602,7 +571,7 @@ declare global {
                 <template v-if="isNameAccount">
                     <p class="pf__text">
                         <i class="fas fa-mobile-screen pf__text-icon" aria-hidden="true"></i>
-                        <span>{{ isIOS || isNative ? t.account_name_ios : t.account_name_text }}</span>
+                        <span>{{ isNative ? t.account_name_ios : t.account_name_text }}</span>
                     </p>
                     <a v-if="canLinkHere" class="pf__btn pf__btn--google" :href="data.links.google_link_url!">
                         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -613,7 +582,7 @@ declare global {
                         </svg>
                         {{ t.link_google }}
                     </a>
-                    <p v-else-if="!isIOS && account?.can_link_google" class="pf__hint">
+                    <p v-else-if="!isIOSApp && account?.can_link_google" class="pf__hint">
                         <i class="fas fa-laptop" aria-hidden="true"></i>
                         <span>{{ t.link_google_web.replace(':host', webHost) }}</span>
                     </p>

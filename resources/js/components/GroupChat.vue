@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { http, HttpError } from '../shell/http';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 /*
@@ -142,42 +143,8 @@ const rows = computed(() => {
 const remaining = computed(() => MAX_LEN - draft.value.length);
 
 // ---------- Red ----------
-class HttpError extends Error {
-    constructor(public status: number, public code?: string, public serverMessage?: string) {
-        super(`HTTP ${status}`);
-    }
-}
-
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
-async function request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
-    let response: Response;
-    try {
-        response = await fetch(url, {
-            method,
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken() } : {}),
-            },
-            credentials: 'same-origin',
-            body: body === undefined ? undefined : JSON.stringify(body),
-        });
-    } catch {
-        throw new HttpError(0);
-    }
-    let json: any = null;
-    try {
-        json = await response.json();
-    } catch {
-        json = null;
-    }
-    if (!response.ok) {
-        throw new HttpError(response.status, json?.error, json?.message);
-    }
-    return json as T;
+async function request<T>(url: string, method = 'GET', body?: unknown, silent = false): Promise<T> {
+    return http<T>(url, { method, body, silent });
 }
 
 function describeError(error: unknown): { kind: ErrorKind; message: string } {
@@ -254,7 +221,7 @@ async function fetchNew() {
         return;
     }
     try {
-        const data = await request<MessagesResponse>(messagesUrl({ limit: 50, after_id: lastRealId.value }));
+        const data = await request<MessagesResponse>(messagesUrl({ limit: 50, after_id: lastRealId.value }), 'GET', undefined, true);
         const known = new Set(messages.value.map((message) => message.id));
         const fresh = (data.messages ?? []).filter((message) => !known.has(message.id));
         if (fresh.length > 0) {
@@ -296,7 +263,7 @@ async function refreshUnread() {
         return;
     }
     try {
-        const data = await request<{ unread_count: number }>(props.unreadUrl);
+        const data = await request<{ unread_count: number }>(props.unreadUrl, 'GET', undefined, true);
         setUnread(data.unread_count ?? 0);
     } catch (error) {
         const described = describeError(error);

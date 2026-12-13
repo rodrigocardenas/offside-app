@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { http } from '../shell/http';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import qrcode from 'qrcode-generator';
 
@@ -86,11 +87,7 @@ async function poll() {
         return;
     }
     try {
-        const response = await fetch(props.stateUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        const body: State = await response.json();
+        const body = await http<State>(props.stateUrl, { cache: 'no-store', silent: true, redirectOn401: false });
         const server = new Date(body.server_time).getTime();
         if (!Number.isNaN(server)) {
             clockOffset.value = server - Date.now();
