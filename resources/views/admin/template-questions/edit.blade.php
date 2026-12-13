@@ -5,7 +5,7 @@
 @endphp
 
 @section('content')
-<div class="min-h-screen bg-slate-950 py-12 text-white">
+<div class="ad-legacy py-6 text-white">
     <div class="mx-auto max-w-4xl space-y-6 px-6">
         <header class="flex items-center justify-between">
             <div>
