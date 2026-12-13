@@ -3,7 +3,6 @@
 namespace Tests\Feature\Groups;
 
 use App\Models\Group;
-use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -18,11 +17,7 @@ class GroupCreationCategoryTest extends TestCase
 
     private function appAdmin(): User
     {
-        Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin', 'description' => 'Admin']);
-        $user = User::factory()->create();
-        $user->assignRole('admin');
-
-        return $user->fresh();
+        return User::factory()->create(['is_admin' => true]);
     }
 
     private function storeGroup(User $user, array $data)

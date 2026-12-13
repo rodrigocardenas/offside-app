@@ -68,7 +68,7 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
     {
         Gate::define('viewTelescope', function ($user) {
             // Permitir acceso si el usuario es admin o si es el usuario admin rodrigocardplaz_12
-            return $user && ($user->is_admin || $user->hasRole('admin') || $user->email === 'rodrigocardplaz_12@offsideclub.com');
+            return $user && ($user->is_admin || $user->email === 'rodrigocardplaz_12@offsideclub.com');
         });
     }
 }

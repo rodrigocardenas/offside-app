@@ -180,7 +180,7 @@ class GroupController extends Controller
             'champions',
         ])->get();
 
-        $isAdmin = auth()->user()->hasRole('admin');
+        $isAdmin = (bool) auth()->user()->is_admin;
 
         return view('groups.create', compact('competitions', 'isAdmin'));
     }
@@ -208,7 +208,7 @@ class GroupController extends Controller
         // Un usuario no admin solo crea grupos 'official': se ignora la categoria enviada
         // (incluida 'amateur' o vacia) para no romper formularios antiguos. Pedir public/quiz
         // sigue siendo un intento explicito de escalar y recibe 403 mas abajo.
-        $isAppAdmin = auth()->user()->hasRole('admin');
+        $isAppAdmin = (bool) auth()->user()->is_admin;
         if (! $isAppAdmin && ! in_array($request->input('category'), ['public', 'quiz'], true)) {
             $request->merge(['category' => 'official']);
         }

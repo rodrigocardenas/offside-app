@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\LiveSession;
-use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -28,11 +27,7 @@ class AdminDashboardDataTest extends TestCase
 
     private function admin(): User
     {
-        Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin', 'description' => 'Admin']);
-        $user = User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
-        $user->assignRole('admin');
-
-        return $user;
+        return User::factory()->create(['is_admin' => true]);
     }
 
     public function test_admin_gets_stats_with_every_c17_key_as_int(): void

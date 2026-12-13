@@ -17,7 +17,7 @@ class AdminController extends Controller
     public function cloudflareImagesDashboard(): View|Factory|Application
     {
         // Check if user is admin
-        if (!auth()->user()?->hasRole('admin')) {
+        if (! auth()->user()?->is_admin) {
             abort(403, 'Únicamente administradores pueden acceder a este dashboard');
         }
 

@@ -8,7 +8,7 @@ class StoreTeamRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return auth()->check() && auth()->user()->hasRole('admin');
+        return auth()->check() && (bool) auth()->user()->is_admin;
     }
 
     public function rules(): array
