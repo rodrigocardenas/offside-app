@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreTeamRequest;
 use App\Http\Requests\Admin\UpdateTeamRequest;
-use App\Models\Stadium;
 use App\Models\Team;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class TeamController extends Controller
@@ -80,14 +80,20 @@ class TeamController extends Controller
     public function create(): View
     {
         return view('admin.teams.create', [
-            'team' => new Team(),
+            'team' => new Team,
             'stadiums' => $this->getStadiumOptions(),
         ]);
     }
 
     public function store(StoreTeamRequest $request): RedirectResponse
     {
-        $team = Team::create($request->validated());
+        $data = $request->validated();
+        // C18: teams.external_id es NOT NULL y unico; si no llega, se genera uno manual
+        if (blank($data['external_id'] ?? null)) {
+            $data['external_id'] = 'manual-'.Str::uuid();
+        }
+
+        $team = Team::create($data);
 
         return redirect()
             ->route('admin.teams.edit', $team)
@@ -104,7 +110,13 @@ class TeamController extends Controller
 
     public function update(UpdateTeamRequest $request, Team $team): RedirectResponse
     {
-        $team->update($request->validated());
+        $data = $request->validated();
+        // Vaciar el campo no debe dejar external_id a null: se conserva el actual (o se genera uno)
+        if (blank($data['external_id'] ?? null)) {
+            $data['external_id'] = $team->external_id ?: 'manual-'.Str::uuid();
+        }
+
+        $team->update($data);
 
         return redirect()
             ->route('admin.teams.edit', $team)
