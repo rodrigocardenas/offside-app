@@ -25,6 +25,8 @@
             isNative: function () { return platform === 'ios' || platform === 'android'; }
         };
 
+        if (platform === 'android') document.documentElement.classList.add('platform-android-app');
+
         if (!isIOS) return;
         document.documentElement.classList.add('platform-ios');
         // T97: solo la app iOS nativa (Capacitor) oculta Google (App Store 4.8); Safari en iOS lo muestra
