@@ -68,17 +68,17 @@
                             @if ($nameBlockedKind)
                                 <div id="name-error" class="login-name-blocked" role="alert" data-errors-inline>
                                     {{-- Con Google disponible (todo salvo iOS) --}}
-                                    <p class="login-name-blocked__msg" data-hide-on-ios>
+                                    <p class="login-name-blocked__msg" data-hide-on-ios-app>
                                         <i class="fas fa-lock" aria-hidden="true"></i>
                                         <span>{{ $message }}</span>
                                     </p>
                                     {{-- iOS: sin Google (App Store 4.8), solo la sugerencia de otro nombre --}}
-                                    <p class="login-name-blocked__msg" data-show-on-ios>
+                                    <p class="login-name-blocked__msg" data-show-on-ios-app>
                                         <i class="fas fa-lock" aria-hidden="true"></i>
                                         <span>{{ $nameBlockedKind === 'protected' ? __('auth.name_login_protected_ios') : __('auth.name_login_other_device_ios') }}</span>
                                     </p>
                                     <div class="login-name-blocked__actions">
-                                        <button type="button" class="login-name-blocked__btn login-name-blocked__btn--google" data-hide-on-ios onclick="handleGoogleLogin()">
+                                        <button type="button" class="login-name-blocked__btn login-name-blocked__btn--google" data-hide-on-ios-app onclick="handleGoogleLogin()">
                                             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
                                                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -99,8 +99,8 @@
                         @enderror
                         <p id="name-hint" class="login-name-hint">
                             <i class="fas fa-mobile-screen" aria-hidden="true"></i>
-                            <span data-hide-on-ios>{{ __('auth.name_device_hint') }}</span>
-                            <span data-show-on-ios>{{ __('auth.name_device_hint_ios') }}</span>
+                            <span data-hide-on-ios-app>{{ __('auth.name_device_hint') }}</span>
+                            <span data-show-on-ios-app>{{ __('auth.name_device_hint_ios') }}</span>
                         </p>
                     </div>
 
@@ -115,7 +115,7 @@
                     </button>
 
                     <!-- Divisor O (oculto en iOS junto con Google: App Store 4.8; ver partials/platform-detect) -->
-                    <div data-hide-on-ios style="display: flex; align-items: center; gap: 12px; margin: 16px 0;">
+                    <div data-hide-on-ios-app style="display: flex; align-items: center; gap: 12px; margin: 16px 0;">
                         <div style="flex: 1; height: 1px; background: {{ $borderColor }};"></div>
                         <span style="color: #999; font-size: 12px; font-weight: 500;">O CONTINÚA CON</span>
                         <div style="flex: 1; height: 1px; background: {{ $borderColor }};"></div>
@@ -124,7 +124,7 @@
                     <!-- Botón Google OAuth -->
                     <button
                         id="googleLoginBtn"
-                        data-hide-on-ios
+                        data-hide-on-ios-app
                         type="button"
                         onclick="handleGoogleLogin()"
                         style="width: 100%; padding: 12px 16px; background: #fff; color: #333; border: 1px solid {{ $borderColor }}; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;">
@@ -290,8 +290,8 @@
 
     <style>
         /* T78 (C12): ayuda y error del login por nombre */
-        [data-show-on-ios] { display: none !important; }
-        html.platform-ios [data-show-on-ios] { display: revert !important; }
+        [data-show-on-ios-app] { display: none !important; }
+        html.platform-ios-app [data-show-on-ios-app] { display: revert !important; }
 
         .login-name-hint {
             display: flex;
@@ -614,6 +614,12 @@
          * Obtiene la URL de OAuth de Google y la abre en el navegador
          */
         async function handleGoogleLogin() {
+            // T97: fuera de la app nativa, flujo web normal (misma pestaña, con sesion)
+            if (!(window.OffsidePlatform && window.OffsidePlatform.isNative())) {
+                window.location.href = '{{ route("auth.google") }}';
+                return;
+            }
+
             const btn = document.getElementById('googleLoginBtn');
             const originalText = btn.innerHTML;
             
