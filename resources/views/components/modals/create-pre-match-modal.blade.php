@@ -61,7 +61,7 @@
                                class="penalty-type-label"
                                data-type="POINTS"
                                style="display: block; text-align: center; padding: 12px 16px; border: 2px solid {{ $accentColor }}; border-radius: 8px; cursor: pointer; background: {{ $isDark ? 'rgba(0,222,176,0.15)' : '#e5f3f0' }}; color: {{ $accentColor }}; font-weight: 600; font-size: 13px; transition: all 0.2s ease;">
-                            💰 Petar Puntos
+                            💰 {{ __('views.pre_match_list.penalty_type_points') }}
                         </label>
                     </div>
 
