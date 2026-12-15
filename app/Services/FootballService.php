@@ -1133,10 +1133,10 @@ class FootballService
                         $eventos[] = "⚽ {$minuto}' - {$jugador} ({$equipo}) [Gol Normal]";
                         break;
                     case 'Penalty':
-                        $eventos[] = "⚽ {$minuto}' - {$jugador} ({$equipo}) [Penalti]";
+                        $eventos[] = "⚽ {$minuto}' - {$jugador} ({$equipo}) [Penal]";
                         break;
                     case 'Missed Penalty':
-                        $eventos[] = "❌ {$minuto}' - {$jugador} ({$equipo}) [Penalti Fallado]";
+                        $eventos[] = "❌ {$minuto}' - {$jugador} ({$equipo}) [Penal Fallado]";
                         break;
                     default:
                         $eventos[] = "📊 {$minuto}' - {$jugador} ({$equipo}) [{$tipo}]";
