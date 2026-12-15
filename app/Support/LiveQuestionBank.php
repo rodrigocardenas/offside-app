@@ -32,7 +32,7 @@ class LiveQuestionBank
             ['¿Habrá gol antes del minuto 30?', ['Sí', 'No']],
             ['¿Quién marca el primer gol?', ['Local', 'Visitante', 'Nadie']],
             ['¿Más o menos de 2,5 goles?', ['Más', 'Menos']],
-            ['¿Habrá penalti en el partido?', ['Sí', 'No']],
+            ['¿Habrá penal en el partido?', ['Sí', 'No']],
             ['¿Habrá tarjeta roja?', ['Sí', 'No']],
         ];
 
@@ -49,7 +49,9 @@ class LiveQuestionBank
      */
     public static function seed(LiveSession $session): array
     {
-        $existing = $session->questions()->pluck('text')->all();
+        // T108: el texto antiguo con "penalti" cuenta como ya existente (evita duplicar al re-sembrar)
+        $existing = $session->questions()->pluck('text')
+            ->map(fn ($text) => str_ireplace('penalti', 'penal', (string) $text))->all();
         $position = (int) $session->questions()->max('position');
         $created = 0;
         $skipped = 0;

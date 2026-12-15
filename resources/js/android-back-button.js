@@ -104,7 +104,7 @@ class AndroidBackButtonHandler {
     showExitHint() {
         const message = (document.documentElement.lang || '').toLowerCase().startsWith('en')
             ? 'Press back again to exit'
-            : 'Pulsa atrás otra vez para salir';
+            : 'Presiona atrás otra vez para salir';
         if (typeof window.showInfoToast === 'function') {
             window.showInfoToast(message, EXIT_WINDOW_MS);
         }

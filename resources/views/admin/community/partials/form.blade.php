@@ -5,7 +5,7 @@
     $fallback = [
         'validation.required' => 'Este campo es obligatorio.',
         'validation.required_if' => 'Este campo es obligatorio para este tipo.',
-        'validation.required_with' => 'Rellena también el campo relacionado (nombre y enlace van juntos).',
+        'validation.required_with' => 'Completa también el campo relacionado (nombre y enlace van juntos).',
         'validation.max.string' => 'Es demasiado largo.',
         'validation.max.file' => 'La imagen pesa demasiado (máximo 10 MB).',
         'validation.image' => 'Tiene que ser una imagen.',
@@ -70,7 +70,7 @@
             <span>Fecha y hora del directo (hora local)</span>
             <input type="datetime-local" value="{{ $liveValue }}" data-local-datetime="live_starts_at" data-required-for="live" @if ($msg('live_starts_at')) aria-invalid="true" @endif>
             <input type="hidden" name="live_starts_at" value="{{ $liveIso }}">
-            <small>La app muestra la cuenta atrás y avisa 5 minutos antes a quien pulse «Recordarme».</small>
+            <small>La app muestra la cuenta atrás y avisa 5 minutos antes a quien presione «Recordarme».</small>
             @if ($msg('live_starts_at'))<small class="lc-err">{{ $msg('live_starts_at') }}</small>@endif
         </label>
     </section>
