@@ -10,7 +10,7 @@ Orden de decisión en cada pulsación:
    - Las islas registran su capa al abrirse: `const off = registerLayer(() => cerrar())` y llaman a `off()` al cerrarse (hoy: `PmSheet.vue`, panel de `GroupChat.vue`). La pila es LIFO.
    - Los modales Blade (`.app-modal`, que se abren/cierran con `style.display`) se detectan solos: si hay uno visible, atrás lo oculta.
    - Un modal nuevo hecho con `.app-modal` funciona sin código; una isla nueva solo necesita `registerLayer`.
-2. **Raíz** (`/` o `/groups`) → doble pulsación en 2 s para salir (la primera muestra el toast "Pulsa atrás otra vez para salir", la segunda llama a `App.exitApp()`).
+2. **Raíz** (`/` o `/groups`) → doble pulsación en 2 s para salir (la primera muestra el toast "Presiona atrás otra vez para salir", la segunda llama a `App.exitApp()`).
 3. **Cualquier otra pantalla** → `history.back()`; si no hay historial, va a `/groups`.
 
 ## Deep links admitidos (`resources/js/deep-links.js`)
