@@ -542,7 +542,6 @@
     </div>
 
     <!-- Toast Container -->
-    <div id="toast-container" style="position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none;"></div>
 
 
 
@@ -677,13 +676,11 @@
             }
         }
 
+        // T115: un unico sistema de toast (toast-helper.js); sin emojis (los quita el helper) y sin duplicados
         function showToast(msg, type = 'info', duration = 5000) {
-            const c = { 'success': '#4CAF50', 'error': '#ff6b6b', 'warning': '#ff9500', 'info': '#2196F3' };
-            const t = document.createElement('div');
-            t.style.cssText = `background: ${c[type]}; color: #fff; padding: 16px; border-radius: 8px; font-weight: 600; animation: slideIn 0.3s;`;
-            t.textContent = msg;
-            document.getElementById('toast-container').appendChild(t);
-            setTimeout(() => { t.style.animation = 'slideOut 0.3s'; setTimeout(() => t.remove(), 300); }, duration);
+            if (typeof window.showToast === 'function') {
+                window.showToast(msg, type, duration);
+            }
         }
 
         function requestNotificationPermission() {
@@ -731,6 +728,8 @@
             // Restaurar último evento ID desde localStorage
             let lastId = parseInt(localStorage.getItem(`prematch_${preMatchId}_lastEventId`) || '0');
 
+            // T115: la primera respuesta (historial desde lastId) nunca genera toasts
+            let firstPoll = true;
             let isConnected = false;
             let backoffMultiplier = 1; // Exponential backoff multiplier
             const MAX_BACKOFF = 30000; // Max 30 seconds between retries
@@ -790,11 +789,12 @@
                             // LUEGO procesar eventos (esto es lo que toma tiempo)
                             data.events.forEach(ev => {
                                 // Marcar como "en vivo" ahora que viene de polling actual
-                                ev.is_historical = false;
+                                ev.is_historical = firstPoll;
                                 handleEvent(ev);
                             });
                         }
 
+                        firstPoll = false;
                         // Siguiente polling en 1 segundo (solo si fue exitoso)
                         setTimeout(poll, NORMAL_POLL_INTERVAL);
                     })
@@ -1035,18 +1035,29 @@
                 console.warn('⚠️ No se pudo inicializar notificaciones:', e.message);
             }
 
-            try {
-                initializePolling();  // Usar polling en lugar de SSE
-            } catch (e) {
-                console.error('❌ Error al inicializar polling:', e.message);
-                // Reintentar en 3 segundos
-                setTimeout(() => {
-                    try {
-                        initializePolling();
-                    } catch (e2) {
-                        console.error('❌ Reintento de polling falló:', e2.message);
-                    }
-                }, 3000);
+            // T115: este polling Blade es solo el respaldo. Si la isla Vue esta presente NO arranca
+            // (antes arrancaba siempre y, con lastId=0, mostraba un toast por cada evento historico);
+            // solo se inicia si la isla falla (data-island-failed). Una unica cadena de polling.
+            let legacyPollingStarted = false;
+            const startLegacyPolling = () => {
+                if (legacyPollingStarted) { return; }
+                legacyPollingStarted = true;
+                try {
+                    initializePolling();
+                } catch (e) {
+                    console.error('Error al inicializar polling:', e.message);
+                }
+            };
+            const islandEl = document.querySelector('[data-pre-match-detail]');
+            if (!islandEl) {
+                startLegacyPolling();
+            } else {
+                if (islandEl.hasAttribute('data-island-failed')) {
+                    startLegacyPolling();
+                }
+                new MutationObserver(() => {
+                    if (islandEl.hasAttribute('data-island-failed')) { startLegacyPolling(); }
+                }).observe(islandEl, { attributes: true, attributeFilter: ['data-island-failed'] });
             }
 
             const pForm = document.getElementById('propositionForm');
