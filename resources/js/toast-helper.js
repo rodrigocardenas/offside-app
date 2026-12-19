@@ -1,99 +1,103 @@
-import Toastify from 'toastify-js';
-import 'toastify-js/src/toastify.css';
-
 /**
- * Mostrar toast de éxito
+ * Toasts globales (T115). API publica estable:
+ * window.showSuccessToast / showErrorToast / showInfoToast / showWarningToast / showToast(msg, type, duration).
+ *
+ * - Sin dependencias: DOM propio, estilos `.oc-toast*` en resources/css/components.css (claro/oscuro).
+ * - Maximo 3 visibles; un mismo mensaje no se repite mientras siga visible ni durante una ventana corta.
+ * - role="status" (alert en errores), cierre al tocar, respeta prefers-reduced-motion (via CSS).
  */
-export const showSuccessToast = (message, duration = 3000) => {
-    Toastify({
-        text: message,
-        duration,
-        gravity: 'top',
-        position: 'right',
-        backgroundColor: 'linear-gradient(135deg, #34d399, #10b981)',
-        className: 'toast-success',
-        stopOnFocus: true,
-        close: true,
-    }).showToast();
+const MAX_VISIBLE = 3;
+const DEDUPE_MS = 4000;
+const DURATIONS = { success: 3000, error: 4500, info: 3000, warning: 3500 };
+const ICONS = {
+    success: 'fa-circle-check',
+    error: 'fa-circle-exclamation',
+    info: 'fa-circle-info',
+    warning: 'fa-triangle-exclamation',
 };
 
-/**
- * Mostrar toast de error
- */
-export const showErrorToast = (message, duration = 4000) => {
-    Toastify({
-        text: message,
-        duration,
-        gravity: 'top',
-        position: 'right',
-        backgroundColor: 'linear-gradient(135deg, #ef4444, #dc2626)',
-        className: 'toast-error',
-        stopOnFocus: true,
-        close: true,
-    }).showToast();
-};
+const recent = new Map(); // clave tipo|texto -> timestamp
+let container = null;
 
-/**
- * Mostrar toast de información
- */
-export const showInfoToast = (message, duration = 3000) => {
-    Toastify({
-        text: message,
-        duration,
-        gravity: 'top',
-        position: 'right',
-        backgroundColor: 'linear-gradient(135deg, #3b82f6, #2563eb)',
-        className: 'toast-info',
-        stopOnFocus: true,
-        close: true,
-    }).showToast();
-};
+// Los mensajes no llevan emojis: el icono lo pone el toast
+const clean = (message) =>
+    String(message ?? '')
+        .replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim();
 
-/**
- * Mostrar toast de advertencia
- */
-export const showWarningToast = (message, duration = 3500) => {
-    Toastify({
-        text: message,
-        duration,
-        gravity: 'top',
-        position: 'right',
-        backgroundColor: 'linear-gradient(135deg, #f59e0b, #d97706)',
-        className: 'toast-warning',
-        stopOnFocus: true,
-        close: true,
-    }).showToast();
-};
+function getContainer() {
+    if (container && container.isConnected) {
+        return container;
+    }
+    container = document.createElement('div');
+    container.className = 'oc-toasts';
+    container.setAttribute('aria-live', 'polite');
+    document.body.appendChild(container);
+    return container;
+}
 
-/**
- * Función genérica para mostrar toast
- */
+function dismiss(node) {
+    if (!node || node.dataset.closing) {
+        return;
+    }
+    node.dataset.closing = '1';
+    node.classList.add('oc-toast--out');
+    const remove = () => node.remove();
+    node.addEventListener('animationend', remove, { once: true });
+    setTimeout(remove, 400);
+}
+
 export const showToast = (message, type = 'info', duration) => {
-    const durationMap = {
-        success: 3000,
-        error: 4000,
-        info: 3000,
-        warning: 3500,
-    };
+    const text = clean(message);
+    if (!text) {
+        return;
+    }
+    const kind = ICONS[type] ? type : 'info';
+    const now = Date.now();
+    const key = `${kind}|${text}`;
+    for (const [k, at] of recent) {
+        if (now - at > DEDUPE_MS) {
+            recent.delete(k);
+        }
+    }
+    if (recent.has(key)) {
+        return;
+    }
+    recent.set(key, now);
 
-    const colorMap = {
-        success: 'linear-gradient(135deg, #34d399, #10b981)',
-        error: 'linear-gradient(135deg, #ef4444, #dc2626)',
-        info: 'linear-gradient(135deg, #3b82f6, #2563eb)',
-        warning: 'linear-gradient(135deg, #f59e0b, #d97706)',
-    };
+    const host = getContainer();
+    const visible = host.querySelectorAll('.oc-toast:not([data-closing])');
+    if (visible.length >= MAX_VISIBLE) {
+        dismiss(visible[0]);
+    }
 
-    Toastify({
-        text: message,
-        duration: duration || durationMap[type] || 3000,
-        gravity: 'top',
-        position: 'right',
-        backgroundColor: colorMap[type] || colorMap.info,
-        className: `toast-${type}`,
-        stopOnFocus: true,
-        close: true,
-    }).showToast();
+    const node = document.createElement('div');
+    node.className = `oc-toast oc-toast--${kind}`;
+    node.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+
+    const icon = document.createElement('i');
+    icon.className = `fas ${ICONS[kind]} oc-toast__icon`;
+    icon.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'oc-toast__text';
+    label.textContent = text;
+    const ms = duration || DURATIONS[kind];
+    const bar = document.createElement('span');
+    bar.className = 'oc-toast__bar';
+    bar.style.animationDuration = `${ms}ms`;
+    bar.setAttribute('aria-hidden', 'true');
+
+    node.append(icon, label, bar);
+    node.addEventListener('click', () => dismiss(node));
+    host.appendChild(node);
+    setTimeout(() => dismiss(node), ms);
 };
+
+export const showSuccessToast = (message, duration) => showToast(message, 'success', duration);
+export const showErrorToast = (message, duration) => showToast(message, 'error', duration);
+export const showInfoToast = (message, duration) => showToast(message, 'info', duration);
+export const showWarningToast = (message, duration) => showToast(message, 'warning', duration);
 
 // Exponer globalmente para uso en templates inline
 window.showSuccessToast = showSuccessToast;
