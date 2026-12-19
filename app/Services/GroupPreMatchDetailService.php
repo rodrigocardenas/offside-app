@@ -80,7 +80,7 @@ class GroupPreMatchDetailService
 
         $isCompleted = $preMatch->status === 'completed';
         $penalties = $isCompleted
-            ? GroupPenalty::where('pre_match_id', $preMatch->id)->get(['id', 'user_id', 'created_at'])
+            ? GroupPenalty::where('pre_match_id', $preMatch->id)->get(['id', 'user_id', 'is_resolved', 'created_at'])
             : collect();
 
         $userIds = $propositions->pluck('user_id')->merge($topVoters->pluck('user_id'))->unique()->values();
@@ -148,6 +148,13 @@ class GroupPreMatchDetailService
             'resolution' => $isCompleted ? [
                 'loser_ids' => $penalties->pluck('user_id')->map(fn ($id) => (int) $id)->unique()->values()->all(),
                 'resolved_at' => ($penalties->max('created_at') ?? $preMatch->updated_at)?->toIso8601String(),
+                // C20: penitencias con su estado y si quien mira puede marcarlas como pagadas.
+                'penalties' => $penalties->map(fn (GroupPenalty $penalty) => [
+                    'id' => $penalty->id,
+                    'user_id' => (int) $penalty->user_id,
+                    'fulfilled' => (bool) $penalty->is_resolved,
+                    'can_mark_paid' => ! $penalty->is_resolved && $preMatch->canBeManagedBy($user, $isMember),
+                ])->values()->all(),
             ] : null,
             'polling' => [
                 'events_url' => route('pre-matches.events-poll', $preMatch, false),

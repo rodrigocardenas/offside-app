@@ -82,6 +82,8 @@ class GroupPreMatchesService
             ->flip();
 
         $sorted = $this->sort($preMatches);
+        $preMatchesById = $preMatches->keyBy('id');
+        $isMember = DB::table('group_user')->where('group_id', $group->id)->where('user_id', $user->id)->exists();
 
         return [
             'group' => [
@@ -109,6 +111,8 @@ class GroupPreMatchesService
             'penalties' => $penalties
                 ->filter(fn (GroupPenalty $penalty) => $users->has($penalty->user_id))
                 ->map(fn (GroupPenalty $penalty) => [
+                    'can_mark_paid' => ! $penalty->is_resolved
+                        && (bool) $preMatchesById->get($penalty->pre_match_id)?->canBeManagedBy($user, $isMember),
                     'id' => $penalty->id,
                     'user' => $this->userToArray($users->get($penalty->user_id)),
                     'type' => $penalty->penalty_type,

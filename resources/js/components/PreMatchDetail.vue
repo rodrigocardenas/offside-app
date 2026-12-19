@@ -58,7 +58,7 @@ interface DetailResponse {
     };
     me: { user_id: number; can_propose: boolean; can_resolve: boolean; is_creator: boolean };
     propositions: Proposition[];
-    resolution: null | { loser_ids: number[]; resolved_at: string };
+    resolution: null | { loser_ids: number[]; resolved_at: string; penalties?: { id: number; user_id: number; fulfilled: boolean; can_mark_paid: boolean }[] };
     polling: { events_url: string; interval_s: number } | null;
 }
 
@@ -149,7 +149,11 @@ const losers = computed(() => {
     const ids = data.value?.resolution?.loser_ids ?? [];
     const people = new Map<number, Person>();
     propositions.value.forEach((p) => p.author && people.set(p.author.user_id, p.author));
-    return ids.map((id) => people.get(id) ?? { user_id: id, name: t.unknown_user, avatar_url: null });
+    const penaltyByUser = new Map((data.value?.resolution?.penalties ?? []).map((pen) => [pen.user_id, pen]));
+    return ids.map((id) => ({
+        ...(people.get(id) ?? { user_id: id, name: t.unknown_user, avatar_url: null }),
+        penalty: penaltyByUser.get(id) ?? null,
+    }));
 });
 
 // ---------- Red ----------
@@ -302,6 +306,51 @@ function onVisibilityChange() {
     } else if (status.value === 'ready' && !pollStopped) {
         // Al volver: comprobar enseguida
         scheduleNext(0);
+    }
+}
+
+
+// ---------- Marcar penitencia como pagada (C20) ----------
+const payConfirmId = ref<number | null>(null);
+const payPending = ref<Record<number, boolean>>({});
+const payError = ref('');
+
+function payErrorMessage(error: unknown): string {
+    if (error instanceof HttpError) {
+        if (error.status === 401 || error.status === 419) return t.error_session_expired;
+        if (error.status === 0) return t.error_network;
+        if (error.status === 403) return t.pay_error_forbidden;
+        if (error.status === 422) return t.pay_error_already_paid;
+    }
+    return t.pay_error_generic;
+}
+
+async function markPaid(penalty: { id: number; fulfilled: boolean; can_mark_paid: boolean }) {
+    if (payPending.value[penalty.id]) {
+        return;
+    }
+    const previous = { fulfilled: penalty.fulfilled, can_mark_paid: penalty.can_mark_paid };
+    // Optimista
+    penalty.fulfilled = true;
+    penalty.can_mark_paid = false;
+    payConfirmId.value = null;
+    payError.value = '';
+    payPending.value = { ...payPending.value, [penalty.id]: true };
+    try {
+        await http(`/api/group-penalties/${penalty.id}/paid`, { method: 'PATCH' });
+        window.showSuccessToast?.(t.pay_done);
+    } catch (error) {
+        if (error instanceof HttpError && error.status === 422) {
+            // Ya estaba pagada: se queda como pagada
+            payError.value = t.pay_error_already_paid;
+            return;
+        }
+        penalty.fulfilled = previous.fulfilled;
+        penalty.can_mark_paid = previous.can_mark_paid;
+        payError.value = payErrorMessage(error);
+        window.showErrorToast?.(payError.value);
+    } finally {
+        payPending.value = { ...payPending.value, [penalty.id]: false };
     }
 }
 
@@ -638,8 +687,23 @@ onBeforeUnmount(() => {
                             <span class="pml-penalty__name">{{ loser.name }}</span>
                             <span class="pml-penalty__desc">{{ penaltyLabel() }}</span>
                         </span>
+                        <template v-if="loser.penalty">
+                            <span class="pml-penalty__state" :class="{ 'pml-penalty__state--done': loser.penalty.fulfilled }">
+                                {{ loser.penalty.fulfilled ? t.penalty_fulfilled : t.penalty_pending }}
+                            </span>
+                            <template v-if="loser.penalty.can_mark_paid">
+                                <span v-if="payConfirmId === loser.penalty.id" class="pml-penalty__confirm">
+                                    <button type="button" class="pml-penalty__btn pml-penalty__btn--ok" :disabled="payPending[loser.penalty.id]" @click="markPaid(loser.penalty)">{{ t.pay_confirm_yes }}</button>
+                                    <button type="button" class="pml-penalty__btn" @click="payConfirmId = null">{{ t.pay_cancel }}</button>
+                                </span>
+                                <button v-else type="button" class="pml-penalty__btn" :aria-label="t.pay_mark_aria" @click="payConfirmId = loser.penalty.id">
+                                    <i class="fas fa-check" aria-hidden="true"></i> {{ t.pay_mark }}
+                                </button>
+                            </template>
+                        </template>
                     </li>
                 </ul>
+                <p v-if="payError" class="pmd__muted" role="alert">{{ payError }}</p>
             </section>
 
             <!-- Propuestas -->

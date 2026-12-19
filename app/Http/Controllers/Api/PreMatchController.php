@@ -408,7 +408,9 @@ class PreMatchController extends Controller
                     'points' => $penaltyPoints ?? 0,
                 ],
                 'penalty_description' => $preMatch->penalty_description ?? 'Penitencia del Pre Match',
-                'is_resolved' => true,
+                // C20: la penitencia SOCIAL queda pendiente hasta que se marque como pagada;
+                // los puntos (POINTS) ya se restaron arriba.
+                'is_resolved' => $preMatch->penalty_type !== 'SOCIAL',
             ]);
         }
 
@@ -423,6 +425,39 @@ class PreMatchController extends Controller
             'message' => 'Desafío resuelto exitosamente',
             'pre_match' => $preMatch->withoutRelations(),
         ]);
+    }
+
+    /**
+     * PATCH /api/group-penalties/{penalty}/paid (C20)
+     * Marcar una penitencia como pagada: creador del desafio (si sigue en el grupo) o admin de la app.
+     */
+    public function markPenaltyPaid(GroupPenalty $penalty): JsonResponse
+    {
+        $preMatch = $penalty->preMatch;
+
+        if (! $preMatch || ! $preMatch->canBeManagedBy(auth()->user())) {
+            return $this->forbidden('forbidden', 'No tienes permiso para marcar esta penitencia como pagada');
+        }
+
+        if ($penalty->is_resolved) {
+            return $this->unprocessable('already_paid', 'Esta penitencia ya está pagada');
+        }
+
+        // UPDATE condicional: si dos peticiones coinciden, solo una la marca.
+        $updated = GroupPenalty::whereKey($penalty->id)->where('is_resolved', false)
+            ->update(['is_resolved' => true, 'resolved_at' => now()]);
+
+        if ($updated === 0) {
+            return $this->unprocessable('already_paid', 'Esta penitencia ya está pagada');
+        }
+
+        $penalty->refresh();
+
+        return response()->json(['penalty' => [
+            'id' => $penalty->id,
+            'fulfilled' => true,
+            'resolved_at' => $penalty->resolved_at?->toIso8601String(),
+        ]]);
     }
 
     /**

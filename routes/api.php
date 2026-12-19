@@ -1,11 +1,10 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\MatchesController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\PushTokenController;
-use App\Http\Controllers\GroupController;
-use App\Http\Controllers\MatchesController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -43,8 +42,8 @@ Route::middleware('auth:sanctum')->group(function () {
         $userId = $request->user()->id;
 
         // Limpiar todos los caches relacionados con este usuario
-        \Illuminate\Support\Facades\Cache::forget('user_answers_' . $userId);
-        \Illuminate\Support\Facades\Cache::forget('user_groups_' . $userId);
+        \Illuminate\Support\Facades\Cache::forget('user_answers_'.$userId);
+        \Illuminate\Support\Facades\Cache::forget('user_groups_'.$userId);
 
         // Limpiar caches de grupos del usuario
         foreach ($request->user()->groups as $group) {
@@ -123,6 +122,10 @@ Route::get('/pre-matches/{preMatch}/events-poll', [\App\Http\Controllers\PreMatc
     ->middleware('auth:web')
     ->name('pre-matches.events-poll');
 
+// C20: marcar una penitencia social como pagada (creador del desafio o admin de la app)
+Route::patch('/group-penalties/{penalty}/paid', [\App\Http\Controllers\Api\PreMatchController::class, 'markPenaltyPaid'])
+    ->middleware('auth:web');
+
 // Pre Match Propositions - Votos en proposiciones
 Route::middleware('auth:web')->prefix('pre-match-propositions')->group(function () {
     Route::post('/{proposition}/vote', [\App\Http\Controllers\Api\PreMatchController::class, 'voteOnProposition']);
@@ -164,8 +167,8 @@ Route::middleware('auth:web')->group(function () {
             'headers' => [
                 'content-type' => $request->header('content-type'),
                 'accept' => $request->header('accept'),
-                'authorization' => $request->header('authorization') ? 'SET' : 'EMPTY'
-            ]
+                'authorization' => $request->header('authorization') ? 'SET' : 'EMPTY',
+            ],
         ]);
     });
 

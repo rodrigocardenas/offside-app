@@ -6752,3 +6752,34 @@ html.js-islands [data-group-chat]:not([data-island-mounted]):not([data-island-fa
     from { transform: translateY(24px); }
     to { transform: translateY(0); }
 }
+
+/* T112: marcar penitencia como pagada */
+.pml-penalty__confirm {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 6px;
+}
+
+.pml-penalty__btn {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 4px 10px;
+    color: var(--pml-accent-strong);
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pml-penalty__btn--ok {
+    color: #fff;
+    background: var(--pml-accent-strong);
+    border-color: var(--pml-accent-strong);
+}
+
+.pml-penalty__btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
