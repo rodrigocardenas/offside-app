@@ -74,6 +74,14 @@ class PreMatchApiPermissionsTest extends TestCase
         ]);
     }
 
+    private function approvedProposition(User $author): PreMatchProposition
+    {
+        $proposition = $this->proposition($author);
+        $proposition->update(['validation_status' => 'approved']);
+
+        return $proposition;
+    }
+
     private function assertForbiddenJson($response): void
     {
         $response->assertForbidden()->assertJsonStructure(['error', 'message']);
@@ -169,6 +177,7 @@ class PreMatchApiPermissionsTest extends TestCase
         $this->assertSame(0, GroupPenalty::count());
         $this->assertSame(1000, (int) DB::table('group_user')->where('user_id', $this->member->id)->value('points'));
 
+        $this->approvedProposition($this->member);
         $resolved = $this->actingAs($this->creator)->putJson($url, $body)->assertOk()->getContent();
         $this->assertStringNotContainsString('example.test', $resolved);
         $this->assertStringNotContainsString('"code"', $resolved);
@@ -178,6 +187,8 @@ class PreMatchApiPermissionsTest extends TestCase
 
     public function test_resolve_accepts_several_member_losers(): void
     {
+        $this->approvedProposition($this->member);
+        $this->approvedProposition($this->creator);
         $this->actingAs($this->creator)
             ->putJson("/api/pre-matches/{$this->preMatch->id}/resolve", ['loser_ids' => [$this->member->id, $this->creator->id, $this->member->id], 'penalty_points' => 100])
             ->assertOk();
@@ -232,6 +243,7 @@ class PreMatchApiPermissionsTest extends TestCase
 
     public function test_admin_can_resolve(): void
     {
+        $this->approvedProposition($this->member);
         $this->actingAs($this->admin())
             ->putJson("/api/pre-matches/{$this->preMatch->id}/resolve", ['loser_ids' => [$this->member->id], 'penalty_points' => 100])
             ->assertOk();

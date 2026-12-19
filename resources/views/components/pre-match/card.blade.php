@@ -8,7 +8,7 @@
     if ($preMatch->status === 'active') {
         $headerGradient = 'linear-gradient(135deg, #ffa726, #ffb74d)'; // active - naranja
         $statusIcon = '🔴';
-        $statusLabel = 'Activo';
+        $statusLabel = 'Sellado';
     } elseif ($preMatch->status === 'completed') {
         $headerGradient = 'linear-gradient(135deg, #66bb6a, #81c784)'; // completed - verde
         $statusIcon = '✅';
@@ -58,11 +58,11 @@
         ">
             @if($preMatch->penalty_type === 'POINTS')
                 <p style="color: {{ $redAccent }}; font-weight: 700; margin: 0;">
-                    💔 CASTIGO: Restar {{ $preMatch->penalty_points }} puntos
+                    💔 PENITENCIA: Restar {{ $preMatch->penalty_points }} puntos
                 </p>
             @else
                 <p style="color: {{ $orangeAccent }}; font-weight: 700; margin: 0;">
-                    📝 CASTIGO: {{ $preMatch->penalty_description }}
+                    📝 PENITENCIA: {{ $preMatch->penalty_description }}
                 </p>
             @endif
         </div>

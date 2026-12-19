@@ -131,11 +131,11 @@ const propositions = computed(() => data.value?.propositions ?? []);
 const approvedCount = computed(() => propositions.value.filter((p) => p.validation_status === 'approved').length);
 const me = computed(() => data.value?.me ?? null);
 
-// Candidatos a perder: autores de propuestas (como la resolucion Blade), sin duplicados
+// Candidatos a pagar: autores de propuestas APROBADAS (C19), sin duplicados
 const resolveCandidates = computed(() => {
     const byUser = new Map<number, { person: Person; actions: string[] }>();
     propositions.value.forEach((proposition) => {
-        if (!proposition.author) {
+        if (!proposition.author || proposition.validation_status !== 'approved') {
             return;
         }
         const entry = byUser.get(proposition.author.user_id) ?? { person: proposition.author, actions: [] };
@@ -307,13 +307,18 @@ function onVisibilityChange() {
 
 // ---------- Votar ----------
 async function vote(proposition: Proposition, approved: boolean) {
-    if (!proposition.can_vote || votePending.value[proposition.id] || !data.value) {
+    if (!proposition.can_vote || votePending.value[proposition.id] || !data.value || proposition.my_vote === approved) {
         return;
     }
     const snapshot = JSON.parse(JSON.stringify(proposition)) as Proposition;
     // Optimista
+    // (C19: se puede cambiar el voto mientras el desafio este abierto; can_vote sigue a true)
+    if (proposition.my_vote === true) {
+        proposition.approvals = Math.max(0, proposition.approvals - 1);
+    } else if (proposition.my_vote === false) {
+        proposition.rejections = Math.max(0, proposition.rejections - 1);
+    }
     proposition.my_vote = approved;
-    proposition.can_vote = false;
     if (approved) {
         proposition.approvals += 1;
     } else {
@@ -565,7 +570,7 @@ onBeforeUnmount(() => {
         </div>
 
         <template v-else-if="data && preMatch">
-            <!-- Cabecera: partido, estado y castigo -->
+            <!-- Cabecera: partido, estado y penitencia -->
             <header class="pml__hero pmd__hero" :class="{ 'pml__hero--image': coverReady }" :style="coverStyle">
                 <div class="pml__hero-top">
                     <a class="pml__back" :href="listUrl" :aria-label="t.back" :title="t.back">
@@ -752,11 +757,11 @@ onBeforeUnmount(() => {
                             {{ proposition.my_vote ? t.my_vote_yes : t.my_vote_no }}
                             <span v-if="votePending[proposition.id]" class="gq-option__spinner" aria-hidden="true"></span>
                         </p>
-                        <div v-else-if="proposition.can_vote" class="pmd-prop__vote">
-                            <button type="button" class="pmd-vote pmd-vote--yes" :disabled="votePending[proposition.id]" @click="vote(proposition, true)">
+                        <div v-if="proposition.can_vote" class="pmd-prop__vote">
+                            <button v-if="proposition.my_vote !== true" type="button" class="pmd-vote pmd-vote--yes" :disabled="votePending[proposition.id]" @click="vote(proposition, true)">
                                 <i class="fas fa-thumbs-up" aria-hidden="true"></i> {{ t.approve }}
                             </button>
-                            <button type="button" class="pmd-vote pmd-vote--no" :disabled="votePending[proposition.id]" @click="vote(proposition, false)">
+                            <button v-if="proposition.my_vote !== false" type="button" class="pmd-vote pmd-vote--no" :disabled="votePending[proposition.id]" @click="vote(proposition, false)">
                                 <i class="fas fa-thumbs-down" aria-hidden="true"></i> {{ t.reject }}
                             </button>
                         </div>

@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 /*
  * Explicador "Como se juega" de Pre Match (T62): bottom sheet casi a pantalla completa con pasos deslizables.
- * Las reglas salen de PreMatchController / GroupController (crear, proponer, votar por unanimidad, resolver, castigos).
+ * Las reglas salen de PreMatchController / GroupController (crear, proponer, votar por unanimidad, resolver, penitencias).
  * Accesible: role="dialog" + aria-modal, foco atrapado, Esc cierra, foco devuelto al cerrar; prefers-reduced-motion.
  */
 

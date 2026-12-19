@@ -44,7 +44,7 @@
                 <input type="hidden" id="preMatchMatchSelect" value="">
             </section>
 
-            {{-- 2. Tipo de castigo --}}
+            {{-- 2. Tipo de penitencia --}}
             <section class="pmc__section" aria-labelledby="pmcTypeLabel">
                 <h3 class="pmc__label" id="pmcTypeLabel">{{ $t['penalty_label'] }}</h3>
                 <div class="pmc__segmented" role="radiogroup" aria-labelledby="pmcTypeLabel">

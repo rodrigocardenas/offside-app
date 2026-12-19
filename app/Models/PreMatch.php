@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PreMatchEventService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -107,18 +108,50 @@ class PreMatch extends Model
         return ! ($hasOwnProposition ?? $this->propositions()->where('user_id', $user->id)->exists());
     }
 
-    /** Votar una propuesta: miembro, desafio abierto, no es el autor y no ha votado ya. */
+    /**
+     * Votar una propuesta (C19): miembro, desafio abierto y no es el autor. Puede cambiar su voto
+     * mientras se negocia, por eso ya no se exige no haber votado ($hasVoted se ignora; se conserva
+     * en la firma por compatibilidad).
+     */
     public function canVote(PreMatchProposition $proposition, ?User $user, ?bool $isMember = null, ?bool $hasVoted = null): bool
     {
         if (! $user || ! $this->isOpen() || (int) $proposition->user_id === (int) $user->id) {
             return false;
         }
 
-        if (! ($isMember ?? $this->isGroupMember($user))) {
+        return $isMember ?? $this->isGroupMember($user);
+    }
+
+    /**
+     * C19: sella el desafio (`active`) cuando hay al menos una propuesta y todas estan `approved`;
+     * si deja de cumplirse y estaba `active`, vuelve a `pending`. Solo actua sobre desafios abiertos.
+     * Devuelve true si el estado cambio (emite un unico evento statusChanged).
+     */
+    public function syncSealedStatus(): bool
+    {
+        if (! $this->isOpen()) {
             return false;
         }
 
-        return ! ($hasVoted ?? $proposition->votes()->where('user_id', $user->id)->exists());
+        $totals = $this->propositions()
+            ->toBase()
+            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN validation_status = 'approved' THEN 1 ELSE 0 END) as approved")
+            ->first();
+
+        $total = (int) ($totals->total ?? 0);
+        $sealed = $total > 0 && (int) ($totals->approved ?? 0) === $total;
+        $newStatus = $sealed ? 'active' : 'pending';
+
+        if ($newStatus === $this->status) {
+            return false;
+        }
+
+        $oldStatus = $this->status;
+        // Silencioso: el evento lo emite PreMatchEventService (un unico evento por cambio).
+        $this->forceFill(['status' => $newStatus])->saveQuietly();
+        PreMatchEventService::statusChanged($this, $oldStatus, $newStatus);
+
+        return true;
     }
 
     /** Borrar una propuesta: su autor, miembro, mientras no la hayan aprobado todos los miembros. */

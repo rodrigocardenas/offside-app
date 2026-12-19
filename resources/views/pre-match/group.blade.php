@@ -90,7 +90,7 @@
             <!-- Activos -->
             <div style="background: {{ $bgTertiary }}; padding: 16px; border-radius: 12px; border: 1px solid {{ $borderColor }};">
                 <p style="font-size: 12px; font-weight: 700; color: {{ $textSecondary }}; margin: 0; text-transform: uppercase;">
-                    🔴 Activos
+                    🔴 Sellados
                 </p>
                 <p style="font-size: 28px; font-weight: 700; color: #ffa726; margin: 12px 0 0 0;">
                     {{ $preMatches->where('status', 'active')->count() }}
@@ -123,7 +123,7 @@
             <button onclick="filterMatches('active')"
                     id="filterActive"
                     style="padding: 12px 16px; border: none; background: transparent; color: {{ $textSecondary }}; font-weight: 700; font-size: 13px; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s ease; white-space: nowrap;">
-                🔴 Activos
+                🔴 Sellados
             </button>
             <button onclick="filterMatches('completed')"
                     id="filterCompleted"
@@ -168,7 +168,7 @@
         @if($groupPenalties->count() > 0)
         <div style="background: {{ $bgTertiary }}; padding: 24px; border-radius: 16px; border: 1px solid {{ $borderColor }}; margin-top: 32px;">
             <h2 style="font-size: 18px; font-weight: 700; color: {{ $textPrimary }}; margin: 0 0 20px 0;">
-                ⚖️ Castigos Recientes
+                ⚖️ Penitencias recientes
             </h2>
 
             <div style="display: grid; gap: 12px;">

@@ -120,7 +120,7 @@ class GroupPreMatchDetailDataTest extends TestCase
             ->assertJsonPath('propositions.0.approvers.0.user_id', $this->creator->id)
             ->assertJsonPath('propositions.0.rejectors.0.user_id', $this->member->id)
             ->assertJsonPath('propositions.0.my_vote', false)
-            ->assertJsonPath('propositions.0.can_vote', false)
+            ->assertJsonPath('propositions.0.can_vote', true) // C19: puede cambiar su voto
             ->assertJsonPath('propositions.0.can_delete', false)
             ->assertJsonPath('resolution', null)
             ->assertJsonPath('polling', ['events_url' => "/api/pre-matches/{$this->preMatch->id}/events-poll", 'interval_s' => 10]);
@@ -267,6 +267,7 @@ class GroupPreMatchDetailDataTest extends TestCase
     {
         $url = "/api/pre-matches/{$this->preMatch->id}/resolve";
         $body = ['loser_ids' => [$this->member->id], 'penalty_points' => 200];
+        $this->proposition($this->member)->update(['validation_status' => 'approved']);
 
         $this->actingAs($this->creator)->putJson($url, $body)->assertOk();
         $this->actingAs($this->creator)->putJson($url, $body)

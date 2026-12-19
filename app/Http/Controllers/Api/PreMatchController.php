@@ -171,12 +171,16 @@ class PreMatchController extends Controller
             'description' => 'nullable|string|max:1000',
         ]);
 
+        $groupMembersCount = max(1, $preMatch->group->users()->count());
+
         $proposition = $preMatch->propositions()->create([
             ...$validated,
             'user_id' => auth()->id(),
-            'validation_status' => 'pending',
+            // C19: unanimidad = approved_votes >= miembros (con un solo miembro nace aprobada).
+            'validation_status' => $groupMembersCount <= 1 ? 'approved' : 'pending',
             'votes_count' => 1, // Ya tiene mi voto
             'approved_votes' => 1, // Yo lo aprobé automáticamente
+            'approval_percentage' => (1 / $groupMembersCount) * 100,
         ]);
 
         // Crear automáticamente mi voto de aceptación
@@ -186,13 +190,11 @@ class PreMatchController extends Controller
             'approved' => true,
         ]);
 
-        // Calcular porcentaje
-        $groupMembersCount = $preMatch->group->users->count();
-        $approvalPercentage = (1 / $groupMembersCount) * 100;
-        $proposition->update(['approval_percentage' => $approvalPercentage]);
-
         // ✨ GENERAR EVENTO: Nueva proposición creada
         PreMatchEventService::propositionCreated($proposition);
+
+        // C19: una propuesta nueva sin unanimidad devuelve el desafio sellado a pending.
+        $preMatch->syncSealedStatus();
 
         // Sin relaciones cargadas (user/preMatch.group.users llevarian email y code).
         return response()->json($proposition->withoutRelations(), 201);
@@ -218,23 +220,30 @@ class PreMatchController extends Controller
             'approved' => 'required|boolean',
         ]);
 
-        // Evitar votos múltiples del mismo usuario
-        PreMatchVote::firstOrCreate(
+        // C19: el autor ya aprobo su propia propuesta; no puede cambiarla.
+        if ((int) $proposition->user_id === (int) auth()->id()) {
+            return $this->unprocessable('own_proposition', 'No puedes votar tu propia propuesta');
+        }
+
+        // C19: se puede cambiar el voto mientras el desafio sigue abierto. Sin eventos del modelo:
+        // el servicio emite un unico evento vote.created (con los conteos ya recalculados).
+        PreMatchVote::withoutEvents(fn () => PreMatchVote::updateOrCreate(
             [
                 'pre_match_proposition_id' => $proposition->id,
                 'user_id' => auth()->id(),
             ],
             ['approved' => $validated['approved']]
-        );
+        ));
 
         // Actualizar conteos
         $totalVotes = $proposition->votes()->count();
         $approvedCount = $proposition->votes()->where('approved', true)->count();
 
         // Contar miembros del grupo
-        $groupMembersCount = $proposition->preMatch->group->users->count();
+        $groupMembersCount = max(1, $preMatch->group->users()->count());
 
-        // Determinar estado: si tiene todas las aprobaciones, cambiar a approved
+        // Determinar estado: con todas las aprobaciones pasa a approved; si un voto cambia, vuelve a pending
+        $wasApproved = $proposition->validation_status === 'approved';
         $validationStatus = $approvedCount >= $groupMembersCount ? 'approved' : 'pending';
 
         $proposition->update([
@@ -248,22 +257,12 @@ class PreMatchController extends Controller
         PreMatchEventService::voteCreated($proposition, auth()->id(), $validated['approved']);
 
         // ✨ GENERAR EVENTO: Si fue auto-aprobada por unanimidad
-        if ($validationStatus === 'approved' && $approvedCount >= $groupMembersCount) {
+        if ($validationStatus === 'approved' && ! $wasApproved) {
             PreMatchEventService::propositionAutoApproved($proposition);
         }
 
-        // Verificar si TODAS las propuestas del pre-match están aprobadas
-        $preMatch = $proposition->preMatch;
-        $totalPropositions = $preMatch->propositions()->count();
-        $approvedPropositions = $preMatch->propositions()->where('validation_status', 'approved')->count();
-
-        // Si todas las propuestas están aprobadas, cambiar estado del pre-match a 'active'
-        if ($totalPropositions > 0 && $approvedPropositions === $totalPropositions) {
-            $oldStatus = $preMatch->status;
-            $preMatch->update(['status' => 'active']);
-            // ✨ GENERAR EVENTO: Status cambió a active
-            PreMatchEventService::statusChanged($preMatch, $oldStatus, 'active');
-        }
+        // C19: sellar (active) con todas las propuestas aprobadas; volver a pending si deja de cumplirse
+        $preMatch->syncSealedStatus();
 
         // ✅ NUEVO: Obtener datos desglosados de votos con avatares
         $approvalVotes = $proposition->votes()
@@ -321,11 +320,15 @@ class PreMatchController extends Controller
         $propositionId = $proposition->id;
         $userName = $proposition->user->name;
         $preMatchId = $proposition->pre_match_id;
+        $preMatch = $proposition->preMatch;
 
         $proposition->delete();
 
         // ✨ GENERAR EVENTO: Proposición eliminada
         PreMatchEventService::propositionDeleted($preMatchId, $propositionId, $userName);
+
+        // C19: sin la propuesta pendiente puede quedar todo aprobado (active) o sin propuestas (pending)
+        $preMatch->syncSealedStatus();
 
         return response()->json(['message' => 'Propuesta eliminada']);
     }
@@ -364,6 +367,19 @@ class PreMatchController extends Controller
             ], 422);
         }
 
+        // C19: pierde quien propuso algo que SI ocurrio, es decir, el autor de una propuesta approved.
+        $authorIds = $preMatch->propositions()
+            ->where('validation_status', 'approved')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        if (array_diff($loserIds, $authorIds) !== []) {
+            return response()->json([
+                'error' => 'invalid_losers',
+                'message' => 'Solo pueden perder los autores de propuestas aprobadas',
+            ], 422);
+        }
+
         // Apply penalties to each loser
         foreach ($loserIds as $loserId) {
             // Apply penalty to loser - deduct from group_user pivot table
@@ -391,7 +407,7 @@ class PreMatchController extends Controller
                 'penalty_data' => [
                     'points' => $penaltyPoints ?? 0,
                 ],
-                'penalty_description' => $preMatch->penalty_description ?? 'Castigo por perder el desafío',
+                'penalty_description' => $preMatch->penalty_description ?? 'Penitencia del Pre Match',
                 'is_resolved' => true,
             ]);
         }
