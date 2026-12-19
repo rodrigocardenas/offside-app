@@ -646,6 +646,7 @@
 
     <!-- Pre Match Modal -->
     @include('components.modals.create-pre-match-modal', [
+        'myGroupPoints' => $myGroupPoints ?? null,
         'isDark' => $isDark,
         'bgPrimary' => $bgPrimary,
         'bgSecondary' => $bgSecondary,

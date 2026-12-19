@@ -5,7 +5,7 @@
     Los colores salen de las variables .pmh (claro/oscuro con .pmh--dark); los props de color ya no hacen falta.
     El boton atras de Android lo cierra via window.OffsideLayers (resources/js/layers.js).
 --}}
-@props(['isDark' => false])
+@props(['isDark' => false, 'myGroupPoints' => null])
 @php
     $t = trans('views.pre_match_create');
     $tPoints = trans('views.pre_match_list.penalty_type_points');
@@ -63,12 +63,16 @@
             <section class="pmc__section" id="pointsDetails" aria-labelledby="pmcPointsLabel">
                 <h3 class="pmc__label" id="pmcPointsLabel">{{ $t['points_label'] }}</h3>
                 <div class="pmc__chips" role="radiogroup" aria-labelledby="pmcPointsLabel">
-                    @foreach ([500, 1000, 2000] as $points)
+                    @foreach ([100, 500, 1000, 2000] as $points)
                         <button type="button" class="pmc__chip" role="radio" data-points="{{ $points }}" aria-checked="{{ $points === 1000 ? 'true' : 'false' }}">-{{ $points }}</button>
                     @endforeach
                     <button type="button" class="pmc__chip" role="radio" data-points="ALL" aria-checked="false">🔥 {{ $t['all'] }}</button>
                 </div>
                 <p class="pmc__hint">{{ $t['selected'] }}: <strong id="selectedPointsText">-1000</strong></p>
+                @if ($myGroupPoints !== null)
+                    <p class="pmc__hint" id="pmcMyPoints">{{ str_replace(':points', (int) $myGroupPoints, $t['my_points']) }}</p>
+                @endif
+                <p class="pmc__hint" id="pmcNoPoints" role="status" hidden>{{ $t['not_enough_points_min'] }}</p>
             </section>
 
             <section class="pmc__section" id="customPenaltyDetails" hidden>
@@ -106,6 +110,8 @@
 
     var el = function (id) { return document.getElementById(id); };
     var groupId = null;
+    var MY_POINTS = @json($myGroupPoints === null ? null : (int) $myGroupPoints);
+    var MIN_POINTS = 100;
     var points = '1000';
     var matches = [];
     var loadState = 'idle'; // idle | loading | ready | error
@@ -220,6 +226,32 @@
         el('customPenaltyDetails').hidden = !social;
     }
 
+    // C21: solo se pueden elegir importes que el creador tiene en este grupo
+    function applyPointsLimit() {
+        var pointsRadio = modal.querySelector('input[name="penaltyType"][value="POINTS"]');
+        var none = MY_POINTS !== null && MY_POINTS < MIN_POINTS;
+        modal.querySelectorAll('.pmc__chip').forEach(function (chip) {
+            var v = chip.getAttribute('data-points');
+            var amount = v === 'ALL' ? 5000 : parseInt(v, 10);
+            var blocked = MY_POINTS !== null && amount > MY_POINTS;
+            chip.disabled = blocked;
+            chip.classList.toggle('is-disabled', blocked);
+        });
+        el('pmcNoPoints').hidden = !none;
+        pointsRadio.disabled = none;
+        if (none) {
+            modal.querySelector('input[name="penaltyType"][value="SOCIAL"]').checked = true;
+            updateType();
+        }
+    }
+
+    function defaultPoints() {
+        if (MY_POINTS === null) { return '1000'; }
+        var options = [1000, 500, 100];
+        for (var i = 0; i < options.length; i++) { if (options[i] <= MY_POINTS) { return String(options[i]); } }
+        return '100';
+    }
+
     function selectPoints(value) {
         points = String(value);
         el('selectedPointsText').textContent = points === 'ALL' ? T.all : '-' + points;
@@ -262,7 +294,8 @@
         el('charCount').textContent = '0';
         modal.querySelector('input[name="penaltyType"][value="POINTS"]').checked = true;
         updateType();
-        selectPoints('1000');
+        selectPoints(defaultPoints());
+        applyPointsLimit();
         clearMatch();
         setError('');
         modal.style.display = 'flex';
@@ -278,6 +311,10 @@
         var type = penaltyType();
         var description = el('penaltyDescription').value.trim();
         if (!matchId) { setError(T.err_match); return; }
+        if (type === 'POINTS' && MY_POINTS !== null && (points === 'ALL' ? 5000 : parseInt(points, 10)) > MY_POINTS) {
+            setError(T.not_enough_points.replace(':required', points === 'ALL' ? '5000' : points).replace(':current', String(MY_POINTS)));
+            return;
+        }
         if (type === 'SOCIAL' && !description) { setError(T.err_social); el('penaltyDescription').focus(); return; }
         setError('');
 
@@ -306,6 +343,9 @@
             })
             .then(function (res) {
                 if (res.r.status === 401 || res.r.status === 419) { throw new Error(T.err_session); }
+                if (res.r.status === 422 && res.data && res.data.error === 'not_enough_points') {
+                    throw new Error(T.not_enough_points.replace(':required', String(res.data.required)).replace(':current', String(res.data.current)));
+                }
                 if (!res.r.ok) { throw new Error((res.data && res.data.message) || T.err_generic); }
                 var id = res.data && (res.data.id || res.data.pre_match_id);
                 sending = false;

@@ -54,6 +54,8 @@ class PreMatchApiPermissionsTest extends TestCase
             'penalty_points' => 500,
             'status' => 'pending',
         ]);
+        // C21: creador y miembro participan.
+        $this->preMatch->participants()->createMany([['user_id' => $this->creator->id], ['user_id' => $this->member->id]]);
     }
 
     private function admin(): User

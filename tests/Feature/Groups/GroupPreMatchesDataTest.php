@@ -63,7 +63,7 @@ class GroupPreMatchesDataTest extends TestCase
             'status' => 'Not Started',
         ]);
 
-        return PreMatch::create(array_merge([
+        $preMatch = PreMatch::create(array_merge([
             'football_match_id' => $match->id,
             'group_id' => ($group ?? $this->group)->id,
             'created_by' => $this->member->id,
@@ -71,10 +71,17 @@ class GroupPreMatchesDataTest extends TestCase
             'penalty_points' => 500,
             'status' => $status,
         ], $attributes));
+        // C21: el creador entra automaticamente como participante.
+        $preMatch->participants()->create(['user_id' => $this->member->id]);
+
+        return $preMatch;
     }
 
     private function proposition(PreMatch $preMatch, User $user, string $status = 'pending'): PreMatchProposition
     {
+        // C21: quien propone es participante.
+        $preMatch->participants()->firstOrCreate(['user_id' => $user->id]);
+
         return PreMatchProposition::create([
             'pre_match_id' => $preMatch->id,
             'user_id' => $user->id,
@@ -177,7 +184,7 @@ class GroupPreMatchesDataTest extends TestCase
         $response = $this->actingAs($voter)
             ->getJson(route('groups.pre-matches.data', $this->group))
             ->assertOk()
-            ->assertJsonPath('pre_matches.0.participants_count', 7)
+            ->assertJsonPath('pre_matches.0.participants_count', 8) // 7 autores + creador
             ->assertJsonPath('pre_matches.0.propositions_count', 8)
             ->assertJsonPath('pre_matches.0.my_status', 'voted');
 

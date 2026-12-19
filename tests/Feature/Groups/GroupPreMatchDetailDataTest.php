@@ -45,7 +45,7 @@ class GroupPreMatchDetailDataTest extends TestCase
             'home_team' => 'Real Madrid', 'away_team' => 'Bayern', 'date' => now()->addDay(), 'league' => 'CL', 'status' => 'Not Started',
         ]);
 
-        return PreMatch::create([
+        $preMatch = PreMatch::create([
             'football_match_id' => $match->id,
             'group_id' => $group->id,
             'created_by' => $this->creator->id,
@@ -54,6 +54,10 @@ class GroupPreMatchDetailDataTest extends TestCase
             'penalty_description' => 'Cena',
             'status' => $status,
         ]);
+        // C21: creador y miembro participan.
+        $preMatch->participants()->createMany([['user_id' => $this->creator->id], ['user_id' => $this->member->id]]);
+
+        return $preMatch;
     }
 
     private function admin(): User
@@ -74,6 +78,7 @@ class GroupPreMatchDetailDataTest extends TestCase
 
     private function proposition(User $author, string $action = 'Gol de cabeza'): PreMatchProposition
     {
+        $this->preMatch->participants()->firstOrCreate(['user_id' => $author->id]); // C21
         $proposition = PreMatchProposition::create([
             'pre_match_id' => $this->preMatch->id,
             'user_id' => $author->id,
@@ -111,7 +116,10 @@ class GroupPreMatchDetailDataTest extends TestCase
             ->assertJsonPath('group.members_count', 2)
             ->assertJsonPath('match.home.name', 'Real Madrid')
             ->assertJsonPath('match.score', null)
-            ->assertJsonPath('me', ['user_id' => $this->member->id, 'can_propose' => true, 'can_resolve' => false, 'is_creator' => false])
+            ->assertJsonPath('me', [
+                'user_id' => $this->member->id, 'can_propose' => true, 'can_resolve' => false, 'is_creator' => false,
+                'is_participant' => true, 'can_join' => false, 'join_block' => null, 'can_leave' => true, 'points' => 1000,
+            ])
             ->assertJsonPath('propositions.0.id', $proposition->id)
             ->assertJsonPath('propositions.0.author.user_id', $this->creator->id)
             ->assertJsonPath('propositions.0.approvals', 1)

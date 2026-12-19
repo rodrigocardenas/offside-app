@@ -480,7 +480,7 @@ class GroupController extends Controller
                     'socialQuestion' => $socialQuestion,
                     'topUsers' => $topUsers,  // Pre-sorted top 3 users
                     'currentMatchday' => null,
-                ], $this->rankingPreviewData($group)))->with('success', __('controllers.groups.joined_official_successfully'));
+                ], $this->rankingPreviewData($group), $this->myGroupPointsData($group)))->with('success', __('controllers.groups.joined_official_successfully'));
             }
             throw new GroupAccessException(
                 'No tienes acceso a este grupo',
@@ -493,7 +493,8 @@ class GroupController extends Controller
         return view('groups.show', array_merge(
             $cachedData,
             ['currentMatchday' => null],
-            $this->rankingPreviewData($group)
+            $this->rankingPreviewData($group),
+            $this->myGroupPointsData($group)
         ));
     }
 
@@ -565,7 +566,7 @@ class GroupController extends Controller
             'socialQuestion' => $socialQuestion,
             'topUsers' => $topUsers,  // Pre-sorted top 3 users
             'currentMatchday' => null,
-        ], $this->rankingPreviewData($group)));
+        ], $this->rankingPreviewData($group), $this->myGroupPointsData($group)));
     }
 
     protected function generateMatchQuestions($matches, $group)
@@ -1920,6 +1921,19 @@ class GroupController extends Controller
     }
 
     /**
+     * C21: puntos del usuario en el grupo, para el modal de crear Pre Match (minimo de puntos).
+     */
+    protected function myGroupPointsData(Group $group): array
+    {
+        return [
+            'myGroupPoints' => (int) DB::table('group_user')
+                ->where('group_id', $group->id)
+                ->where('user_id', auth()->id())
+                ->value('points'),
+        ];
+    }
+
+    /**
      * Show Pre Matches for a group
      */
     public function showPreMatches(Group $group)
@@ -1953,7 +1967,7 @@ class GroupController extends Controller
             'group' => $group,
             'preMatches' => $preMatches,
             'groupPenalties' => $groupPenalties,
-        ]);
+        ] + $this->myGroupPointsData($group));
     }
 
     /**

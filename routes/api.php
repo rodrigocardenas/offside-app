@@ -110,6 +110,11 @@ Route::middleware('auth:web')->prefix('pre-matches')->group(function () {
     // Agregar proposición de acción
     Route::post('/{preMatch}/propositions', [\App\Http\Controllers\Api\PreMatchController::class, 'addProposition']);
 
+    // C21: participantes (unirse, salir, quitar)
+    Route::post('/{preMatch}/join', [\App\Http\Controllers\Api\PreMatchController::class, 'join']);
+    Route::delete('/{preMatch}/participants/me', [\App\Http\Controllers\Api\PreMatchController::class, 'leave']);
+    Route::delete('/{preMatch}/participants/{user}', [\App\Http\Controllers\Api\PreMatchController::class, 'removeParticipantAction']);
+
     // Obtener penalizaciones asociadas
     Route::get('/{preMatch}/penalties', [\App\Http\Controllers\Api\PreMatchController::class, 'getPenalties']);
 

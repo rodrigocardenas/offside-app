@@ -211,6 +211,7 @@
     @if ($canCreatePreMatch)
         {{-- Mismos colores que en groups/show: el componente no hereda las variables de la vista (T34) --}}
         <x-modals.create-pre-match-modal
+            :myGroupPoints="$myGroupPoints ?? null"
             :isDark="$isDark"
             :bgPrimary="$bgPrimary"
             :bgSecondary="$bgSecondary"

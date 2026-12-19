@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\PreMatch;
-use App\Models\PreMatchProposition;
 use App\Models\PreMatchEvent;
+use App\Models\PreMatchProposition;
 
 class PreMatchEventService
 {
@@ -100,6 +100,21 @@ class PreMatchEventService
                 'old_status' => $oldStatus,
                 'new_status' => $newStatus,
                 'new_status_label' => $statusLabels[$newStatus] ?? $newStatus,
+            ],
+        ]);
+    }
+
+    /**
+     * C21: alguien se une, sale o es quitado del desafio (refresca el polling del detalle).
+     */
+    public static function participantChanged(PreMatch $preMatch, string $type, int $userId, string $userName): PreMatchEvent
+    {
+        return PreMatchEvent::create([
+            'pre_match_id' => $preMatch->id,
+            'event_type' => 'participant.'.$type, // joined | left | removed
+            'payload' => [
+                'user_id' => $userId,
+                'user_name' => $userName,
             ],
         ]);
     }

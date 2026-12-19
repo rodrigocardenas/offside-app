@@ -36,7 +36,7 @@ class PreMatchCreationPermissionTest extends TestCase
     private function memberOf(Group $group): User
     {
         $user = User::factory()->create();
-        $group->users()->attach($user->id);
+        $group->users()->attach($user->id, ['points' => 1000]); // C21: puntos para el minimo
 
         return $user;
     }

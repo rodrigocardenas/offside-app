@@ -21,6 +21,7 @@ const t = new Proxy(props.i18n, {
 
 const steps = computed(() => [
     { icon: 'fa-fire', anim: 'pop', title: t.step1_title, text: t.step1_text, tip: t.step1_tip },
+    { icon: 'fa-user-plus', anim: 'drop', title: t.stepj_title, text: t.stepj_text, tip: t.stepj_tip },
     { icon: 'fa-lightbulb', anim: 'glow', title: t.step2_title, text: t.step2_text, tip: t.step2_tip },
     { icon: 'fa-check-to-slot', anim: 'drop', title: t.step3_title, text: t.step3_text, tip: t.step3_tip },
     { icon: 'fa-scale-balanced', anim: 'swing', title: t.step4_title, text: t.step4_text, tip: t.step4_tip },

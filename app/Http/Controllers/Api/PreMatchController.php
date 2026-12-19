@@ -8,9 +8,11 @@ use App\Models\GroupPenalty;
 use App\Models\PreMatch;
 use App\Models\PreMatchProposition;
 use App\Models\PreMatchVote;
+use App\Models\User;
 use App\Services\PreMatchEventService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PreMatchController extends Controller
 {
@@ -42,6 +44,24 @@ class PreMatchController extends Controller
     private function unprocessable(string $error, string $message): JsonResponse
     {
         return response()->json(['error' => $error, 'message' => $message], 422);
+    }
+
+    private function notEnoughPoints(int $required, int $current): JsonResponse
+    {
+        return response()->json([
+            'error' => 'not_enough_points',
+            'message' => 'No tienes puntos suficientes en el grupo para este desafío',
+            'required' => $required,
+            'current' => $current,
+        ], 422);
+    }
+
+    /**
+     * 403 si es miembro pero no participante (C21).
+     */
+    private function notParticipant(): JsonResponse
+    {
+        return $this->forbidden('not_participant', 'Debes unirte al desafío para participar');
     }
 
     /**
@@ -100,10 +120,31 @@ class PreMatchController extends Controller
             return response()->json(['error' => 'No puedes crear desafíos en este grupo'], 403);
         }
 
+        $user = auth()->user();
+        $creatorIsMember = DB::table('group_user')->where('group_id', $group->id)->where('user_id', $user->id)->exists();
+
+        // C21: para crear un desafio de puntos hay que tener esos puntos en el grupo.
+        if ($creatorIsMember && ($validated['penalty_type'] ?? null) === 'POINTS') {
+            $required = (int) ($validated['penalty_points'] ?? 0);
+            $current = (int) DB::table('group_user')->where('group_id', $group->id)->where('user_id', $user->id)->value('points');
+            if ($current < $required) {
+                return $this->notEnoughPoints($required, $current);
+            }
+        }
+
         $validated['created_by'] = auth()->id();
         $validated['status'] = 'pending';
 
-        $preMatch = PreMatch::create($validated);
+        $preMatch = DB::transaction(function () use ($validated, $creatorIsMember, $user) {
+            $preMatch = PreMatch::create($validated);
+
+            // C21: el creador entra automaticamente si es miembro del grupo.
+            if ($creatorIsMember) {
+                $preMatch->participants()->create(['user_id' => $user->id]);
+            }
+
+            return $preMatch;
+        });
 
         return response()->json($preMatch->load(['match', 'group:id,name,category', 'creator:id,name,avatar']), 201);
     }
@@ -157,12 +198,17 @@ class PreMatchController extends Controller
             return $this->forbidden();
         }
 
-        // Reglas compartidas con el detalle (PreMatch::canPropose): abierto y una propuesta por usuario.
+        // Reglas compartidas con el detalle (PreMatch::canPropose): abierto, participante y una propuesta por usuario.
         if (! $preMatch->isOpen()) {
             return $this->unprocessable('pre_match_closed', 'Este desafío ya no admite cambios');
         }
 
-        if (! $preMatch->canPropose($user, $isMember)) {
+        $isParticipant = $preMatch->isParticipant($user);
+        if (! $isParticipant) {
+            return $this->notParticipant();
+        }
+
+        if (! $preMatch->canPropose($user, $isParticipant)) {
             return $this->unprocessable('already_proposed', 'Ya tienes una propuesta en este desafío');
         }
 
@@ -171,16 +217,13 @@ class PreMatchController extends Controller
             'description' => 'nullable|string|max:1000',
         ]);
 
-        $groupMembersCount = max(1, $preMatch->group->users()->count());
-
         $proposition = $preMatch->propositions()->create([
             ...$validated,
             'user_id' => auth()->id(),
-            // C19: unanimidad = approved_votes >= miembros (con un solo miembro nace aprobada).
-            'validation_status' => $groupMembersCount <= 1 ? 'approved' : 'pending',
+            'validation_status' => 'pending',
             'votes_count' => 1, // Ya tiene mi voto
             'approved_votes' => 1, // Yo lo aprobé automáticamente
-            'approval_percentage' => (1 / $groupMembersCount) * 100,
+            'approval_percentage' => 100,
         ]);
 
         // Crear automáticamente mi voto de aceptación
@@ -190,10 +233,13 @@ class PreMatchController extends Controller
             'approved' => true,
         ]);
 
+        // C21: unanimidad sobre participantes (con 1 participante nace aprobada)
+        $preMatch->refreshProposition($proposition);
+
         // ✨ GENERAR EVENTO: Nueva proposición creada
         PreMatchEventService::propositionCreated($proposition);
 
-        // C19: una propuesta nueva sin unanimidad devuelve el desafio sellado a pending.
+        // C19/C21: una propuesta nueva sin unanimidad devuelve el desafio sellado a pending.
         $preMatch->syncSealedStatus();
 
         // Sin relaciones cargadas (user/preMatch.group.users llevarian email y code).
@@ -220,6 +266,11 @@ class PreMatchController extends Controller
             'approved' => 'required|boolean',
         ]);
 
+        // C21: solo participantes votan.
+        if (! $preMatch->isParticipant(auth()->user())) {
+            return $this->notParticipant();
+        }
+
         // C19: el autor ya aprobo su propia propuesta; no puede cambiarla.
         if ((int) $proposition->user_id === (int) auth()->id()) {
             return $this->unprocessable('own_proposition', 'No puedes votar tu propia propuesta');
@@ -235,33 +286,20 @@ class PreMatchController extends Controller
             ['approved' => $validated['approved']]
         ));
 
-        // Actualizar conteos
-        $totalVotes = $proposition->votes()->count();
-        $approvedCount = $proposition->votes()->where('approved', true)->count();
-
-        // Contar miembros del grupo
-        $groupMembersCount = max(1, $preMatch->group->users()->count());
-
-        // Determinar estado: con todas las aprobaciones pasa a approved; si un voto cambia, vuelve a pending
+        // Recalcular (votos de participantes; unanimidad = todos los participantes)
         $wasApproved = $proposition->validation_status === 'approved';
-        $validationStatus = $approvedCount >= $groupMembersCount ? 'approved' : 'pending';
-
-        $proposition->update([
-            'votes_count' => $totalVotes,
-            'approved_votes' => $approvedCount,
-            'approval_percentage' => $totalVotes > 0 ? ($approvedCount / $totalVotes) * 100 : 0,
-            'validation_status' => $validationStatus,
-        ]);
+        $preMatch->refreshProposition($proposition);
+        $totalVotes = (int) $proposition->votes_count;
 
         // ✨ GENERAR EVENTO: Nuevo voto registrado
         PreMatchEventService::voteCreated($proposition, auth()->id(), $validated['approved']);
 
         // ✨ GENERAR EVENTO: Si fue auto-aprobada por unanimidad
-        if ($validationStatus === 'approved' && ! $wasApproved) {
+        if ($proposition->validation_status === 'approved' && ! $wasApproved) {
             PreMatchEventService::propositionAutoApproved($proposition);
         }
 
-        // C19: sellar (active) con todas las propuestas aprobadas; volver a pending si deja de cumplirse
+        // C19/C21: sellar (active) y volver a pending si deja de cumplirse
         $preMatch->syncSealedStatus();
 
         // ✅ NUEVO: Obtener datos desglosados de votos con avatares
@@ -309,11 +347,8 @@ class PreMatchController extends Controller
             return $this->forbidden('forbidden', 'No tienes permiso para eliminar esta propuesta');
         }
 
-        // Contar miembros del grupo
-        $groupMembersCount = $proposition->preMatch->group->users->count();
-
-        // Si está aprobada por todos, no se puede eliminar
-        if ($proposition->approved_votes >= $groupMembersCount) {
+        // Si está aprobada por todos los participantes, no se puede eliminar
+        if (! $proposition->preMatch->canDeleteProposition($proposition, auth()->user())) {
             return $this->unprocessable('fully_approved', 'No puedes eliminar una propuesta aprobada por todos');
         }
 
@@ -458,6 +493,112 @@ class PreMatchController extends Controller
             'fulfilled' => true,
             'resolved_at' => $penalty->resolved_at?->toIso8601String(),
         ]]);
+    }
+
+    /**
+     * POST /api/pre-matches/{id}/join (C21)
+     */
+    public function join(Request $request, PreMatch $preMatch): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $preMatch->isGroupMember($user)) {
+            return $this->forbidden();
+        }
+
+        if ($preMatch->isParticipant($user)) {
+            return $this->unprocessable('already_joined', 'Ya participas en este desafío');
+        }
+
+        if ($preMatch->status !== 'pending') {
+            return $this->unprocessable('pre_match_sealed', 'Este desafío ya está sellado');
+        }
+
+        if ($preMatch->lacksPointsToPlay($user)) {
+            return $this->notEnoughPoints((int) $preMatch->penalty_points, $preMatch->groupPointsOf($user));
+        }
+
+        try {
+            $preMatch->participants()->create(['user_id' => $user->id]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Carrera: otra peticion ya lo unio (unique pre_match_id + user_id).
+            return $this->unprocessable('already_joined', 'Ya participas en este desafío');
+        }
+
+        // Sube votes_needed: las propuestas aprobadas pueden volver a pending.
+        $preMatch->recalculatePropositions();
+        PreMatchEventService::participantChanged($preMatch, 'joined', $user->id, $user->name);
+
+        return response()->json(['participants_count' => $preMatch->participantsCount()]);
+    }
+
+    /**
+     * DELETE /api/pre-matches/{id}/participants/me (C21)
+     */
+    public function leave(Request $request, PreMatch $preMatch): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $preMatch->isParticipant($user)) {
+            return $this->unprocessable('not_participant', 'No participas en este desafío');
+        }
+
+        if ($preMatch->isCreator($user)) {
+            return $this->unprocessable('creator_cannot_leave', 'El creador no puede salir del desafío');
+        }
+
+        if ($preMatch->status !== 'pending') {
+            return $this->unprocessable('pre_match_sealed', 'Este desafío ya está sellado');
+        }
+
+        $this->removeParticipant($preMatch, $user->id);
+        PreMatchEventService::participantChanged($preMatch, 'left', $user->id, $user->name);
+
+        return response()->json(['participants_count' => $preMatch->participantsCount()]);
+    }
+
+    /**
+     * DELETE /api/pre-matches/{id}/participants/{user} (C21)
+     */
+    public function removeParticipantAction(Request $request, PreMatch $preMatch, User $user): JsonResponse
+    {
+        if (! $preMatch->canBeManagedBy($request->user())) {
+            return $this->forbidden('forbidden', 'No tienes permiso para quitar participantes de este desafío');
+        }
+
+        if ($preMatch->isCreator($user)) {
+            return $this->unprocessable('cannot_remove_creator', 'No se puede quitar al creador del desafío');
+        }
+
+        if ($preMatch->status !== 'pending') {
+            return $this->unprocessable('pre_match_sealed', 'Este desafío ya está sellado');
+        }
+
+        if (! $preMatch->participants()->where('user_id', $user->id)->exists()) {
+            return $this->unprocessable('not_participant', 'Esa persona no participa en este desafío');
+        }
+
+        $this->removeParticipant($preMatch, $user->id);
+        PreMatchEventService::participantChanged($preMatch, 'removed', $user->id, $user->name);
+
+        return response()->json(['participants_count' => $preMatch->participantsCount()]);
+    }
+
+    /**
+     * Borra participante, su propuesta y sus votos, y recalcula propuestas y estado (todo atomico).
+     */
+    private function removeParticipant(PreMatch $preMatch, int $userId): void
+    {
+        DB::transaction(function () use ($preMatch, $userId) {
+            $preMatch->participants()->where('user_id', $userId)->delete();
+            // Sus propuestas (los votos de esas propuestas caen en cascada) y sus votos en las de otros.
+            $preMatch->propositions()->where('user_id', $userId)->delete();
+            PreMatchVote::where('user_id', $userId)
+                ->whereIn('pre_match_proposition_id', $preMatch->propositions()->select('id'))
+                ->delete();
+
+            $preMatch->recalculatePropositions();
+        });
     }
 
     /**

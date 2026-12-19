@@ -52,6 +52,8 @@ class PreMatchSealedFlowTest extends TestCase
             'penalty_points' => 500,
             'status' => 'pending',
         ]);
+        // C21: los tres participan.
+        $this->preMatch->participants()->createMany([['user_id' => $this->a->id], ['user_id' => $this->b->id], ['user_id' => $this->c->id]]);
     }
 
     private function propose(User $user, string $action = 'Gol de cabeza'): PreMatchProposition
@@ -68,10 +70,22 @@ class PreMatchSealedFlowTest extends TestCase
         return $this->actingAs($user)->postJson("/api/pre-match-propositions/{$proposition->id}/vote", ['approved' => $approved]);
     }
 
-    private function seal(PreMatchProposition $proposition): void
+    /** Cada participante propone y los demas aprueban: desafio sellado (C21). */
+    private function sealAll(): array
     {
-        $this->vote($this->b, $proposition, true)->assertOk();
-        $this->vote($this->c, $proposition, true)->assertOk();
+        $propositions = [];
+        foreach ([$this->a, $this->b, $this->c] as $author) {
+            $propositions[] = $this->propose($author, 'Accion '.$author->id);
+        }
+        foreach ($propositions as $proposition) {
+            foreach ([$this->a, $this->b, $this->c] as $voter) {
+                if ($voter->id !== (int) $proposition->user_id) {
+                    $this->vote($voter, $proposition->fresh(), true)->assertOk();
+                }
+            }
+        }
+
+        return $propositions;
     }
 
     public function test_member_can_change_vote_and_counters_are_recalculated(): void
@@ -99,49 +113,30 @@ class PreMatchSealedFlowTest extends TestCase
         $this->assertTrue((bool) PreMatchVote::where('user_id', $this->a->id)->value('approved'));
     }
 
-    public function test_unanimity_seals_and_a_changed_vote_reopens(): void
+    public function test_unanimity_of_participants_seals_and_a_changed_vote_reopens(): void
     {
-        $proposition = $this->propose($this->a);
-        $this->assertSame('pending', $this->preMatch->fresh()->status);
-
-        $this->seal($proposition);
-        $this->assertSame('approved', $proposition->fresh()->validation_status);
+        [$first] = $this->sealAll();
+        $this->assertSame('approved', $first->fresh()->validation_status);
         $this->assertSame('active', $this->preMatch->fresh()->status);
 
-        // Un miembro cambia a rechazar: deja de haber unanimidad.
-        $this->vote($this->c, $proposition, false)->assertOk();
-        $this->assertSame('pending', $proposition->fresh()->validation_status);
+        // Un participante cambia a rechazar: deja de haber unanimidad.
+        $this->vote($this->c, $first, false)->assertOk();
+        $this->assertSame('pending', $first->fresh()->validation_status);
         $this->assertSame('pending', $this->preMatch->fresh()->status);
 
         // Vuelve a aprobar: sellado otra vez.
-        $this->vote($this->c, $proposition, true)->assertOk();
+        $this->vote($this->c, $first, true)->assertOk();
         $this->assertSame('active', $this->preMatch->fresh()->status);
     }
 
-    public function test_new_proposition_on_active_pre_match_returns_to_pending(): void
-    {
-        $this->seal($this->propose($this->a));
-        $this->assertSame('active', $this->preMatch->fresh()->status);
-
-        $this->propose($this->b, 'Penal');
-        $this->assertSame('pending', $this->preMatch->fresh()->status);
-    }
-
-    public function test_deleting_the_only_pending_proposition_seals_the_rest(): void
+    public function test_it_does_not_seal_until_every_participant_has_a_proposition(): void
     {
         $first = $this->propose($this->a);
-        $this->seal($first);
-        $second = $this->propose($this->b, 'Penal');
-        $this->assertSame('pending', $this->preMatch->fresh()->status);
+        $this->vote($this->b, $first, true)->assertOk();
+        $this->vote($this->c, $first, true)->assertOk();
 
-        $this->actingAs($this->b)->deleteJson("/api/pre-match-propositions/{$second->id}")->assertOk();
-        $this->assertSame('active', $this->preMatch->fresh()->status);
-
-        // Sin propuestas no hay sellado.
-        $this->preMatch->update(['status' => 'active']);
-        PreMatchProposition::whereKey($first->id)->update(['approved_votes' => 1, 'validation_status' => 'pending']);
-        $this->actingAs($this->a)->deleteJson("/api/pre-match-propositions/{$first->id}")->assertOk();
-        $this->assertSame('pending', $this->preMatch->fresh()->status);
+        $this->assertSame('approved', $first->fresh()->validation_status);
+        $this->assertSame('pending', $this->preMatch->fresh()->status, 'b and c have no proposition yet');
     }
 
     public function test_a_vote_change_emits_a_single_vote_event(): void
@@ -159,11 +154,9 @@ class PreMatchSealedFlowTest extends TestCase
 
     public function test_status_change_emits_one_event(): void
     {
-        $proposition = $this->propose($this->a);
-        $this->vote($this->b, $proposition, true)->assertOk();
         $before = PreMatchEvent::where('event_type', 'status.pending_to_active')->count();
 
-        $this->vote($this->c, $proposition, true)->assertOk();
+        $this->sealAll();
 
         $this->assertSame($before + 1, PreMatchEvent::where('event_type', 'status.pending_to_active')->count());
     }
@@ -186,7 +179,8 @@ class PreMatchSealedFlowTest extends TestCase
     public function test_resolve_only_accepts_authors_of_approved_propositions(): void
     {
         $approved = $this->propose($this->a);
-        $this->seal($approved);
+        $this->vote($this->b, $approved, true)->assertOk();
+        $this->vote($this->c, $approved, true)->assertOk();
         $this->propose($this->b, 'Penal'); // pendiente: su autor no puede perder
         $url = "/api/pre-matches/{$this->preMatch->id}/resolve";
 

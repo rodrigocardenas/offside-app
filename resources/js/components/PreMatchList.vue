@@ -42,6 +42,8 @@ interface PreMatchItem {
     participants: Person[];
     participants_count: number;
     my_status: 'none' | 'proposed' | 'voted';
+    is_participant?: boolean;
+    can_join?: boolean;
     created_at: string;
 }
 
@@ -280,6 +282,12 @@ function penaltyLabel(penalty: { type: string; points: number | null; descriptio
 // CTA segun estado y lo que ya hizo el usuario (C9 my_status)
 function cta(item: PreMatchItem): { label: string; kind: 'primary' | 'vote' | 'ghost' | 'result' } {
     if (item.status === 'pending') {
+        if (item.can_join && item.is_participant === false) {
+            return { label: t.cta_join, kind: 'primary' };
+        }
+        if (item.is_participant === false) {
+            return { label: t.cta_view, kind: 'ghost' };
+        }
         if (item.my_status === 'none') {
             return { label: t.cta_propose, kind: 'primary' };
         }
