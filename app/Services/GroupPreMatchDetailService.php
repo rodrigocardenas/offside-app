@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Group;
 use App\Models\GroupPenalty;
 use App\Models\PreMatch;
+use App\Models\PreMatchParticipant;
 use App\Models\PreMatchProposition;
 use App\Models\PreMatchVote;
 use App\Models\User;
@@ -34,8 +35,18 @@ class GroupPreMatchDetailService
             'creator:'.implode(',', self::USER_COLUMNS),
         ]);
 
-        $membersCount = DB::table('group_user')->where('group_id', $group->id)->count();
-        $isMember = DB::table('group_user')->where('group_id', $group->id)->where('user_id', $user->id)->exists();
+        $myRow = DB::table('group_user')->where('group_id', $group->id)->where('user_id', $user->id)->first(['points']);
+        $isMember = $myRow !== null;
+        $myPoints = (int) ($myRow->points ?? 0);
+
+        // C21: participantes (quienes se unen); la unanimidad se calcula sobre ellos.
+        $participantIds = PreMatchParticipant::query()
+            ->where('pre_match_id', $preMatch->id)
+            ->orderBy('id')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id);
+        $membersCount = $participantIds->count();
+        $isParticipant = $participantIds->contains((int) $user->id);
 
         $propositions = PreMatchProposition::query()
             ->where('pre_match_id', $preMatch->id)
@@ -80,14 +91,17 @@ class GroupPreMatchDetailService
 
         $isCompleted = $preMatch->status === 'completed';
         $penalties = $isCompleted
-            ? GroupPenalty::where('pre_match_id', $preMatch->id)->get(['id', 'user_id', 'created_at'])
+            ? GroupPenalty::where('pre_match_id', $preMatch->id)->get(['id', 'user_id', 'is_resolved', 'created_at'])
             : collect();
 
-        $userIds = $propositions->pluck('user_id')->merge($topVoters->pluck('user_id'))->unique()->values();
+        $userIds = $propositions->pluck('user_id')->merge($topVoters->pluck('user_id'))->merge($participantIds)->unique()->values();
         $users = $userIds->isEmpty() ? collect() : User::whereIn('id', $userIds)->get(self::USER_COLUMNS)->keyBy('id');
 
         $hasOwnProposition = $propositions->contains(fn ($proposition) => (int) $proposition->user_id === (int) $user->id);
         $votersByProposition = $topVoters->groupBy('pre_match_proposition_id');
+        $authorIds = $propositions->pluck('user_id')->map(fn ($id) => (int) $id)->flip();
+        $canManage = $preMatch->canBeManagedBy($user, $isMember);
+        $joinBlock = $preMatch->joinBlock($user, $isMember, $isParticipant);
         $match = $preMatch->match;
         $hasScore = $match && $match->home_team_score !== null && $match->away_team_score !== null;
 
@@ -119,11 +133,29 @@ class GroupPreMatchDetailService
             ] : null,
             'me' => [
                 'user_id' => $user->id,
-                'can_propose' => $preMatch->canPropose($user, $isMember, $hasOwnProposition),
+                'can_propose' => $preMatch->canPropose($user, $isParticipant, $hasOwnProposition),
                 'can_resolve' => $preMatch->canBeResolvedBy($user, $isMember),
                 'is_creator' => $preMatch->isCreator($user),
+                'is_participant' => $isParticipant,
+                'can_join' => ! $isParticipant && $joinBlock === null,
+                'join_block' => $joinBlock,
+                'can_leave' => $preMatch->canLeave($user, $isParticipant),
+                'points' => $myPoints,
             ],
-            'propositions' => $propositions->map(function (PreMatchProposition $proposition) use ($preMatch, $user, $isMember, $membersCount, $counts, $votersByProposition, $myVotes, $users) {
+            'participants' => $participantIds->map(function (int $participantId) use ($users, $preMatch, $authorIds, $canManage) {
+                $participant = $users->get($participantId);
+                if (! $participant) {
+                    return null;
+                }
+                $isCreator = (int) $preMatch->created_by === $participantId;
+
+                return $this->userToArray($participant) + [
+                    'is_creator' => $isCreator,
+                    'has_proposition' => $authorIds->has($participantId),
+                    'can_remove' => $canManage && ! $isCreator && $preMatch->status === 'pending',
+                ];
+            })->filter()->values()->all(),
+            'propositions' => $propositions->map(function (PreMatchProposition $proposition) use ($preMatch, $user, $isParticipant, $membersCount, $counts, $votersByProposition, $myVotes, $users) {
                 $byVote = $counts->get($proposition->id, collect())->pluck('total', 'approved');
                 $voters = $votersByProposition->get($proposition->id, collect());
                 $myVote = $myVotes->has($proposition->id) ? (bool) $myVotes->get($proposition->id) : null;
@@ -140,14 +172,21 @@ class GroupPreMatchDetailService
                     'approvers' => $this->votersToArray($voters, true, $users),
                     'rejectors' => $this->votersToArray($voters, false, $users),
                     'my_vote' => $myVote,
-                    'can_vote' => $preMatch->canVote($proposition, $user, $isMember, $myVote !== null),
-                    'can_delete' => $preMatch->canDeleteProposition($proposition, $user, $isMember, $membersCount),
+                    'can_vote' => $preMatch->canVote($proposition, $user, $isParticipant, $myVote !== null),
+                    'can_delete' => $preMatch->canDeleteProposition($proposition, $user, $isParticipant, $membersCount),
                     'created_at' => $proposition->created_at?->toIso8601String(),
                 ];
             })->values()->all(),
             'resolution' => $isCompleted ? [
                 'loser_ids' => $penalties->pluck('user_id')->map(fn ($id) => (int) $id)->unique()->values()->all(),
                 'resolved_at' => ($penalties->max('created_at') ?? $preMatch->updated_at)?->toIso8601String(),
+                // C20: penitencias con su estado y si quien mira puede marcarlas como pagadas.
+                'penalties' => $penalties->map(fn (GroupPenalty $penalty) => [
+                    'id' => $penalty->id,
+                    'user_id' => (int) $penalty->user_id,
+                    'fulfilled' => (bool) $penalty->is_resolved,
+                    'can_mark_paid' => ! $penalty->is_resolved && $preMatch->canBeManagedBy($user, $isMember),
+                ])->values()->all(),
             ] : null,
             'polling' => [
                 'events_url' => route('pre-matches.events-poll', $preMatch, false),

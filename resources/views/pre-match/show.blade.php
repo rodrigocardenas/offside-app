@@ -29,7 +29,7 @@
 
         if ($preMatch->status === 'active') {
             $headerGradient = 'linear-gradient(135deg, #ffa726, #ffb74d)'; // active - naranja
-            $headerStatusLabel = '🔴 Activo';
+            $headerStatusLabel = '🔴 Sellado';
         } elseif ($preMatch->status === 'completed') {
             $headerGradient = 'linear-gradient(135deg, #66bb6a, #81c784)'; // completed - verde
             $headerStatusLabel = '✅ Completado';
@@ -97,7 +97,7 @@
                 <!-- Challenge Details -->
                 <div style="background: {{ $bgTertiary }}; padding: 16px; border-radius: 12px; border: 1px solid {{ $borderColor }}; margin-bottom: 16px;">
                     <h2 style="font-size: 16px; font-weight: 700; color: {{ $textPrimary }}; margin: 0 0 12px 0;">
-                        💣 Consecuencias sí se cumple tu propuesta:
+                        💣 Si pasa lo que propones, pagas esta penitencia:
                     </h2>
 
                     <div style="padding: 12px; border-radius: 8px;
@@ -422,9 +422,9 @@
             </h2>
             <p style="color: {{ $textSecondary }}; font-size: 13px; margin: 0 0 16px 0;">
                 @if($preMatch->penalty_type === 'POINTS')
-                    Selecciona cuál(es) de estas acciones sucedieron en el partido. Los perdedores tendrán una resta de {{ $preMatch->penalty_points }} puntos.
+                    Selecciona cuál(es) de estas propuestas sí pasaron en el partido. Sus autores pagarán la penitencia: se les restarán {{ $preMatch->penalty_points }} puntos.
                 @else
-                    Selecciona cuál(es) de estas acciones sucedieron en el partido.
+                    Selecciona cuál(es) de estas propuestas sí pasaron en el partido. Sus autores cumplirán la penitencia.
                 @endif
             </p>
 
@@ -476,13 +476,13 @@
                 @if($preMatch->penalty_type === 'POINTS')
                     <div style="padding: 10px; background: {{ $redLight }}; border-radius: 8px; border-left: 4px solid {{ $redAccent }};">
                         <p style="font-size: 11px; color: {{ $redAccent }}; margin: 0;">
-                            <strong>💔 Penalización:</strong> {{ $preMatch->penalty_points }} puntos se restarán a cada perdedor
+                            <strong>💔 Penalización:</strong> {{ $preMatch->penalty_points }} puntos se restarán a quien proponga algo que pase
                         </p>
                     </div>
                 @else
                     <div style="padding: 10px; background: {{ $bgSecondary }}; border-radius: 8px; border-left: 4px solid #ff9500;">
                         <p style="font-size: 11px; color: {{ $textPrimary }}; margin: 0;">
-                            <strong>📝 Castigo:</strong> {{ $preMatch->penalty_description }}
+                            <strong>📝 Penitencia:</strong> {{ $preMatch->penalty_description }}
                         </p>
                     </div>
                 @endif
@@ -894,7 +894,7 @@
             }
             else if (type === 'status.pending_to_active') {
                 // Sin toast - cambio de estado automático
-                updateHeaderStatus('🔴 Activo');
+                updateHeaderStatus('🔴 Sellado');
             }
             else if (type === 'status.resolved') {
                 if (shouldShowToast) {
@@ -1008,7 +1008,7 @@
                 // Determinar el nuevo gradient basado en el status
                 let newGradient = 'linear-gradient(135deg, #ff6b6b, #ff8787)'; // pending - rojo (default)
 
-                if (newStatus.includes('Activo')) {
+                if (newStatus.includes('Sellado')) {
                     newGradient = 'linear-gradient(135deg, #ffa726, #ffb74d)'; // active - naranja
                 } else if (newStatus.includes('Completado')) {
                     newGradient = 'linear-gradient(135deg, #66bb6a, #81c784)'; // completed - verde

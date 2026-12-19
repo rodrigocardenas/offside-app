@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Group;
 use App\Models\GroupPenalty;
 use App\Models\PreMatch;
+use App\Models\PreMatchParticipant;
 use App\Models\PreMatchProposition;
 use App\Models\PreMatchVote;
 use App\Models\User;
@@ -44,16 +45,14 @@ class GroupPreMatchesService
 
         $ids = $preMatches->pluck('id');
 
-        // Autores distintos de propuestas por desafio, el mas reciente primero.
-        $authorRows = $ids->isEmpty() ? collect() : PreMatchProposition::query()
+        // C21: participantes reales por desafio (los que se unieron), los mas recientes primero.
+        $authorRows = $ids->isEmpty() ? collect() : PreMatchParticipant::query()
             ->whereIn('pre_match_id', $ids)
-            ->groupBy('pre_match_id', 'user_id')
-            ->select('pre_match_id', 'user_id', DB::raw('MAX(created_at) as last_at'), DB::raw('MAX(id) as last_id'))
-            ->orderByDesc('last_at')
-            ->orderByDesc('last_id')
+            ->orderByDesc('id')
             ->toBase()
-            ->get()
+            ->get(['pre_match_id', 'user_id'])
             ->groupBy('pre_match_id');
+        $myParticipations = $authorRows->map(fn (Collection $rows) => $rows->pluck('user_id')->map(fn ($id) => (int) $id)->contains((int) $user->id));
 
         $penalties = GroupPenalty::query()
             ->where('group_id', $group->id)
@@ -82,6 +81,10 @@ class GroupPreMatchesService
             ->flip();
 
         $sorted = $this->sort($preMatches);
+        $preMatchesById = $preMatches->keyBy('id');
+        $myRow = DB::table('group_user')->where('group_id', $group->id)->where('user_id', $user->id)->first(['points']);
+        $isMember = $myRow !== null;
+        $myPoints = (int) ($myRow->points ?? 0);
 
         return [
             'group' => [
@@ -90,6 +93,7 @@ class GroupPreMatchesService
                 'is_public' => $group->isPublic(),
             ],
             'can_create' => $group->canCreatePreMatch($user),
+            'me' => ['points' => $myPoints],
             'counts' => [
                 'pending' => $preMatches->where('status', 'pending')->count(),
                 'active' => $preMatches->where('status', 'active')->count(),
@@ -100,6 +104,9 @@ class GroupPreMatchesService
                 $preMatch,
                 $authorRows->get($preMatch->id, collect()),
                 $users,
+                (bool) $myParticipations->get($preMatch->id, false),
+                $isMember,
+                $myPoints,
                 match (true) {
                     $proposed->has($preMatch->id) => 'proposed',
                     $voted->has($preMatch->id) => 'voted',
@@ -109,6 +116,8 @@ class GroupPreMatchesService
             'penalties' => $penalties
                 ->filter(fn (GroupPenalty $penalty) => $users->has($penalty->user_id))
                 ->map(fn (GroupPenalty $penalty) => [
+                    'can_mark_paid' => ! $penalty->is_resolved
+                        && (bool) $preMatchesById->get($penalty->pre_match_id)?->canBeManagedBy($user, $isMember),
                     'id' => $penalty->id,
                     'user' => $this->userToArray($users->get($penalty->user_id)),
                     'type' => $penalty->penalty_type,
@@ -151,7 +160,7 @@ class GroupPreMatchesService
         });
     }
 
-    private function preMatchToArray(Group $group, PreMatch $preMatch, Collection $authorRows, Collection $users, string $myStatus): array
+    private function preMatchToArray(Group $group, PreMatch $preMatch, Collection $authorRows, Collection $users, bool $isParticipant, bool $isMember, int $myPoints, string $myStatus): array
     {
         $match = $preMatch->match;
         $hasScore = $match && $match->home_team_score !== null && $match->away_team_score !== null;
@@ -185,6 +194,10 @@ class GroupPreMatchesService
                 ->all(),
             'participants_count' => $authorRows->count(),
             'my_status' => $myStatus,
+            'is_participant' => $isParticipant,
+            // C21: unirse = miembro, pending, aun no participa y (si es de puntos) llega al minimo.
+            'can_join' => $isMember && ! $isParticipant && $preMatch->status === 'pending'
+                && ($preMatch->penalty_type !== 'POINTS' || $myPoints >= (int) $preMatch->penalty_points),
             'created_at' => $preMatch->created_at?->toIso8601String(),
         ];
     }

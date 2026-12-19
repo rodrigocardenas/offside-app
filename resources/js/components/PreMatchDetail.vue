@@ -56,9 +56,20 @@ interface DetailResponse {
         away: Team;
         score: null | { home: number; away: number };
     };
-    me: { user_id: number; can_propose: boolean; can_resolve: boolean; is_creator: boolean };
+    me: {
+        user_id: number;
+        can_propose: boolean;
+        can_resolve: boolean;
+        is_creator: boolean;
+        is_participant?: boolean;
+        can_join?: boolean;
+        join_block?: null | 'sealed' | 'not_enough_points' | 'not_member';
+        can_leave?: boolean;
+        points?: number;
+    };
+    participants?: { user_id: number; name: string; avatar_url: string | null; is_creator: boolean; has_proposition: boolean; can_remove: boolean }[];
     propositions: Proposition[];
-    resolution: null | { loser_ids: number[]; resolved_at: string };
+    resolution: null | { loser_ids: number[]; resolved_at: string; penalties?: { id: number; user_id: number; fulfilled: boolean; can_mark_paid: boolean }[] };
     polling: { events_url: string; interval_s: number } | null;
 }
 
@@ -130,12 +141,18 @@ const preMatch = computed(() => data.value?.pre_match ?? null);
 const propositions = computed(() => data.value?.propositions ?? []);
 const approvedCount = computed(() => propositions.value.filter((p) => p.validation_status === 'approved').length);
 const me = computed(() => data.value?.me ?? null);
+const participants = computed(() => data.value?.participants ?? []);
+// C21: solo los participantes proponen
+const canPropose = computed(() => !!me.value?.can_propose && me.value?.is_participant !== false);
+const showJoinCard = computed(() => !!me.value && me.value.is_participant === false && preMatch.value?.status !== 'completed' && preMatch.value?.status !== 'cancelled');
+const pendingProposers = computed(() => participants.value.filter((p) => !p.has_proposition));
+const membersNeeded = computed(() => participants.value.length || data.value?.group.members_count || 0);
 
-// Candidatos a perder: autores de propuestas (como la resolucion Blade), sin duplicados
+// Candidatos a pagar: autores de propuestas APROBADAS (C19), sin duplicados
 const resolveCandidates = computed(() => {
     const byUser = new Map<number, { person: Person; actions: string[] }>();
     propositions.value.forEach((proposition) => {
-        if (!proposition.author) {
+        if (!proposition.author || proposition.validation_status !== 'approved') {
             return;
         }
         const entry = byUser.get(proposition.author.user_id) ?? { person: proposition.author, actions: [] };
@@ -149,7 +166,11 @@ const losers = computed(() => {
     const ids = data.value?.resolution?.loser_ids ?? [];
     const people = new Map<number, Person>();
     propositions.value.forEach((p) => p.author && people.set(p.author.user_id, p.author));
-    return ids.map((id) => people.get(id) ?? { user_id: id, name: t.unknown_user, avatar_url: null });
+    const penaltyByUser = new Map((data.value?.resolution?.penalties ?? []).map((pen) => [pen.user_id, pen]));
+    return ids.map((id) => ({
+        ...(people.get(id) ?? { user_id: id, name: t.unknown_user, avatar_url: null }),
+        penalty: penaltyByUser.get(id) ?? null,
+    }));
 });
 
 // ---------- Red ----------
@@ -305,15 +326,131 @@ function onVisibilityChange() {
     }
 }
 
+
+// ---------- Marcar penitencia como pagada (C20) ----------
+const payConfirmId = ref<number | null>(null);
+const payPending = ref<Record<number, boolean>>({});
+const payError = ref('');
+
+function payErrorMessage(error: unknown): string {
+    if (error instanceof HttpError) {
+        if (error.status === 401 || error.status === 419) return t.error_session_expired;
+        if (error.status === 0) return t.error_network;
+        if (error.status === 403) return t.pay_error_forbidden;
+        if (error.status === 422) return t.pay_error_already_paid;
+    }
+    return t.pay_error_generic;
+}
+
+async function markPaid(penalty: { id: number; fulfilled: boolean; can_mark_paid: boolean }) {
+    if (payPending.value[penalty.id]) {
+        return;
+    }
+    const previous = { fulfilled: penalty.fulfilled, can_mark_paid: penalty.can_mark_paid };
+    // Optimista
+    penalty.fulfilled = true;
+    penalty.can_mark_paid = false;
+    payConfirmId.value = null;
+    payError.value = '';
+    payPending.value = { ...payPending.value, [penalty.id]: true };
+    try {
+        await http(`/api/group-penalties/${penalty.id}/paid`, { method: 'PATCH' });
+        window.showSuccessToast?.(t.pay_done);
+    } catch (error) {
+        if (error instanceof HttpError && error.status === 422) {
+            // Ya estaba pagada: se queda como pagada
+            payError.value = t.pay_error_already_paid;
+            return;
+        }
+        penalty.fulfilled = previous.fulfilled;
+        penalty.can_mark_paid = previous.can_mark_paid;
+        payError.value = payErrorMessage(error);
+        window.showErrorToast?.(payError.value);
+    } finally {
+        payPending.value = { ...payPending.value, [penalty.id]: false };
+    }
+}
+
+// ---------- Participantes (C21) ----------
+const joinConfirmOpen = ref(false);
+const joinBusy = ref(false);
+const leaveConfirm = ref(false);
+const removeConfirmId = ref<number | null>(null);
+const partBusy = ref(false);
+
+function joinBlockText(): string {
+    const block = me.value?.join_block;
+    const required = preMatch.value?.penalty.points ?? 0;
+    if (block === 'sealed') return t.join_block_sealed;
+    if (block === 'not_member') return t.join_block_not_member;
+    if (block === 'not_enough_points') {
+        return t.join_block_points.replace(':required', String(required)).replace(':current', String(me.value?.points ?? 0));
+    }
+    return '';
+}
+
+function partErrorMessage(error: unknown): string {
+    if (error instanceof HttpError && error.body?.error === 'not_enough_points') {
+        return t.join_block_points
+            .replace(':required', String(error.body.required ?? preMatch.value?.penalty.points ?? 0))
+            .replace(':current', String(error.body.current ?? me.value?.points ?? 0));
+    }
+    return writeErrorMessage(error);
+}
+
+async function runParticipantAction(url: string, method: string, okText: string) {
+    partBusy.value = true;
+    try {
+        await send(url, method);
+        window.showSuccessToast?.(okText);
+        await refresh(okText);
+    } catch (error) {
+        const message = partErrorMessage(error);
+        announcement.value = message;
+        window.showErrorToast?.(message);
+        await refresh();
+    } finally {
+        partBusy.value = false;
+    }
+}
+
+async function joinChallenge() {
+    if (!preMatch.value || joinBusy.value) return;
+    joinBusy.value = true;
+    try {
+        await runParticipantAction(`/api/pre-matches/${preMatch.value.id}/join`, 'POST', t.joined);
+    } finally {
+        joinBusy.value = false;
+        joinConfirmOpen.value = false;
+    }
+}
+
+async function leaveChallenge() {
+    if (!preMatch.value) return;
+    await runParticipantAction(`/api/pre-matches/${preMatch.value.id}/participants/me`, 'DELETE', t.left);
+    leaveConfirm.value = false;
+}
+
+async function removeParticipant(userId: number) {
+    if (!preMatch.value) return;
+    await runParticipantAction(`/api/pre-matches/${preMatch.value.id}/participants/${userId}`, 'DELETE', t.removed);
+    removeConfirmId.value = null;
+}
+
 // ---------- Votar ----------
 async function vote(proposition: Proposition, approved: boolean) {
-    if (!proposition.can_vote || votePending.value[proposition.id] || !data.value) {
+    if (!proposition.can_vote || votePending.value[proposition.id] || !data.value || proposition.my_vote === approved) {
         return;
     }
     const snapshot = JSON.parse(JSON.stringify(proposition)) as Proposition;
     // Optimista
+    // (C19: se puede cambiar el voto mientras el desafio este abierto; can_vote sigue a true)
+    if (proposition.my_vote === true) {
+        proposition.approvals = Math.max(0, proposition.approvals - 1);
+    } else if (proposition.my_vote === false) {
+        proposition.rejections = Math.max(0, proposition.rejections - 1);
+    }
     proposition.my_vote = approved;
-    proposition.can_vote = false;
     if (approved) {
         proposition.approvals += 1;
     } else {
@@ -565,7 +702,7 @@ onBeforeUnmount(() => {
         </div>
 
         <template v-else-if="data && preMatch">
-            <!-- Cabecera: partido, estado y castigo -->
+            <!-- Cabecera: partido, estado y penitencia -->
             <header class="pml__hero pmd__hero" :class="{ 'pml__hero--image': coverReady }" :style="coverStyle">
                 <div class="pml__hero-top">
                     <a class="pml__back" :href="listUrl" :aria-label="t.back" :title="t.back">
@@ -609,15 +746,74 @@ onBeforeUnmount(() => {
                 <p v-if="preMatch.creator" class="pmd__creator">{{ t.created_by.replace(':name', preMatch.creator.name) }}</p>
             </header>
 
+            <!-- Unirme al desafio (C21) -->
+            <section v-if="showJoinCard" class="pmd-join" :aria-label="t.join_title">
+                <h2 class="pml__section-title"><i class="fas fa-user-plus" aria-hidden="true"></i> {{ t.join_title }}</h2>
+                <p class="pmd__muted">{{ t.join_text }}</p>
+                <p v-if="me?.join_block" class="pmd-join__block" role="status"><i class="fas fa-lock" aria-hidden="true"></i> {{ joinBlockText() }}</p>
+                <template v-else-if="joinConfirmOpen">
+                    <p class="pmd-form__warning" role="status">{{ t.join_confirm.replace(':penalty', penaltyLabel()) }}</p>
+                    <div class="pmd-join__row">
+                        <button type="button" class="pml__create pmd__cta" :disabled="joinBusy" @click="joinChallenge">{{ joinBusy ? t.sending : t.join_confirm_yes }}</button>
+                        <button type="button" class="pmd-link" :disabled="joinBusy" @click="joinConfirmOpen = false">{{ t.cancel }}</button>
+                    </div>
+                </template>
+                <button v-else type="button" class="pml__create pmd__cta" @click="joinConfirmOpen = true">
+                    <i class="fas fa-user-plus" aria-hidden="true"></i> {{ t.join }}
+                </button>
+            </section>
+
             <!-- Acciones principales -->
-            <div v-if="me?.can_propose || me?.can_resolve" class="pmd__actions">
-                <button v-if="me?.can_propose" type="button" class="pml__create pmd__cta" @click="openPropose">
+            <div v-if="canPropose || me?.can_resolve" class="pmd__actions">
+                <button v-if="canPropose" type="button" class="pml__create pmd__cta" @click="openPropose">
                     <i class="fas fa-lightbulb" aria-hidden="true"></i> {{ t.propose }}
                 </button>
                 <button v-if="me?.can_resolve" type="button" class="pmd__cta pmd__cta--resolve" @click="openResolve">
                     <i class="fas fa-gavel" aria-hidden="true"></i> {{ t.resolve }}
                 </button>
             </div>
+
+            <!-- Participantes (C21) -->
+            <section v-if="participants.length" class="pml__penalties pmd-parts" :aria-label="t.participants_title">
+                <h2 class="pml__section-title"><i class="fas fa-users" aria-hidden="true"></i> {{ t.participants_title }} ({{ participants.length }})</h2>
+                <ul class="pml__penalty-list">
+                    <li v-for="person in participants" :key="person.user_id" class="pml-penalty">
+                        <span class="pml-avatar pml-avatar--lg" aria-hidden="true">
+                            <img v-if="imageOk(`p-${person.user_id}`, person.avatar_url)" :src="person.avatar_url!" alt="" @error="markBroken(`p-${person.user_id}`)">
+                            <template v-else>{{ initials(person.name) }}</template>
+                        </span>
+                        <span class="pml-penalty__text">
+                            <span class="pml-penalty__name">{{ person.name }}<template v-if="person.user_id === me?.user_id"> ({{ t.you }})</template></span>
+                            <span class="pml-penalty__desc">
+                                {{ person.is_creator ? t.participant_creator + ' · ' : '' }}{{ person.has_proposition ? t.participant_proposed : t.participant_missing }}
+                            </span>
+                        </span>
+                        <template v-if="person.can_remove">
+                            <span v-if="removeConfirmId === person.user_id" class="pml-penalty__confirm">
+                                <button type="button" class="pml-penalty__btn pml-penalty__btn--ok" :disabled="partBusy" @click="removeParticipant(person.user_id)">{{ t.remove_yes }}</button>
+                                <button type="button" class="pml-penalty__btn" @click="removeConfirmId = null">{{ t.cancel }}</button>
+                            </span>
+                            <button v-else type="button" class="pml-penalty__btn" :aria-label="t.remove_aria.replace(':name', person.name)" @click="removeConfirmId = person.user_id">
+                                {{ t.remove }}
+                            </button>
+                        </template>
+                    </li>
+                </ul>
+                <p v-if="removeConfirmId !== null" class="pmd-form__warning" role="status">{{ t.remove_confirm }}</p>
+                <p v-if="preMatch.status === 'pending' && pendingProposers.length" class="pmd__muted">
+                    {{ t.waiting_for.replace(':names', pendingProposers.map((p) => p.name).join(', ')) }}
+                </p>
+                <template v-if="me?.can_leave">
+                    <p v-if="leaveConfirm" class="pmd-form__warning" role="status">{{ t.leave_confirm }}</p>
+                    <div v-if="leaveConfirm" class="pmd-join__row">
+                        <button type="button" class="pml-penalty__btn pml-penalty__btn--ok" :disabled="partBusy" @click="leaveChallenge">{{ t.leave_yes }}</button>
+                        <button type="button" class="pmd-link" @click="leaveConfirm = false">{{ t.cancel }}</button>
+                    </div>
+                    <button v-else type="button" class="pmd-link pmd-link--danger" @click="leaveConfirm = true">
+                        <i class="fas fa-right-from-bracket" aria-hidden="true"></i> {{ t.leave }}
+                    </button>
+                </template>
+            </section>
 
             <!-- Resolucion -->
             <section v-if="data.resolution" class="pml__penalties pmd__resolution" :aria-label="t.resolution_title">
@@ -633,8 +829,23 @@ onBeforeUnmount(() => {
                             <span class="pml-penalty__name">{{ loser.name }}</span>
                             <span class="pml-penalty__desc">{{ penaltyLabel() }}</span>
                         </span>
+                        <template v-if="loser.penalty">
+                            <span class="pml-penalty__state" :class="{ 'pml-penalty__state--done': loser.penalty.fulfilled }">
+                                {{ loser.penalty.fulfilled ? t.penalty_fulfilled : t.penalty_pending }}
+                            </span>
+                            <template v-if="loser.penalty.can_mark_paid">
+                                <span v-if="payConfirmId === loser.penalty.id" class="pml-penalty__confirm">
+                                    <button type="button" class="pml-penalty__btn pml-penalty__btn--ok" :disabled="payPending[loser.penalty.id]" @click="markPaid(loser.penalty)">{{ t.pay_confirm_yes }}</button>
+                                    <button type="button" class="pml-penalty__btn" @click="payConfirmId = null">{{ t.pay_cancel }}</button>
+                                </span>
+                                <button v-else type="button" class="pml-penalty__btn" :aria-label="t.pay_mark_aria" @click="payConfirmId = loser.penalty.id">
+                                    <i class="fas fa-check" aria-hidden="true"></i> {{ t.pay_mark }}
+                                </button>
+                            </template>
+                        </template>
                     </li>
                 </ul>
+                <p v-if="payError" class="pmd__muted" role="alert">{{ payError }}</p>
             </section>
 
             <!-- Propuestas -->
@@ -645,12 +856,12 @@ onBeforeUnmount(() => {
                         {{ t.accepted_summary.replace(':approved', String(approvedCount)).replace(':total', String(propositions.length)) }}
                     </span>
                 </div>
-                <p class="pmd__rule">{{ t.unanimity_rule.replace(':members', String(data.group.members_count)) }}</p>
+                <p class="pmd__rule">{{ t.unanimity_rule.replace(':members', String(membersNeeded)) }}</p>
 
                 <div v-if="propositions.length === 0" class="pml__empty">
                     <span class="pml__empty-icon" aria-hidden="true"><i class="fas fa-lightbulb"></i></span>
-                    <p>{{ me?.can_propose ? t.empty_can_propose : t.empty }}</p>
-                    <button v-if="me?.can_propose" type="button" class="pml__create pml__create--inline" @click="openPropose">
+                    <p>{{ canPropose ? t.empty_can_propose : t.empty }}</p>
+                    <button v-if="canPropose" type="button" class="pml__create pml__create--inline" @click="openPropose">
                         <i class="fas fa-lightbulb" aria-hidden="true"></i> {{ t.propose_first }}
                     </button>
                 </div>
@@ -752,11 +963,11 @@ onBeforeUnmount(() => {
                             {{ proposition.my_vote ? t.my_vote_yes : t.my_vote_no }}
                             <span v-if="votePending[proposition.id]" class="gq-option__spinner" aria-hidden="true"></span>
                         </p>
-                        <div v-else-if="proposition.can_vote" class="pmd-prop__vote">
-                            <button type="button" class="pmd-vote pmd-vote--yes" :disabled="votePending[proposition.id]" @click="vote(proposition, true)">
+                        <div v-if="proposition.can_vote" class="pmd-prop__vote">
+                            <button v-if="proposition.my_vote !== true" type="button" class="pmd-vote pmd-vote--yes" :disabled="votePending[proposition.id]" @click="vote(proposition, true)">
                                 <i class="fas fa-thumbs-up" aria-hidden="true"></i> {{ t.approve }}
                             </button>
-                            <button type="button" class="pmd-vote pmd-vote--no" :disabled="votePending[proposition.id]" @click="vote(proposition, false)">
+                            <button v-if="proposition.my_vote !== false" type="button" class="pmd-vote pmd-vote--no" :disabled="votePending[proposition.id]" @click="vote(proposition, false)">
                                 <i class="fas fa-thumbs-down" aria-hidden="true"></i> {{ t.reject }}
                             </button>
                         </div>

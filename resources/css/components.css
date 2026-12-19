@@ -6752,3 +6752,63 @@ html.js-islands [data-group-chat]:not([data-island-mounted]):not([data-island-fa
     from { transform: translateY(24px); }
     to { transform: translateY(0); }
 }
+
+/* T112: marcar penitencia como pagada */
+.pml-penalty__confirm {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 6px;
+}
+
+.pml-penalty__btn {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 4px 10px;
+    color: var(--pml-accent-strong);
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pml-penalty__btn--ok {
+    color: #fff;
+    background: var(--pml-accent-strong);
+    border-color: var(--pml-accent-strong);
+}
+
+.pml-penalty__btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+/* T114: participantes del Pre Match */
+.pmd-join {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 12px;
+    border: 1px solid var(--pml-border, rgba(127, 127, 127, 0.3));
+    border-radius: 12px;
+}
+
+.pmd-join__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.pmd-join__block {
+    margin: 0;
+    color: var(--pml-pending);
+    font-size: 13px;
+}
+
+.pmc__chip.is-disabled,
+.pmc__chip:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
